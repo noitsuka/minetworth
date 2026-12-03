@@ -81,6 +81,10 @@
   .pequeno {
     min-height: var(--alvo-minimo);
   }
+
+  .icone.pequeno {
+    min-width: var(--alvo-minimo);
+  }
 }
 
 .icone {

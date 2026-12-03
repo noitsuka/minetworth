@@ -5,7 +5,7 @@ import { AvisoDePendencia, lerResponsavel } from './responsavel';
 
 export const metadata: Metadata = {
   title: 'Política de privacidade',
-  description: 'Quais dados o MiNetworth trata, para quê, com quem, onde e por quanto tempo, e como exercer seus direitos pela LGPD.',
+  description: 'Quais dados a MiNetworth trata, para quê, com quem, onde e por quanto tempo, e como exercer seus direitos pela LGPD.',
 };
 
 const LGPD = 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm';
@@ -24,7 +24,7 @@ export default function PoliticaDePrivacidade() {
       {!pronto && <AvisoDePendencia titulo="Esta política ainda não está pronta para publicação" />}
 
       <p>
-        Esta política explica quais dados pessoais o MiNetworth trata, para quê, com quem, onde e por quanto tempo, e como
+        Esta política explica quais dados pessoais a MiNetworth trata, para quê, com quem, onde e por quanto tempo, e como
         você exerce os direitos que a <a href={LGPD}>Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018)</a> garante. O
         uso do serviço também segue os <Link href="/termos">termos de uso</Link>.
       </p>
@@ -34,7 +34,7 @@ export default function PoliticaDePrivacidade() {
           <strong>Em resumo</strong>
         </p>
         <ul>
-          <li>Seus dados servem para o MiNetworth funcionar e para proteger a sua conta.</li>
+          <li>Seus dados servem para a MiNetworth funcionar e para proteger a sua conta.</li>
           <li>Não há publicidade, venda de dados, análise de uso (analytics) nem treinamento de inteligência artificial com eles.</li>
           <li>Você exporta tudo em JSON e CSV e exclui a conta pelo próprio app.</li>
         </ul>
@@ -72,8 +72,8 @@ export default function PoliticaDePrivacidade() {
         </li>
       </ul>
       <p>
-        Não pedimos CPF, endereço, telefone, data de nascimento, senha de banco nem número de cartão. O MiNetworth não se
-        conecta à sua conta bancária: tudo o que ele sabe vem do que você digita ou importa.
+        Não pedimos CPF, endereço, telefone, data de nascimento, senha de banco nem número de cartão. A MiNetworth não se
+        conecta à sua conta bancária: tudo o que ela sabe vem do que você digita ou importa.
       </p>
       <p>
         Descrições de lançamentos podem revelar, indiretamente, informações sensíveis, como gastos com saúde, doações
@@ -109,7 +109,7 @@ export default function PoliticaDePrivacidade() {
 
       <h2>4. Com quem compartilhamos</h2>
       <p>
-        O MiNetworth usa empresas que tratam dados em nome do responsável (operadores, na LGPD). Cada uma recebe só o
+        A MiNetworth usa empresas que tratam dados em nome do responsável (operadores, na LGPD). Cada uma recebe só o
         necessário para a sua parte:
       </p>
       <ul>
@@ -127,7 +127,7 @@ export default function PoliticaDePrivacidade() {
       </ul>
       {checaSenhaVazada && (
         <p>
-          Quando você cria ou troca a senha, o servidor do MiNetworth consulta o serviço Pwned Passwords, do Have I Been
+          Quando você cria ou troca a senha, o servidor da MiNetworth consulta o serviço Pwned Passwords, do Have I Been
           Pwned, para saber se ela já apareceu em vazamentos públicos. Só saem os 5 primeiros caracteres do resumo SHA-1 da
           senha, um trecho comum a muitas senhas diferentes; a comparação final acontece no nosso servidor. O serviço não
           recebe a senha, o seu e-mail nem o seu endereço IP.
@@ -140,7 +140,7 @@ export default function PoliticaDePrivacidade() {
       <h2>5. Onde os dados ficam e transferência internacional</h2>
       <p>
         O banco de dados (Neon) e a aplicação (Vercel) rodam na região escolhida pelo responsável na implantação. A
-        configuração recomendada para o MiNetworth é São Paulo, no Brasil. A região em uso fica registrada na documentação de
+        configuração recomendada para a MiNetworth é São Paulo, no Brasil. A região em uso fica registrada na documentação de
         implantação do projeto e é informada a quem pedir pelo e-mail de privacidade.
       </p>
       <p>Os dados saem do Brasil nestes casos:</p>
@@ -156,7 +156,7 @@ export default function PoliticaDePrivacidade() {
 
       <h2>6. Cookies</h2>
       <p>
-        O MiNetworth usa só cookies necessários para funcionar. Nenhum é de terceiros, de análise de uso ou de publicidade:
+        A MiNetworth usa só cookies necessários para funcionar. Nenhum é de terceiros, de análise de uso ou de publicidade:
       </p>
       <ul>
         <li>
@@ -266,7 +266,7 @@ export default function PoliticaDePrivacidade() {
           saberá antes e poderá recusar ou revogar.
         </li>
         <li>
-          <strong>Oposição e decisões automatizadas:</strong> o MiNetworth não toma decisões automatizadas sobre você;
+          <strong>Oposição e decisões automatizadas:</strong> a MiNetworth não toma decisões automatizadas sobre você;
           projeções e alertas são cálculos sobre os seus próprios registros, mostrados só a você. Para se opor a um
           tratamento, escreva para o e-mail de privacidade.
         </li>
@@ -282,7 +282,7 @@ export default function PoliticaDePrivacidade() {
 
       <h2>10. Idade mínima</h2>
       <p>
-        O MiNetworth é só para maiores de 18 anos. Se o responsável souber que uma conta pertence a menor de idade, ela será
+        A MiNetworth é só para maiores de 18 anos. Se o responsável souber que uma conta pertence a menor de idade, ela será
         excluída.
       </p>
 

@@ -51,6 +51,9 @@ export const zData = z.string('Informe a data.').refine(ehDataValida, 'Informe u
 
 export const zMes = z.string().refine(ehMesValido, 'Mês inválido.');
 
+/** Código de 6 números do app autenticador (TOTP). */
+export const zCodigoDoAutenticador = z.string().trim().regex(/^\d{6}$/);
+
 export const zCor = z.enum(CORES, 'Escolha uma cor da lista.');
 
 /** Caixa de seleção de formulário HTML: presente = "on", ausente = undefined. */

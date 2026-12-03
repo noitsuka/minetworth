@@ -4,7 +4,7 @@ import estilos from './leitura.module.css';
 
 /**
  * Quem responde pelos dados e como falar com essa pessoa. Vem da configuração de quem
- * publica o MiNetworth, lida a cada requisição; o código não inventa nome nem contato.
+ * publica a MiNetworth, lida a cada requisição; o código não inventa nome nem contato.
  */
 export function lerResponsavel(): { pronto: boolean; nome: ReactNode; contato: ReactNode } {
   const nome = process.env.RESPONSAVEL_PELOS_DADOS?.trim();
@@ -21,7 +21,7 @@ export function AvisoDePendencia({ titulo }: { titulo: string }) {
   return (
     <div className={estilos.bloco}>
       <Aviso tom="atencao" titulo={titulo}>
-        Faltam o responsável pelos dados e o e-mail de privacidade. Quem publica o MiNetworth precisa definir as variáveis de
+        Faltam o responsável pelos dados e o e-mail de privacidade. Quem publica a MiNetworth precisa definir as variáveis de
         ambiente <code>RESPONSAVEL_PELOS_DADOS</code> e <code>EMAIL_DE_PRIVACIDADE</code> antes de abrir o cadastro.
       </Aviso>
     </div>

@@ -68,7 +68,7 @@ function montar(para: string, assunto: string, paragrafos: string[], acao?: { ro
 export function emailDeConfirmacao(para: string, nome: string, url: string): Email {
   return montar(
     para,
-    'Confirme seu e-mail no MiNetworth',
+    'Confirme seu e-mail na MiNetworth',
     [`Olá, ${nome}.`, 'Para ativar sua conta, confirme que este e-mail é seu. O link vale por 24 horas.'],
     { rotulo: 'Confirmar e-mail', url },
   );
@@ -77,7 +77,7 @@ export function emailDeConfirmacao(para: string, nome: string, url: string): Ema
 export function emailDeRedefinicao(para: string, nome: string, url: string): Email {
   return montar(
     para,
-    'Redefinição de senha do MiNetworth',
+    'Redefinição de senha da MiNetworth',
     [
       `Olá, ${nome}.`,
       'Recebemos um pedido para redefinir a sua senha. O link vale por 1 hora e só pode ser usado uma vez.',
@@ -93,7 +93,7 @@ export function emailDeCadastroRepetido(para: string, nome: string, urlEntrar: s
     'Tentativa de cadastro com o seu e-mail',
     [
       `Olá, ${nome}.`,
-      'Alguém tentou criar uma conta no MiNetworth com este e-mail, que já está cadastrado. Nada foi alterado.',
+      'Alguém tentou criar uma conta na MiNetworth com este e-mail, que já está cadastrado. Nada foi alterado.',
       'Se foi você, entre com a sua senha ou peça uma nova na tela de entrada.',
     ],
     { rotulo: 'Entrar', url: urlEntrar },

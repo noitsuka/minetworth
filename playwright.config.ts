@@ -1,11 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
+import { BANCO, ENDERECO_DO_APP, PORTA_DO_APP, PORTA_DO_BANCO, SEGREDO } from './testes/e2e/ambiente';
 
 // Os testes E2E rodam o build de produção contra um PGlite em memória, com as
 // mesmas migrações. Nada aqui toca banco real nem envia e-mail: as mensagens são
 // gravadas em .dados/emails e lidas pelos testes.
-const PORTA_DO_APP = 3200;
-const PORTA_DO_BANCO = 5499;
-const BANCO = `postgres://postgres@127.0.0.1:${PORTA_DO_BANCO}/postgres`;
 
 export default defineConfig({
   testDir: './testes/e2e',
@@ -15,7 +13,7 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   timeout: 60_000,
   use: {
-    baseURL: `http://localhost:${PORTA_DO_APP}`,
+    baseURL: ENDERECO_DO_APP,
     locale: 'pt-BR',
     timezoneId: 'America/Sao_Paulo',
     trace: 'retain-on-failure',
@@ -39,8 +37,8 @@ export default defineConfig({
       reuseExistingServer: false,
       env: {
         DATABASE_URL: BANCO,
-        BETTER_AUTH_URL: `http://localhost:${PORTA_DO_APP}`,
-        BETTER_AUTH_SECRET: 'segredo-dos-testes-e2e-nao-usar-em-producao-0123',
+        BETTER_AUTH_URL: ENDERECO_DO_APP,
+        BETTER_AUTH_SECRET: SEGREDO,
         VERIFICAR_SENHA_VAZADA: 'nao',
         EMAIL_EM_ARQUIVO_SO_PARA_TESTES: 'sim',
         NEXT_TELEMETRY_DISABLED: '1',

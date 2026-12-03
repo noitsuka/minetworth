@@ -82,18 +82,20 @@ export function ConfirmarAcao({
 }) {
   return (
     <Dialogo rotuloDoBotao={rotulo} varianteDoBotao={varianteDoBotao} titulo={titulo} descricao={descricao}>
-      <form action={acao} className={estilos.acoes}>
-        {Object.entries(campos).map(([nome, valor]) => (
-          <input key={nome} type="hidden" name={nome} value={valor} />
-        ))}
-        {/* formMethod="dialog" fecha o <dialog> sem enviar nada para o servidor. */}
-        <Botao type="submit" variante="secundario" formMethod="dialog" formNoValidate>
-          Cancelar
-        </Botao>
-        <Botao type="submit" variante="perigo">
-          {confirmar}
-        </Botao>
-      </form>
+      {(fechar) => (
+        <form action={acao} className={estilos.acoes}>
+          {Object.entries(campos).map(([nome, valor]) => (
+            <input key={nome} type="hidden" name={nome} value={valor} />
+          ))}
+          {/* Botão comum: um submit com formMethod="dialog" ainda dispara a Server Action no React. */}
+          <Botao variante="secundario" onClick={fechar}>
+            Cancelar
+          </Botao>
+          <Botao type="submit" variante="perigo">
+            {confirmar}
+          </Botao>
+        </form>
+      )}
     </Dialogo>
   );
 }

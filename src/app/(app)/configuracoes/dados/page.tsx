@@ -70,7 +70,7 @@ export default async function PaginaDeDados() {
               titulo="Cadastre uma conta antes de importar"
               acao={<LinkDeBotao href={'/contas/nova' as never}>Cadastrar conta</LinkDeBotao>}
             >
-              O extrato entra numa conta ou num cartão que você já tem no MiNetworth.
+              O extrato entra numa conta ou num cartão que você já tem na MiNetworth.
             </Vazio>
           ) : (
             <>

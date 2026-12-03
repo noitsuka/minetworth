@@ -12,7 +12,7 @@ import { atualizarPreferencias } from '@/servidor/casos-de-uso/preferencias';
 import { consumirTentativa, ipDaRequisicao } from '@/servidor/limite-de-taxa';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { tokenDaSessao } from '@/servidor/sessoes-abertas';
-import { errosPorCampo, lerFormulario, zTexto } from '@/servidor/validacao';
+import { errosPorCampo, lerFormulario, zCodigoDoAutenticador, zTexto } from '@/servidor/validacao';
 import { type EstadoDoFormulario, falha } from '../resultado';
 import { IDS_DOS_FUSOS } from './fusos';
 import { registrarFalha } from '@/servidor/registro';
@@ -118,7 +118,7 @@ export async function iniciarDoisFatores(_: EstadoDoDoisFatores, dados: FormData
 
 /** Devolve a mensagem de erro; quando o código confere, ativa e redireciona. */
 export async function confirmarDoisFatores(_: string | null, dados: FormData): Promise<string | null> {
-  const codigo = z.string().trim().regex(/^d{6}$/).safeParse(dados.get('codigo'));
+  const codigo = zCodigoDoAutenticador.safeParse(dados.get('codigo'));
   if (!codigo.success) return 'Digite os 6 números que aparecem no app autenticador.';
   if (!(await limitarSenha('dois-fatores-codigo'))) return MUITAS_TENTATIVAS;
   try {

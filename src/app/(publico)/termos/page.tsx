@@ -5,7 +5,7 @@ import { AvisoDePendencia, lerResponsavel } from '../privacidade/responsavel';
 
 export const metadata: Metadata = {
   title: 'Termos de uso',
-  description: 'Regras de uso do MiNetworth: o que o serviço faz e o que não faz, o que se espera de você e o que você pode esperar.',
+  description: 'Regras de uso da MiNetworth: o que o serviço faz e o que não faz, o que se espera de você e o que você pode esperar.',
 };
 
 export default function TermosDeUso() {
@@ -20,18 +20,18 @@ export default function TermosDeUso() {
       {!pronto && <AvisoDePendencia titulo="Estes termos ainda não estão prontos para publicação" />}
 
       <p>
-        Estes termos definem as regras de uso do MiNetworth. Ao criar uma conta, você declara que os leu e concorda com eles.
+        Estes termos definem as regras de uso da MiNetworth. Ao criar uma conta, você declara que os leu e concorda com eles.
         O tratamento dos seus dados está descrito na <Link href="/privacidade">política de privacidade</Link>.
       </p>
 
       <h2>1. Quem oferece o serviço</h2>
       <p>
-        O MiNetworth é oferecido por {nome}, chamado aqui de responsável. Dúvidas, pedidos e avisos: {contato}.
+        A MiNetworth é oferecida por {nome}, chamado aqui de responsável. Dúvidas, pedidos e avisos: {contato}.
       </p>
 
-      <h2>2. O que o MiNetworth faz e o que não faz</h2>
+      <h2>2. O que a MiNetworth faz e o que não faz</h2>
       <p>
-        O MiNetworth é um aplicativo web para organizar finanças pessoais. Você registra contas, cartões e faturas,
+        A MiNetworth é um aplicativo web para organizar finanças pessoais. Você registra contas, cartões e faturas,
         lançamentos, contas fixas, dívidas, orçamentos e metas, e acompanha o saldo de hoje e a projeção do saldo dia a dia.
       </p>
       <ul>
@@ -65,7 +65,7 @@ export default function TermosDeUso() {
       <ul>
         <li>tentar acessar dados de outras pessoas ou partes do sistema que não sejam suas;</li>
         <li>explorar falhas, sobrecarregar o serviço ou automatizar cadastros e acessos;</li>
-        <li>enviar arquivos maliciosos ou usar o MiNetworth para atividades ilegais.</li>
+        <li>enviar arquivos maliciosos ou usar a MiNetworth para atividades ilegais.</li>
       </ul>
       <p>
         Se encontrar uma falha de segurança, avise pelo e-mail {contato} antes de divulgá-la, com os passos para reproduzi-la.
@@ -81,7 +81,7 @@ export default function TermosDeUso() {
 
       <h2>7. Preço</h2>
       <p>
-        Não há cobrança pelo uso do MiNetworth. Se isso mudar, você será avisado antes e poderá exportar os seus dados e
+        Não há cobrança pelo uso da MiNetworth. Se isso mudar, você será avisado antes e poderá exportar os seus dados e
         excluir a conta, se não quiser continuar.
       </p>
 
@@ -95,13 +95,13 @@ export default function TermosDeUso() {
       <h2>9. Suspensão e encerramento</h2>
       <p>
         Você pode excluir a sua conta quando quiser. O responsável pode suspender ou encerrar contas que violem estes termos
-        ou ponham em risco a segurança de outras pessoas, informando o motivo sempre que possível. Se o MiNetworth for
-        descontinuado, você será avisado por e-mail com antecedência para exportar os seus dados.
+        ou ponham em risco a segurança de outras pessoas, informando o motivo sempre que possível. Se a MiNetworth for
+        descontinuada, você será avisado por e-mail com antecedência para exportar os seus dados.
       </p>
 
       <h2>10. Responsabilidade</h2>
       <p>
-        As decisões financeiras que você toma com base no MiNetworth são suas. O responsável responde pelos danos que causar,
+        As decisões financeiras que você toma com base na MiNetworth são suas. O responsável responde pelos danos que causar,
         nos termos da lei. Nada nestes termos limita direitos garantidos por lei, inclusive pelo Código de Defesa do
         Consumidor (Lei 8.078/1990), quando aplicável.
       </p>

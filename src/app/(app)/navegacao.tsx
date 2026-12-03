@@ -6,6 +6,7 @@ import {
   ChartColumn,
   Ellipsis,
   House,
+  LogOut,
   Plus,
   Repeat,
   Settings,
@@ -17,6 +18,7 @@ import {
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useRef } from 'react';
+import { sair } from './acoes-da-sessao';
 import estilos from './casca.module.css';
 
 export const SECOES = [
@@ -63,13 +65,15 @@ export function NavegacaoInferior() {
   const caminho = usePathname();
   const mais = useRef<HTMLDialogElement>(null);
   const [painel, lancamentos, projecao] = NA_BARRA.map((href) => SECOES.find((s) => s.href === href)!);
+  // Seção que só existe na folha "Mais": o botão Mais fica marcado, como os atalhos da barra.
+  const naFolha = !NA_BARRA.some((href) => estaAtiva(caminho, href));
 
   const item = (secao: (typeof SECOES)[number]) => {
     const Icone = secao.icone;
     return (
       <Link href={secao.href} className={estilos.itemInferior} aria-current={estaAtiva(caminho, secao.href) ? 'page' : undefined}>
         <Icone aria-hidden />
-        <span>{secao.rotulo === 'Lançamentos' ? 'Lançar' : secao.rotulo}</span>
+        <span>{secao.rotulo}</span>
       </Link>
     );
   };
@@ -83,7 +87,13 @@ export function NavegacaoInferior() {
           <Plus aria-hidden />
         </Link>
         {item(projecao!)}
-        <button type="button" className={estilos.itemInferior} onClick={() => mais.current?.showModal()} aria-haspopup="dialog">
+        <button
+          type="button"
+          className={estilos.itemInferior}
+          onClick={() => mais.current?.showModal()}
+          aria-haspopup="dialog"
+          aria-current={naFolha ? 'page' : undefined}
+        >
           <Ellipsis aria-hidden />
           <span>Mais</span>
         </button>
@@ -107,6 +117,13 @@ export function NavegacaoInferior() {
             ),
           )}
         </ul>
+        {/* No celular a barra lateral some; sem isto não haveria como sair da conta. */}
+        <form action={sair} className={estilos.sairDaFolha}>
+          <button type="submit" className={estilos.item}>
+            <LogOut aria-hidden />
+            Sair
+          </button>
+        </form>
       </dialog>
     </>
   );

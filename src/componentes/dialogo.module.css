@@ -1,4 +1,5 @@
 .dialogo {
+  margin: auto;
   width: min(100% - 2rem, 480px);
   max-height: min(90dvh, 720px);
   padding: 0;

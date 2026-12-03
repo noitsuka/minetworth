@@ -232,3 +232,11 @@
   font-size: var(--tamanho-pequeno);
   font-weight: 650;
 }
+
+@media (pointer: coarse) {
+  .hoje {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--alvo-minimo);
+  }
+}
