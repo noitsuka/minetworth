@@ -1,0 +1,95 @@
+import { adicionarMeses, diasNoMes, montarData, separarData } from './datas';
+
+/**
+ * Regras de fatura de cartão de crédito.
+ *
+ * Uma fatura é identificada pelo mês do vencimento ("fatura de janeiro" vence em janeiro),
+ * guardado como o primeiro dia desse mês (AAAA-MM-01).
+ *
+ * Compra feita no dia do fechamento ou depois entra na fatura seguinte; por isso o dia do
+ * fechamento é o "melhor dia de compra". Quando o mês não tem o dia configurado
+ * (fechamento dia 31 em abril), vale o último dia do mês.
+ */
+
+export interface CicloDoCartao {
+  diaFechamento: number;
+  diaVencimento: number;
+}
+
+export type SituacaoDaFatura = 'aberta' | 'fechada' | 'paga' | 'vencida';
+
+function diaLimitado(ano: number, mes: number, dia: number): string {
+  return montarData(ano, mes, Math.min(dia, diasNoMes(ano, mes)));
+}
+
+/** Vencimento depois do fechamento no mesmo mês (fecha 3, vence 10) ou no mês seguinte (fecha 25, vence 5). */
+function venceNoMesDoFechamento(ciclo: CicloDoCartao): boolean {
+  return ciclo.diaVencimento > ciclo.diaFechamento;
+}
+
+/**
+ * Com menos de 4 dias entre fechamento e vencimento, fevereiro faria as duas datas
+ * coincidirem (fecha 28, vence 31 → ambos em 28/02). Emissores usam de 7 a 10 dias.
+ */
+export const PRAZO_MINIMO_DE_PAGAMENTO = 4;
+
+/** Dias entre fechamento e vencimento, contando 30 dias quando o vencimento cai no mês seguinte. */
+export function prazoDePagamento(ciclo: CicloDoCartao): number {
+  return venceNoMesDoFechamento(ciclo)
+    ? ciclo.diaVencimento - ciclo.diaFechamento
+    : ciclo.diaVencimento + 30 - ciclo.diaFechamento;
+}
+
+export function cicloEhValido(ciclo: CicloDoCartao): boolean {
+  const diaValido = (d: number) => Number.isInteger(d) && d >= 1 && d <= 31;
+  return (
+    diaValido(ciclo.diaFechamento) &&
+    diaValido(ciclo.diaVencimento) &&
+    prazoDePagamento(ciclo) >= PRAZO_MINIMO_DE_PAGAMENTO
+  );
+}
+
+export function faturaDaCompra(ciclo: CicloDoCartao, dataCompra: string): string {
+  const { ano, mes, dia } = separarData(dataCompra);
+  const fechaNesteMes = dia < Math.min(ciclo.diaFechamento, diasNoMes(ano, mes));
+  const mesesAteOVencimento = (fechaNesteMes ? 0 : 1) + (venceNoMesDoFechamento(ciclo) ? 0 : 1);
+  return adicionarMeses(montarData(ano, mes, 1), mesesAteOVencimento);
+}
+
+export function datasDaFatura(ciclo: CicloDoCartao, fatura: string): { fechamento: string; vencimento: string } {
+  const venc = separarData(fatura);
+  const mesDoFechamento = separarData(venceNoMesDoFechamento(ciclo) ? fatura : adicionarMeses(fatura, -1));
+  return {
+    fechamento: diaLimitado(mesDoFechamento.ano, mesDoFechamento.mes, ciclo.diaFechamento),
+    vencimento: diaLimitado(venc.ano, venc.mes, ciclo.diaVencimento),
+  };
+}
+
+/** Fatura que recebe as compras feitas hoje. */
+export function faturaAtual(ciclo: CicloDoCartao, hoje: string): string {
+  return faturaDaCompra(ciclo, hoje);
+}
+
+/**
+ * Faturas das parcelas de uma compra. A parcela n cai n − 1 meses depois da primeira;
+ * calcular a partir da fatura (e não da data de cada parcela) evita que o ajuste de
+ * dia em meses curtos empurre uma parcela para a fatura errada.
+ */
+export function faturasDasParcelas(ciclo: CicloDoCartao, dataCompra: string, quantidade: number): string[] {
+  const primeira = faturaDaCompra(ciclo, dataCompra);
+  return Array.from({ length: quantidade }, (_, i) => adicionarMeses(primeira, i));
+}
+
+/**
+ * `saldo` é o que falta pagar: compras e encargos menos estornos e pagamentos.
+ * Uma fatura com pagamento parcial e prazo vencido continua "vencida" até ser quitada.
+ */
+export function situacaoDaFatura(
+  datas: { fechamento: string; vencimento: string },
+  saldo: number,
+  hoje: string,
+): SituacaoDaFatura {
+  if (hoje < datas.fechamento) return 'aberta';
+  if (saldo <= 0) return 'paga';
+  return hoje > datas.vencimento ? 'vencida' : 'fechada';
+}
