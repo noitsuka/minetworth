@@ -1,0 +1,313 @@
+.horizontes {
+  margin: calc(var(--espaco-2) * -1) 0 var(--espaco-5);
+}
+
+.horizontes ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+  padding: 0;
+  list-style: none;
+}
+
+.horizontes a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-1);
+  min-height: var(--alvo-minimo);
+  padding: 0 var(--espaco-4);
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--raio-pilula);
+  color: var(--texto-secundario);
+  font-size: var(--tamanho-pequeno);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color var(--duracao-curta) var(--curva);
+}
+
+.horizontes a:hover {
+  background: var(--superficie-sutil);
+  color: var(--texto);
+}
+
+.horizontes a[aria-current='page'] {
+  border-color: var(--marca);
+  background: var(--marca-suave);
+  color: var(--texto);
+  font-weight: 750;
+}
+
+.horizontes a[aria-current='page'] .lucide {
+  color: var(--marca);
+}
+
+.grade {
+  display: grid;
+  gap: var(--espaco-4);
+}
+
+@media (min-width: 1100px) {
+  .grade {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    grid-template-areas:
+      'principal meses'
+      'simulador simulador'
+      'lista lista';
+    gap: var(--espaco-5);
+    align-items: start;
+  }
+
+  .principal {
+    grid-area: principal;
+  }
+
+  .meses {
+    grid-area: meses;
+  }
+
+  .simulador {
+    grid-area: simulador;
+  }
+
+  .lista {
+    grid-area: lista;
+  }
+}
+
+.rotuloDoNumero {
+  font-size: var(--tamanho-base);
+  font-weight: 650;
+  letter-spacing: normal;
+  color: var(--texto-secundario);
+}
+
+.numero {
+  margin: var(--espaco-1) 0 var(--espaco-2);
+  font-size: var(--tamanho-destaque);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.negativo {
+  color: var(--alerta);
+}
+
+.explicacao {
+  max-width: 62ch;
+  color: var(--texto-secundario);
+}
+
+.nota {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  margin-top: var(--espaco-2);
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-secundario);
+}
+
+.nota .lucide {
+  color: var(--previsto);
+}
+
+.indicadores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: var(--espaco-4) var(--espaco-6);
+  margin: var(--espaco-5) 0;
+}
+
+.indicadores div {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+}
+
+.indicadores dt {
+  font-size: var(--tamanho-pequeno);
+  font-weight: 650;
+  color: var(--texto-secundario);
+}
+
+.indicadores dd {
+  font-size: var(--tamanho-titulo);
+  font-weight: 750;
+}
+
+.indicadores .detalhe {
+  font-size: var(--tamanho-pequeno);
+  font-weight: 500;
+  color: var(--texto-terciario);
+}
+
+.grafico {
+  margin-top: var(--espaco-5);
+}
+
+.tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--tamanho-pequeno);
+}
+
+.tabela th,
+.tabela td {
+  padding: var(--espaco-2);
+  border-bottom: 1px solid var(--borda);
+  text-align: right;
+}
+
+.tabela th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.tabela td:last-child {
+  padding-right: 0;
+  font-weight: 700;
+}
+
+.tabela thead th {
+  font-weight: 650;
+  color: var(--texto-secundario);
+}
+
+.tabela tbody th {
+  font-weight: 600;
+}
+
+.legendaDaTabela {
+  margin-top: var(--espaco-3);
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-terciario);
+}
+
+.semDados {
+  color: var(--texto-terciario);
+}
+
+.mes {
+  border-bottom: 1px solid var(--borda);
+}
+
+.mes:last-child {
+  border-bottom: 0;
+}
+
+.mes summary {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  min-height: var(--alvo-minimo);
+  padding: var(--espaco-2) 0;
+  list-style: none;
+  cursor: pointer;
+}
+
+.mes summary::-webkit-details-marker {
+  display: none;
+}
+
+.nomeDoMes {
+  font-weight: 700;
+}
+
+.contagem {
+  margin-left: auto;
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-terciario);
+}
+
+.mes summary .lucide {
+  color: var(--texto-secundario);
+  transition: rotate var(--duracao-media) var(--curva);
+}
+
+.mes[open] summary .lucide {
+  rotate: 180deg;
+}
+
+.itens {
+  display: grid;
+  padding: 0 0 var(--espaco-3);
+  list-style: none;
+}
+
+.itens li {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--espaco-3);
+  padding: var(--espaco-3) 0;
+  border-top: 1px solid var(--borda);
+}
+
+.quando {
+  padding-top: 1px;
+  font-size: var(--tamanho-pequeno);
+  font-weight: 650;
+  color: var(--texto-secundario);
+  font-variant-numeric: tabular-nums;
+}
+
+.oQue {
+  display: grid;
+  gap: var(--espaco-1);
+  min-width: 0;
+}
+
+.descricao {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.marcas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-1) var(--espaco-2);
+}
+
+.marcas small,
+.valores small {
+  font-size: var(--tamanho-legenda);
+  color: var(--texto-terciario);
+}
+
+.valores {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  font-weight: 650;
+}
+
+.valores small {
+  font-weight: 500;
+}
+
+/* Carregamento: os blocos só aparecem se a espera passar de um instante, para não piscar. */
+.esqueleto {
+  display: grid;
+  gap: var(--espaco-4);
+  animation: surgir var(--duracao-media) var(--curva) var(--duracao-longa) both;
+}
+
+.bloco {
+  border-radius: var(--raio-grande);
+  background: var(--superficie-sutil);
+}
+
+.blocoPrincipal {
+  height: 22rem;
+}
+
+.blocoSecundario {
+  height: 12rem;
+}
+
+@keyframes surgir {
+  from {
+    opacity: 0;
+  }
+}

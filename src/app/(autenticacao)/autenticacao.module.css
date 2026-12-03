@@ -1,0 +1,88 @@
+.pagina {
+  min-height: 100dvh;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--espaco-6);
+  padding: var(--espaco-8) var(--espaco-4);
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--texto);
+  text-decoration: none;
+}
+
+.marca:hover {
+  text-decoration: none;
+}
+
+.cartao {
+  width: min(100%, 420px);
+  display: grid;
+  gap: var(--espaco-5);
+  padding: var(--espaco-8) var(--espaco-6);
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-grande);
+  box-shadow: var(--sombra-media);
+}
+
+@media (max-width: 480px) {
+  .cartao {
+    padding: var(--espaco-6) var(--espaco-4);
+  }
+}
+
+.cartao h1 {
+  font-size: var(--tamanho-titulo);
+}
+
+.cartao > header p {
+  margin-top: var(--espaco-1);
+  color: var(--texto-secundario);
+}
+
+.formulario {
+  display: grid;
+  gap: var(--espaco-4);
+}
+
+.linha {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--espaco-3);
+  flex-wrap: wrap;
+  font-size: var(--tamanho-pequeno);
+}
+
+.rodape {
+  text-align: center;
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-secundario);
+}
+
+.legal {
+  max-width: 420px;
+  text-align: center;
+  font-size: var(--tamanho-legenda);
+  color: var(--texto-terciario);
+}
+
+.iconeEnviado {
+  width: 32px;
+  height: 32px;
+  color: var(--marca);
+}
+
+.erroDoTermo {
+  color: var(--alerta);
+  font-size: var(--tamanho-pequeno);
+  font-weight: 600;
+}

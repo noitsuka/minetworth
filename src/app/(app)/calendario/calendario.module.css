@@ -1,0 +1,243 @@
+/* Celular: lista dos dias com eventos. Desktop: grade do mês, sete colunas. */
+
+.semana {
+  display: none;
+}
+
+.dias {
+  display: grid;
+  gap: var(--espaco-3);
+  padding: 0;
+  list-style: none;
+}
+
+.dia {
+  min-width: 0;
+  padding: var(--espaco-3) var(--espaco-2) var(--espaco-2);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-grande);
+  background: var(--superficie);
+  box-shadow: var(--sombra-baixa);
+}
+
+.semEventos,
+.foraDoMes {
+  display: none;
+}
+
+.hoje {
+  border-color: var(--marca);
+  box-shadow: 0 0 0 1px var(--marca);
+}
+
+.data {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  margin-bottom: var(--espaco-1);
+  padding: 0 var(--espaco-2);
+  font-size: var(--tamanho-base);
+}
+
+.numero {
+  display: none;
+}
+
+.nada {
+  padding: 0 var(--espaco-2) var(--espaco-1);
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-terciario);
+}
+
+.eventos {
+  display: grid;
+  padding: 0;
+  list-style: none;
+}
+
+.evento {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'ponto descricao valor'
+    'ponto detalhe detalhe';
+  align-items: center;
+  gap: 2px var(--espaco-3);
+  min-height: var(--alvo-minimo);
+  padding: var(--espaco-2);
+  border-radius: var(--raio-pequeno);
+  color: var(--texto);
+  text-decoration: none;
+  transition: background-color var(--duracao-curta) var(--curva);
+}
+
+a.evento:hover {
+  background: var(--superficie-sutil);
+  text-decoration: none;
+}
+
+.evento > :first-child {
+  grid-area: ponto;
+  align-self: start;
+  margin-top: 0.4em;
+}
+
+.descricao {
+  grid-area: descricao;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.efetivado .descricao {
+  color: var(--texto-secundario);
+}
+
+.valorDoEvento {
+  grid-area: valor;
+  justify-self: end;
+  font-weight: 650;
+}
+
+.detalhe {
+  grid-area: detalhe;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-1) var(--espaco-2);
+  font-size: var(--tamanho-legenda);
+  color: var(--texto-terciario);
+}
+
+.totais {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--espaco-1) var(--espaco-4);
+  margin-top: var(--espaco-1);
+  padding: var(--espaco-2) var(--espaco-2) var(--espaco-1);
+  border-top: 1px solid var(--borda);
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-secundario);
+}
+
+/* Só o peso: a cor de entrada do valor continua valendo. */
+.totais span > span {
+  font-weight: 700;
+}
+
+@media (min-width: 1100px) {
+  .calendario {
+    overflow: hidden;
+    border: 1px solid var(--borda);
+    border-radius: var(--raio-grande);
+    background: var(--superficie);
+    box-shadow: var(--sombra-baixa);
+  }
+
+  .semana {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    border-bottom: 1px solid var(--borda);
+  }
+
+  .semana span {
+    padding: var(--espaco-2) var(--espaco-3);
+    font-size: var(--tamanho-legenda);
+    font-weight: 700;
+    color: var(--texto-terciario);
+  }
+
+  /* As linhas da grade são o fundo aparecendo no vão de 1 px entre os dias. */
+  .dias {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 1px;
+    background: var(--borda);
+  }
+
+  .dia,
+  .semEventos,
+  .foraDoMes {
+    display: block;
+    min-height: 7.5rem;
+    padding: var(--espaco-1);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .foraDoMes {
+    background: var(--superficie-sutil);
+  }
+
+  .hoje {
+    box-shadow: inset 0 0 0 2px var(--marca);
+  }
+
+  .data {
+    gap: var(--espaco-1);
+    margin-bottom: 2px;
+    padding: 2px;
+    font-size: var(--tamanho-pequeno);
+  }
+
+  .numero {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.75rem;
+    height: 1.75rem;
+    padding: 0 var(--espaco-1);
+    border-radius: var(--raio-pilula);
+    font-weight: 700;
+  }
+
+  .hoje .numero {
+    background: var(--marca);
+    color: var(--sobre-marca);
+  }
+
+  /* A data por extenso continua para o leitor de tela; na grade, a coluna já diz o dia. */
+  .extenso {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .nada {
+    padding: 0 var(--espaco-1);
+    font-size: var(--tamanho-legenda);
+  }
+
+  .evento {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'ponto descricao'
+      '. valor'
+      '. detalhe';
+    gap: 0 var(--espaco-2);
+    min-height: 0;
+    padding: var(--espaco-1);
+    font-size: var(--tamanho-legenda);
+  }
+
+  .evento > :first-child {
+    margin-top: 0.35em;
+  }
+
+  .valorDoEvento {
+    justify-self: start;
+  }
+
+  .totais {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    padding: var(--espaco-1) var(--espaco-1) 0;
+    font-size: var(--tamanho-legenda);
+  }
+}

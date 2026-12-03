@@ -1,0 +1,179 @@
+'use client';
+
+import { useActionState } from 'react';
+import { Aviso } from '@/componentes/basicos';
+import { Botao } from '@/componentes/botao';
+import { CampoSelecao, CampoTexto } from '@/componentes/campos';
+import { Dialogo } from '@/componentes/dialogo';
+import { MOEDAS } from '@/dominio/dinheiro';
+import type { EstadoDoFormulario } from '../resultado';
+import {
+  confirmarDoisFatores,
+  desativarDoisFatores,
+  type EstadoDoDoisFatores,
+  excluirConta,
+  iniciarDoisFatores,
+  salvarPerfil,
+  salvarPreferencias,
+  trocarSenha,
+} from './acoes';
+import estilos from './configuracoes.module.css';
+import { FUSOS_DO_BRASIL } from './fusos';
+
+function Retorno({ estado }: { estado: EstadoDoFormulario }) {
+  if (!estado) return null;
+  if (estado.ok) return estado.mensagem ? <Aviso tom="sucesso" papel="status">{estado.mensagem}</Aviso> : null;
+  return estado.erro ? <Aviso tom="alerta" papel="alert">{estado.erro}</Aviso> : null;
+}
+
+const erroDe = (estado: EstadoDoFormulario, campo: string) => (estado && !estado.ok ? estado.campos?.[campo] : undefined);
+
+export function FormularioDePerfil({ nome, email }: { nome: string; email: string }) {
+  const [estado, acao, pendente] = useActionState(salvarPerfil, null);
+  return (
+    <form action={acao} className={estilos.formulario}>
+      <Retorno estado={estado} />
+      <CampoTexto rotulo="Nome" name="nome" defaultValue={nome} maxLength={60} autoComplete="given-name" erro={erroDe(estado, 'nome')} />
+      <CampoTexto rotulo="E-mail" name="email-exibido" value={email} readOnly opcional ajuda="O e-mail de acesso não pode ser trocado por aqui." />
+      <div className={estilos.acoes}>
+        <Botao type="submit" variante="secundario" disabled={pendente}>
+          {pendente ? 'Salvando…' : 'Salvar nome'}
+        </Botao>
+      </div>
+    </form>
+  );
+}
+
+export function FormularioDePreferencias({ moeda, fuso }: { moeda: string; fuso: string }) {
+  const [estado, acao, pendente] = useActionState(salvarPreferencias, null);
+  return (
+    <form action={acao} className={estilos.formulario}>
+      <Retorno estado={estado} />
+      <div className={estilos.duplo}>
+        <CampoSelecao rotulo="Moeda" name="moeda" defaultValue={moeda} ajuda="Muda só a exibição. Os valores não são convertidos.">
+          {MOEDAS.map((m) => (
+            <option key={m} value={m}>
+              {{ BRL: 'Real (R$)', USD: 'Dólar americano (US$)', EUR: 'Euro (€)' }[m]}
+            </option>
+          ))}
+        </CampoSelecao>
+        <CampoSelecao rotulo="Fuso horário" name="fuso" defaultValue={fuso} ajuda="Define quando um dia termina e uma conta vence.">
+          {FUSOS_DO_BRASIL.map(([id, rotulo]) => (
+            <option key={id} value={id}>
+              {rotulo}
+            </option>
+          ))}
+        </CampoSelecao>
+      </div>
+      <div className={estilos.acoes}>
+        <Botao type="submit" variante="secundario" disabled={pendente}>
+          {pendente ? 'Salvando…' : 'Salvar preferências'}
+        </Botao>
+      </div>
+    </form>
+  );
+}
+
+export function FormularioDeSenha() {
+  const [estado, acao, pendente] = useActionState(trocarSenha, null);
+  return (
+    <form action={acao} className={estilos.formulario}>
+      <Retorno estado={estado} />
+      <CampoTexto rotulo="Senha atual" name="atual" type="password" autoComplete="current-password" erro={erroDe(estado, 'atual')} />
+      <div className={estilos.duplo}>
+        <CampoTexto rotulo="Nova senha" name="nova" type="password" autoComplete="new-password" minLength={10} maxLength={128} erro={erroDe(estado, 'nova')} />
+        <CampoTexto rotulo="Repita a nova senha" name="confirmacao" type="password" autoComplete="new-password" erro={erroDe(estado, 'confirmacao')} />
+      </div>
+      <p className={estilos.nota}>Ao trocar a senha, as sessões abertas em outros aparelhos são encerradas.</p>
+      <div className={estilos.acoes}>
+        <Botao type="submit" variante="secundario" disabled={pendente}>
+          {pendente ? 'Trocando…' : 'Trocar senha'}
+        </Botao>
+      </div>
+    </form>
+  );
+}
+
+export function AtivarDoisFatores() {
+  const [inicio, iniciar, iniciando] = useActionState<EstadoDoDoisFatores, FormData>(iniciarDoisFatores, null);
+  const [erroDaConfirmacao, confirmar, confirmando] = useActionState<string | null, FormData>(confirmarDoisFatores, null);
+  const atual = inicio;
+
+  return (
+    <Dialogo rotuloDoBotao="Ativar" varianteDoBotao="primario" titulo="Verificação em duas etapas">
+      {atual?.etapa === 'confirmar' ? (
+        <form action={confirmar} className={estilos.formulario}>
+          <p>Abra um app autenticador (Google Authenticator, Microsoft Authenticator, 1Password, Aegis) e leia o código abaixo.</p>
+          <svg className={estilos.qr} viewBox={`0 0 ${atual.qr.tamanho} ${atual.qr.tamanho}`} role="img" aria-label="Código QR para o app autenticador" shapeRendering="crispEdges">
+            <rect width={atual.qr.tamanho} height={atual.qr.tamanho} fill="#fff" />
+            <path d={atual.qr.caminho} fill="#000" />
+          </svg>
+          <p className={estilos.nota}>
+            Sem câmera? Digite esta chave no app: <code className={estilos.segredo}>{atual.segredo}</code>
+          </p>
+          <details className={estilos.codigos}>
+            <summary>Códigos de recuperação (guarde agora)</summary>
+            <p className={estilos.nota}>Cada código entra uma vez, se você perder o celular. Eles não serão mostrados de novo.</p>
+            <ul>
+              {atual.codigosDeRecuperacao.map((c) => (
+                <li key={c}>
+                  <code>{c}</code>
+                </li>
+              ))}
+            </ul>
+          </details>
+          {erroDaConfirmacao && <Aviso tom="alerta" papel="alert">{erroDaConfirmacao}</Aviso>}
+          <CampoTexto rotulo="Código de 6 números" name="codigo" inputMode="numeric" autoComplete="one-time-code" maxLength={6} />
+          <Botao type="submit" disabled={confirmando}>
+            {confirmando ? 'Confirmando…' : 'Confirmar e ativar'}
+          </Botao>
+        </form>
+      ) : (
+        <form action={iniciar} className={estilos.formulario}>
+          <p>Além da senha, o acesso vai pedir um código do app autenticador no celular.</p>
+          {atual?.etapa === 'erro' && <Aviso tom="alerta" papel="alert">{atual.erro}</Aviso>}
+          <CampoTexto rotulo="Sua senha" name="senha" type="password" autoComplete="current-password" />
+          <Botao type="submit" disabled={iniciando}>
+            {iniciando ? 'Gerando…' : 'Continuar'}
+          </Botao>
+        </form>
+      )}
+    </Dialogo>
+  );
+}
+
+export function DesativarDoisFatores() {
+  const [estado, acao, pendente] = useActionState(desativarDoisFatores, null);
+  return (
+    <Dialogo rotuloDoBotao="Desativar" varianteDoBotao="secundario" titulo="Desativar verificação em duas etapas" descricao="O acesso volta a pedir só a senha.">
+      <form action={acao} className={estilos.formulario}>
+        <Retorno estado={estado} />
+        <CampoTexto rotulo="Sua senha" name="senha" type="password" autoComplete="current-password" erro={erroDe(estado, 'senha')} />
+        <Botao type="submit" variante="perigo" disabled={pendente}>
+          {pendente ? 'Desativando…' : 'Desativar'}
+        </Botao>
+      </form>
+    </Dialogo>
+  );
+}
+
+export function ExcluirConta() {
+  const [estado, acao, pendente] = useActionState(excluirConta, null);
+  return (
+    <Dialogo
+      rotuloDoBotao="Excluir minha conta"
+      varianteDoBotao="perigo"
+      titulo="Excluir a conta"
+      descricao="Contas, lançamentos, cartões, metas e todo o resto são apagados na hora. Isso não pode ser desfeito. Se quiser guardar uma cópia, exporte seus dados antes."
+    >
+      <form action={acao} className={estilos.formulario}>
+        <Retorno estado={estado} />
+        <CampoTexto rotulo="Sua senha" name="senha" type="password" autoComplete="current-password" erro={erroDe(estado, 'senha')} />
+        <CampoTexto rotulo="Digite EXCLUIR para confirmar" name="confirmacao" autoComplete="off" erro={erroDe(estado, 'confirmacao')} />
+        <Botao type="submit" variante="perigo" disabled={pendente}>
+          {pendente ? 'Excluindo…' : 'Excluir definitivamente'}
+        </Botao>
+      </form>
+    </Dialogo>
+  );
+}

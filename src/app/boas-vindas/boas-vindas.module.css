@@ -1,0 +1,135 @@
+.pagina {
+  min-height: 100dvh;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--espaco-6);
+  padding: var(--espaco-8) var(--espaco-4) var(--espaco-12);
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  font-size: 1.125rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.cartao {
+  width: min(100%, 560px);
+  display: grid;
+  gap: var(--espaco-5);
+  padding: var(--espaco-8) var(--espaco-6);
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-grande);
+  box-shadow: var(--sombra-media);
+}
+
+@media (max-width: 480px) {
+  .cartao {
+    padding: var(--espaco-6) var(--espaco-4);
+  }
+}
+
+.progresso {
+  display: grid;
+  gap: var(--espaco-2);
+  font-size: var(--tamanho-pequeno);
+  font-weight: 650;
+  color: var(--texto-terciario);
+}
+
+.cartao h1 {
+  font-size: var(--tamanho-titulo-pagina);
+}
+
+.cartao header p {
+  margin-top: var(--espaco-1);
+  color: var(--texto-secundario);
+}
+
+.formulario {
+  display: grid;
+  gap: var(--espaco-4);
+}
+
+.dupla {
+  display: grid;
+  gap: var(--espaco-4);
+}
+
+@media (min-width: 480px) {
+  .dupla {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.nota {
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-terciario);
+}
+
+.tabelaDeContas {
+  display: grid;
+  gap: var(--espaco-3);
+}
+
+.linhaDaConta {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 5rem;
+  gap: var(--espaco-3);
+  align-items: end;
+  margin: 0;
+  padding: 0 0 var(--espaco-3);
+  border: 0;
+  border-bottom: 1px solid var(--borda);
+}
+
+.linhaDaConta legend {
+  float: left;
+  align-self: center;
+  padding-top: var(--espaco-5);
+  font-weight: 650;
+}
+
+@media (max-width: 480px) {
+  .linhaDaConta {
+    grid-template-columns: 1fr 5rem;
+  }
+
+  .linhaDaConta legend {
+    grid-column: 1 / -1;
+    float: none;
+    padding: 0;
+  }
+}
+
+.rodape {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--espaco-3);
+  margin-top: var(--espaco-2);
+}
+
+.pular {
+  font-weight: 650;
+  color: var(--texto-secundario);
+}
+
+.resumo {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--espaco-2);
+}
+
+.resumo li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--espaco-3);
+  padding: var(--espaco-2) 0;
+  border-bottom: 1px solid var(--borda);
+}

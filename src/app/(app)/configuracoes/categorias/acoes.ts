@@ -1,0 +1,58 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { z } from 'zod';
+import {
+  criarCategoria,
+  definirArquivamentoDaCategoria,
+  editarCategoria,
+  excluirCategoria,
+} from '@/servidor/casos-de-uso/categorias';
+import { noEscopoDoUsuario } from '@/servidor/sessao';
+import { lerFormulario, zCor, zId, zTexto } from '@/servidor/validacao';
+import { type EstadoDoFormulario, falha } from '../../resultado';
+
+const CAMINHO = '/configuracoes/categorias';
+
+export async function criar(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  const campos = lerFormulario(dados);
+  try {
+    const c = z.object({ nome: zTexto(40), tipo: z.enum(['receita', 'despesa'], 'Escolha o tipo.'), cor: zCor }).parse(campos);
+    await noEscopoDoUsuario((escopo) => criarCategoria(escopo, c));
+  } catch (erro) {
+    return falha(erro, campos);
+  }
+  revalidatePath('/', 'layout');
+  redirect(`${CAMINHO}?aviso=categoria-criada` as never);
+}
+
+export async function salvar(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  const campos = lerFormulario(dados);
+  try {
+    const c = z.object({ id: zId, nome: zTexto(40), cor: zCor }).parse(campos);
+    await noEscopoDoUsuario((escopo) => editarCategoria(escopo, c.id, { nome: c.nome, cor: c.cor }));
+  } catch (erro) {
+    return falha(erro, campos);
+  }
+  revalidatePath('/', 'layout');
+  redirect(`${CAMINHO}?aviso=categoria-salva` as never);
+}
+
+export async function alternarArquivamento(dados: FormData): Promise<void> {
+  const { id, arquivada } = z.object({ id: zId, arquivada: z.enum(['sim', 'nao']) }).parse(lerFormulario(dados));
+  await noEscopoDoUsuario((escopo) => definirArquivamentoDaCategoria(escopo, id, arquivada === 'sim'));
+  revalidatePath('/', 'layout');
+  redirect(`${CAMINHO}?aviso=categoria-salva` as never);
+}
+
+export async function excluir(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  try {
+    const id = zId.parse(dados.get('id'));
+    await noEscopoDoUsuario((escopo) => excluirCategoria(escopo, id));
+  } catch (erro) {
+    return falha(erro);
+  }
+  revalidatePath('/', 'layout');
+  redirect(`${CAMINHO}?aviso=categoria-excluida` as never);
+}

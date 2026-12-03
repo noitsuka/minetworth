@@ -1,6 +1,6 @@
 import 'server-only';
 import { and, asc, eq, sql } from 'drizzle-orm';
-import { type CicloDoCartao, cicloEhValido } from '@/dominio/cartao';
+import { type CicloDoCartao, cicloEhValido, faturaAtual } from '@/dominio/cartao';
 import type { Cor } from '@/dominio/categorias';
 import type { TipoDeConta } from '@/dominio/contas';
 import { conta, lancamento, recorrencia } from '../banco/esquema';
@@ -105,6 +105,8 @@ export interface NovoCartao extends CicloDoCartao {
   nome: string;
   cor: Cor;
   limite: number;
+  /** O que já está na fatura aberta ao cadastrar. Entra como ajuste: são compras antigas, não gastos deste mês. */
+  saldoDaFaturaAtual?: number;
 }
 
 export function validarCiclo(ciclo: CicloDoCartao): void {
@@ -115,7 +117,7 @@ export function validarCiclo(ciclo: CicloDoCartao): void {
   }
 }
 
-export async function criarCartao({ tx, usuarioId }: Escopo, dados: NovoCartao): Promise<string> {
+export async function criarCartao({ tx, usuarioId, hoje }: Escopo, dados: NovoCartao): Promise<string> {
   validarCiclo(dados);
   const [criado] = await tx
     .insert(conta)
@@ -130,6 +132,18 @@ export async function criarCartao({ tx, usuarioId }: Escopo, dados: NovoCartao):
     })
     .returning({ id: conta.id });
   if (!criado) throw new Error('Cartão não criado.');
+  if (dados.saldoDaFaturaAtual && dados.saldoDaFaturaAtual > 0) {
+    await tx.insert(lancamento).values({
+      usuarioId,
+      contaId: criado.id,
+      tipo: 'ajuste',
+      descricao: 'Saldo da fatura ao cadastrar o cartão',
+      valor: -dados.saldoDaFaturaAtual,
+      data: hoje,
+      efetivado: true,
+      fatura: faturaAtual(dados, hoje),
+    });
+  }
   return criado.id;
 }
 

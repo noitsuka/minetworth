@@ -1,0 +1,38 @@
+.regiao {
+  position: fixed;
+  z-index: 30;
+  left: 50%;
+  bottom: calc(88px + env(safe-area-inset-bottom));
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+@media (min-width: 1024px) {
+  .regiao {
+    bottom: var(--espaco-8);
+  }
+}
+
+.aviso {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  padding: var(--espaco-3) var(--espaco-4);
+  border-radius: var(--raio);
+  background: var(--texto);
+  color: var(--superficie);
+  font-weight: 650;
+  box-shadow: var(--sombra-alta);
+  transition:
+    opacity var(--duracao-longa) var(--curva),
+    transform var(--duracao-longa) var(--curva);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.aviso .lucide {
+  color: var(--marca-suave);
+}

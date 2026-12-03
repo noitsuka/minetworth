@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import { headers } from 'next/headers';
 import { ambiente } from './ambiente';
 import { banco } from './banco/cliente';
+import { ErroDeNegocio } from './erros';
 
 /**
  * Limite de tentativas em janela fixa, guardado no Postgres. Em funções serverless
@@ -33,6 +34,16 @@ export async function consumirTentativa(chave: string, limite: number, janelaEmS
     await banco().execute(sql`delete from limite_de_taxa where janela_iniciada_em < now() - interval '1 day'`);
   }
   return (rows[0]?.contagem ?? Number.POSITIVE_INFINITY) <= limite;
+}
+
+/**
+ * Teto de gravações por usuário: 60 por minuto. Uso normal não chega perto; o limite
+ * existe para um script com sessão válida não encher o banco nem a conta da hospedagem.
+ */
+export async function limitarEscritas(usuarioId: string): Promise<void> {
+  if (!(await consumirTentativa(`escrita:usuario:${usuarioId}`, 60, 60))) {
+    throw new ErroDeNegocio('Muitas gravações seguidas. Espere um minuto e tente de novo.');
+  }
 }
 
 /**

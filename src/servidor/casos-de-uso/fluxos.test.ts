@@ -405,13 +405,14 @@ describe('isolamento nos casos de uso', () => {
     const contaDaAna = await ana.como('2026-12-01', (e) =>
       criarConta(e, { nome: 'Da Ana', tipo: 'corrente', cor: 'azul', saldoInicial: 1000 }),
     );
-    const [lancamentoDaAna] = (await ana.como('2026-12-01', (e) =>
-      e.tx.select().from(lancamento).where(eq(lancamento.contaId, contaDaAna)),
-    )) as [{ id: string }];
+    const [daAna] = await ana.como('2026-12-01', (e) =>
+      e.tx.select({ id: lancamento.id }).from(lancamento).where(eq(lancamento.contaId, contaDaAna)),
+    );
+    const lancamentoDaAna = daAna!.id;
 
     await expect(bia.como('2026-12-01', (e) => obterConta(e, contaDaAna))).rejects.toThrow(/Não encontramos/);
-    await expect(bia.como('2026-12-01', (e) => duplicarLancamento(e, lancamentoDaAna.id))).rejects.toThrow(/Não encontramos/);
-    await expect(bia.como('2026-12-01', (e) => excluirLancamento(e, lancamentoDaAna.id))).rejects.toThrow(/Não encontramos/);
+    await expect(bia.como('2026-12-01', (e) => duplicarLancamento(e, lancamentoDaAna))).rejects.toThrow(/Não encontramos/);
+    await expect(bia.como('2026-12-01', (e) => excluirLancamento(e, lancamentoDaAna))).rejects.toThrow(/Não encontramos/);
     await expect(bia.como('2026-12-01', (e) => ajustarSaldo(e, contaDaAna, 0))).rejects.toThrow(/Não encontramos/);
     expect(await bia.como('2026-12-01', (e) => listarLancamentos(e, { de: '2000-01-01', ate: '2100-01-01' }))).toHaveLength(0);
   });

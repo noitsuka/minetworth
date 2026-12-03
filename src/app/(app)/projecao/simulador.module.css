@@ -1,0 +1,245 @@
+.colunas {
+  display: grid;
+  gap: var(--espaco-6);
+}
+
+@media (min-width: 900px) {
+  .colunas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.subtitulo {
+  margin-bottom: var(--espaco-3);
+  font-size: var(--tamanho-base);
+}
+
+.adicionar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+}
+
+.faltas {
+  display: grid;
+  gap: var(--espaco-1);
+  margin-top: var(--espaco-3);
+  padding: 0;
+  list-style: none;
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-terciario);
+}
+
+.lista {
+  display: grid;
+  gap: var(--espaco-3);
+  margin-top: var(--espaco-5);
+  padding: 0;
+  list-style: none;
+}
+
+.hipotese {
+  display: grid;
+  gap: var(--espaco-4);
+  padding: var(--espaco-3) var(--espaco-4) var(--espaco-4);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  background: var(--superficie-sutil);
+  transition:
+    opacity var(--duracao-media) var(--curva),
+    translate var(--duracao-media) var(--curva);
+}
+
+/* Hipótese nova entra subindo 8 px; com movimento reduzido, os tokens zeram a duração. */
+@starting-style {
+  .hipotese {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+.topoDaHipotese {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-3);
+  margin-right: calc(var(--espaco-2) * -1);
+}
+
+.topoDaHipotese h4 {
+  font-size: var(--tamanho-base);
+}
+
+.campos {
+  display: grid;
+  gap: var(--espaco-4);
+}
+
+@media (min-width: 640px) {
+  .campos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.inteiro {
+  grid-column: 1 / -1;
+}
+
+.rotuloDaFaixa {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espaco-3);
+}
+
+.valorDaFaixa {
+  font-size: var(--tamanho-medio);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.faixa {
+  width: 100%;
+  height: var(--alvo-minimo);
+  margin: 0;
+  accent-color: var(--marca);
+  cursor: pointer;
+}
+
+.detalheDaFaixa,
+.efeito {
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-secundario);
+  font-variant-numeric: tabular-nums;
+}
+
+.efeito {
+  color: var(--texto);
+}
+
+.faturas {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--tamanho-pequeno);
+}
+
+.faturas caption {
+  margin-bottom: var(--espaco-1);
+  text-align: left;
+  font-weight: 650;
+  color: var(--texto-secundario);
+}
+
+.faturas th,
+.faturas td {
+  padding: var(--espaco-1) var(--espaco-2);
+  border-bottom: 1px solid var(--borda);
+  text-align: right;
+}
+
+.faturas th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.faturas thead th {
+  font-weight: 650;
+  color: var(--texto-secundario);
+}
+
+.registrar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-2) var(--espaco-3);
+}
+
+.registrar p {
+  flex: 1 1 18ch;
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-terciario);
+}
+
+.semResultado {
+  padding: var(--espaco-6) var(--espaco-4);
+  border: 1px dashed var(--borda-controle);
+  border-radius: var(--raio);
+  text-align: center;
+  color: var(--texto-secundario);
+}
+
+.numeros {
+  display: grid;
+  gap: var(--espaco-4);
+  margin-bottom: var(--espaco-4);
+}
+
+@media (min-width: 640px) {
+  .numeros {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.numeros div {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+}
+
+.numeros dt {
+  font-size: var(--tamanho-pequeno);
+  font-weight: 650;
+  color: var(--texto-secundario);
+}
+
+.numeros dd {
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-secundario);
+}
+
+.numeros dt + dd {
+  font-size: var(--tamanho-titulo);
+  font-weight: 750;
+  color: var(--texto);
+}
+
+.numeros dd.negativo {
+  color: var(--alerta);
+}
+
+.grafico {
+  margin-top: var(--espaco-5);
+}
+
+.tabela {
+  margin-top: var(--espaco-3);
+}
+
+.tabela summary {
+  width: fit-content;
+  min-height: var(--alvo-minimo);
+  padding-block: var(--espaco-3);
+  font-size: var(--tamanho-pequeno);
+  font-weight: 650;
+  color: var(--texto-secundario);
+  cursor: pointer;
+}
+
+.tabela table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--tamanho-pequeno);
+}
+
+.tabela th,
+.tabela td {
+  padding: var(--espaco-1) var(--espaco-2);
+  border-bottom: 1px solid var(--borda);
+  text-align: right;
+}
+
+.tabela th:first-child {
+  padding-left: 0;
+  text-align: left;
+}

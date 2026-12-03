@@ -1,0 +1,159 @@
+.grade {
+  display: grid;
+  gap: var(--espaco-5);
+  max-width: 820px;
+}
+
+.formulario {
+  display: grid;
+  gap: var(--espaco-4);
+}
+
+.duplo {
+  display: grid;
+  gap: var(--espaco-4);
+}
+
+@media (min-width: 640px) {
+  .duplo {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.acoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--espaco-2);
+  flex-wrap: wrap;
+}
+
+.nota {
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-terciario);
+}
+
+.linha {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--espaco-4);
+  flex-wrap: wrap;
+}
+
+.linha p {
+  color: var(--texto-secundario);
+  max-width: 52ch;
+}
+
+.linha strong {
+  display: block;
+  color: var(--texto);
+}
+
+.temas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+}
+
+.temas button[aria-pressed='true'] {
+  border-color: var(--marca);
+  background: var(--marca-suave);
+}
+
+.sessoes {
+  list-style: none;
+  padding: 0;
+  display: grid;
+}
+
+.sessoes li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: var(--espaco-3) 0;
+  border-bottom: 1px solid var(--borda);
+}
+
+.sessoes li:last-child {
+  border-bottom: 0;
+}
+
+.sessoes small {
+  display: block;
+  color: var(--texto-terciario);
+  font-size: var(--tamanho-legenda);
+}
+
+.separador {
+  border: 0;
+  border-top: 1px solid var(--borda);
+  margin: var(--espaco-2) 0;
+}
+
+.qr {
+  width: 200px;
+  height: 200px;
+  justify-self: center;
+  border-radius: var(--raio-pequeno);
+}
+
+.segredo {
+  word-break: break-all;
+  font-size: var(--tamanho-pequeno);
+  font-weight: 700;
+  color: var(--texto);
+}
+
+.codigos summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.codigos ul {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--espaco-1) var(--espaco-4);
+  margin-top: var(--espaco-2);
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.perigo {
+  border-color: color-mix(in srgb, var(--alerta) 40%, var(--borda));
+}
+
+.links {
+  list-style: none;
+  padding: 0;
+  display: grid;
+}
+
+.links a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: var(--espaco-3) 0;
+  color: var(--texto);
+  font-weight: 650;
+  text-decoration: none;
+  border-bottom: 1px solid var(--borda);
+}
+
+.links li:last-child a {
+  border-bottom: 0;
+}
+
+.links a span {
+  display: block;
+  font-weight: 500;
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-terciario);
+}
+
+.links a:hover {
+  color: var(--marca);
+}

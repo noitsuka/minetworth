@@ -31,7 +31,7 @@ function faturaEscolhida(c: Conta, dataCompra: string, escolhida: string | null)
   return escolhida;
 }
 
-async function obterLancamento({ tx, usuarioId }: Escopo, id: string): Promise<Lancamento> {
+export async function obterLancamento({ tx, usuarioId }: Escopo, id: string): Promise<Lancamento> {
   const [linha] = await tx
     .select()
     .from(lancamento)

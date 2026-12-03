@@ -1,0 +1,241 @@
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { TransacaoImportada } from '@/dominio/importacao/arquivo';
+import { comoUsuario, criarBancoDeTeste, criarUsuarioDeTeste } from '../banco/banco-de-teste';
+import { divida, lancamento, meta, movimentoDeMeta, orcamento } from '../banco/esquema';
+import type { Banco } from '../banco/transacao';
+import { categoriaPeloNome } from './categorias';
+import { criarCartao, criarConta, definirArquivamento, listarContas } from './contas';
+import {
+  confirmarImportacao,
+  desfazerImportacao,
+  exportarDados,
+  exportarLancamentosCsv,
+  prepararImportacao,
+} from './dados';
+import { estornarLancamento, registrarLancamento } from './lancamentos';
+import { garantirDadosIniciais } from './novo-usuario';
+import { criarRecorrencia } from './recorrencias';
+
+let banco: Banco;
+let encerrar: () => Promise<void>;
+
+beforeAll(async () => {
+  ({ banco, encerrar } = await criarBancoDeTeste());
+}, 60_000);
+afterAll(async () => encerrar());
+
+const HOJE = '2026-12-03';
+
+async function novoUsuario(nome: string) {
+  const id = await criarUsuarioDeTeste(banco, nome);
+  const como = comoUsuario(banco, id);
+  await como(HOJE, (e) => garantirDadosIniciais(e.tx, id));
+  const contaId = await como(HOJE, (e) => criarConta(e, { nome: 'Corrente', tipo: 'corrente', cor: 'azul', saldoInicial: 0 }));
+  const categoriaDeDespesaId = (await como(HOJE, (e) => categoriaPeloNome(e, 'Outras despesas', 'despesa')))!;
+  const categoriaDeReceitaId = (await como(HOJE, (e) => categoriaPeloNome(e, 'Outras receitas', 'receita')))!;
+  const importar = (transacoes: TransacaoImportada[], destino = contaId) =>
+    como(HOJE, (e) => confirmarImportacao(e, { contaId: destino, transacoes, categoriaDeDespesaId, categoriaDeReceitaId }));
+  const previa = (transacoes: TransacaoImportada[], destino = contaId) =>
+    como(HOJE, (e) => prepararImportacao(e, { contaId: destino, transacoes }));
+  const doLote = (loteId: string) =>
+    como(HOJE, (e) => e.tx.select().from(lancamento).where(eq(lancamento.loteDeImportacao, loteId)).orderBy(lancamento.data));
+  return { id, como, contaId, categoriaDeDespesaId, categoriaDeReceitaId, importar, previa, doLote };
+}
+
+const t = (data: string, valor: number, descricao: string, idExterno: string | null = null): TransacaoImportada => ({
+  data,
+  valor,
+  descricao,
+  idExterno,
+});
+
+describe('importação', () => {
+  it('grava as novas como receita ou despesa efetivadas, num lote só, e reimportar não duplica', async () => {
+    const u = await novoUsuario('importa');
+    const arquivo = [t('2026-12-01', -4550, 'Mercado', 'A1'), t('2026-12-02', 250000, 'Salário', 'A2'), t('2026-12-03', -1990, 'Streaming')];
+
+    const { loteId, importadas } = await u.importar(arquivo);
+    expect(importadas).toBe(3);
+    const gravados = await u.doLote(loteId);
+    expect(gravados.map((l) => [l.tipo, l.valor, l.categoriaId, l.efetivado, l.idExterno, l.fatura])).toEqual([
+      ['despesa', -4550, u.categoriaDeDespesaId, true, 'A1', null],
+      ['receita', 250000, u.categoriaDeReceitaId, true, 'A2', null],
+      ['despesa', -1990, u.categoriaDeDespesaId, true, null, null],
+    ]);
+    const [conta] = await u.como(HOJE, (e) => listarContas(e));
+    expect(conta?.saldo).toBe(250000 - 4550 - 1990);
+
+    expect((await u.previa(arquivo)).map((p) => p.situacao)).toEqual(['duplicada', 'duplicada', 'duplicada']);
+    expect((await u.importar(arquivo)).importadas).toBe(0);
+  });
+
+  it('acha duplicada pelo FITID ou por data, valor e descrição, e cada lançamento existente absorve uma transação só', async () => {
+    const u = await novoUsuario('duplicadas');
+    await u.importar([t('2026-12-01', -4550, 'Mercado', 'F1')]);
+    await u.como(HOJE, (e) =>
+      registrarLancamento(e, {
+        tipo: 'despesa',
+        descricao: 'Padaria Pão Quente',
+        valor: 500,
+        data: '2026-12-02',
+        contaId: u.contaId,
+        categoriaId: u.categoriaDeDespesaId,
+        efetivado: true,
+        formaDePagamento: 'pix',
+        parcelas: 1,
+        fatura: null,
+        observacoes: null,
+        etiquetas: [],
+      }),
+    );
+
+    const previa = await u.previa([
+      t('2026-12-02', -500, 'PADARIA PAO QUENTE', 'F2'),
+      t('2026-12-02', -500, 'Padaria Pão Quente', 'F3'),
+      t('2026-12-01', -4550, 'Mercado', 'F9'),
+      t('2026-12-01', -4550, 'Mercado', 'F1'),
+      t('2026-12-03', 10000, 'Pix recebido', 'F4'),
+      t('2026-12-03', 10000, 'Pix recebido', 'F4'),
+    ]);
+    expect(previa.map((p) => p.situacao)).toEqual(['duplicada', 'nova', 'nova', 'duplicada', 'nova', 'duplicada']);
+  });
+
+  it('no cartão, calcula a fatura de cada compra e deixa créditos de fora', async () => {
+    const u = await novoUsuario('cartao');
+    const cartaoId = await u.como(HOJE, (e) =>
+      criarCartao(e, { nome: 'Cartão', cor: 'violeta', limite: 500000, diaFechamento: 3, diaVencimento: 10 }),
+    );
+    const arquivo = [t('2026-12-02', -10000, 'Loja', 'C1'), t('2026-12-03', -2000, 'Café', 'C2'), t('2026-12-05', 50000, 'Pagamento recebido', 'C3')];
+
+    expect((await u.previa(arquivo, cartaoId)).map((p) => p.situacao)).toEqual(['nova', 'nova', 'credito_no_cartao']);
+    const { loteId, importadas } = await u.importar(arquivo, cartaoId);
+    expect(importadas).toBe(2);
+    expect((await u.doLote(loteId)).map((l) => [l.descricao, l.fatura])).toEqual([
+      ['Loja', '2026-12-01'],
+      ['Café', '2027-01-01'],
+    ]);
+  });
+
+  it('confere o que volta do navegador, a conta e as categorias', async () => {
+    const u = await novoUsuario('validacao');
+    await expect(u.previa([])).rejects.toThrow(/não tem transações/);
+    for (const ruim of [t('2026-02-30', -1, 'x'), t('2026-12-01', 0, 'x'), t('2026-12-01', 1.5, 'x'), t('2026-12-01', -1, ' x'), t('2026-12-01', -1, 'x'.repeat(121))]) {
+      await expect(u.previa([ruim])).rejects.toThrow(/alterados/);
+    }
+    await expect(u.previa(Array.from({ length: 5_001 }, () => t('2026-12-01', -1, 'x')))).rejects.toThrow(/no máximo/);
+    await expect(
+      u.como(HOJE, (e) =>
+        confirmarImportacao(e, {
+          contaId: u.contaId,
+          transacoes: [t('2026-12-01', -1, 'x')],
+          categoriaDeDespesaId: u.categoriaDeReceitaId,
+          categoriaDeReceitaId: u.categoriaDeReceitaId,
+        }),
+      ),
+    ).rejects.toThrow(/categoria de despesa/);
+
+    await u.como(HOJE, (e) => definirArquivamento(e, u.contaId, true));
+    await expect(u.importar([t('2026-12-01', -1, 'x')])).rejects.toThrow(/arquivada/);
+  });
+
+  it('desfaz só o lote escolhido, levando os estornos ligados a ele', async () => {
+    const u = await novoUsuario('desfazer');
+    const primeiro = await u.importar([t('2026-12-01', -30000, 'Tênis', 'D1')]);
+    const segundo = await u.importar([t('2026-12-02', -1000, 'Café', 'D2')]);
+    const [tenis] = await u.doLote(primeiro.loteId);
+    await u.como(HOJE, (e) => estornarLancamento(e, tenis!.id, { valor: 10000, data: '2026-12-02', fatura: null }));
+
+    expect(await u.como(HOJE, (e) => desfazerImportacao(e, primeiro.loteId))).toBe(1);
+    const restantes = await u.como(HOJE, (e) => e.tx.select().from(lancamento).where(eq(lancamento.contaId, u.contaId)));
+    expect(restantes.map((l) => l.descricao)).toEqual(['Café']);
+    expect(restantes[0]?.loteDeImportacao).toBe(segundo.loteId);
+    await expect(u.como(HOJE, (e) => desfazerImportacao(e, primeiro.loteId))).rejects.toThrow(/Não encontramos/);
+  });
+
+  it('isola usuários: ninguém importa na conta alheia, desfaz lote alheio nem vê duplicadas de outro', async () => {
+    const ana = await novoUsuario('ana');
+    const bia = await novoUsuario('bia');
+    const { loteId } = await ana.importar([t('2026-12-01', -4550, 'Mercado', 'X1')]);
+
+    await expect(bia.previa([t('2026-12-01', -1, 'x')], ana.contaId)).rejects.toThrow(/Não encontramos/);
+    await expect(bia.importar([t('2026-12-01', -1, 'x')], ana.contaId)).rejects.toThrow(/Não encontramos/);
+    await expect(bia.como(HOJE, (e) => desfazerImportacao(e, loteId))).rejects.toThrow(/Não encontramos/);
+    expect(await ana.doLote(loteId)).toHaveLength(1);
+
+    expect((await bia.previa([t('2026-12-01', -4550, 'Mercado', 'X1')])).map((p) => p.situacao)).toEqual(['nova']);
+    expect((await bia.importar([t('2026-12-01', -4550, 'Mercado', 'X1')])).importadas).toBe(1);
+  });
+});
+
+describe('exportação', () => {
+  it('exporta só os dados financeiros do usuário da sessão', async () => {
+    const ana = await novoUsuario('ana-exporta');
+    const bia = await novoUsuario('bia-exporta');
+    await ana.importar([t('2026-12-01', -4550, 'Mercado', 'E1')]);
+    await bia.importar([t('2026-12-01', -999, 'Da Bia', 'E1')]);
+    await ana.como(HOJE, async (e) => {
+      await criarRecorrencia(e, {
+        tipo: 'despesa',
+        descricao: 'Aluguel',
+        valor: 145000,
+        contaId: ana.contaId,
+        categoriaId: ana.categoriaDeDespesaId,
+        formaDePagamento: 'boleto',
+        frequencia: 'mensal',
+        inicio: '2026-12-05',
+        fim: null,
+        observacoes: null,
+        primeiraJaEfetivada: false,
+      });
+      await e.tx.insert(divida).values({ usuarioId: ana.id, credor: 'Banco', valorOriginal: 100000 });
+      const [viagem] = await e.tx.insert(meta).values({ usuarioId: ana.id, nome: 'Viagem', valorAlvo: 500000, cor: 'jade' }).returning();
+      await e.tx.insert(movimentoDeMeta).values({ usuarioId: ana.id, metaId: viagem!.id, valor: 20000, data: HOJE });
+      await e.tx.insert(orcamento).values({ usuarioId: ana.id, categoriaId: ana.categoriaDeDespesaId, inicio: '2026-12-01', valor: 50000 });
+    });
+
+    const dados = await ana.como(HOJE, (e) => exportarDados(e));
+    expect(Object.keys(dados).sort()).toEqual([
+      'categorias',
+      'contas',
+      'contasFixas',
+      'dividas',
+      'lancamentos',
+      'metas',
+      'movimentosDeMetas',
+      'orcamentos',
+      'preferencias',
+    ]);
+    expect(dados.contas.map((c) => c.id)).toEqual([ana.contaId]);
+    expect(dados.lancamentos.filter((l) => l.loteDeImportacao).map((l) => l.descricao)).toEqual(['Mercado']);
+    expect(dados.lancamentos.filter((l) => l.recorrenciaId)).toHaveLength(12);
+    for (const lista of [dados.contasFixas, dados.dividas, dados.metas, dados.movimentosDeMetas, dados.orcamentos]) {
+      expect(lista).toHaveLength(1);
+    }
+    expect(dados.preferencias).toMatchObject({ moeda: 'BRL', fuso: 'America/Sao_Paulo' });
+
+    const json = JSON.stringify(dados);
+    for (const alheio of [bia.id, bia.contaId, bia.categoriaDeDespesaId, 'Da Bia', ana.id, 'usuarioId', '@exemplo.test']) {
+      expect(json).not.toContain(alheio);
+    }
+  });
+
+  it('gera o CSV dos lançamentos do período, com fórmulas neutralizadas', async () => {
+    const u = await novoUsuario('csv');
+    await u.importar([
+      t('2026-10-31', -100, 'Antes', 'P0'),
+      t('2026-11-30', -123456, '=HYPERLINK("http://x")', 'P1'),
+      t('2026-12-01', 5000, 'Reembolso; "parcial"', 'P2'),
+      t('2027-01-01', -100, 'Depois', 'P3'),
+    ]);
+    const csv = await u.como(HOJE, (e) => exportarLancamentosCsv(e, { de: '2026-11-01', ate: '2026-12-31' }));
+    expect(csv).toBe(
+      '﻿Data;Descrição;Valor;Tipo;Conta;Categoria;Situação;Observações\r\n' +
+        `30/11/2026;"'=HYPERLINK(""http://x"")";-1234,56;Despesa;"Corrente";"Outras despesas";Pago;""\r\n` +
+        '01/12/2026;"Reembolso; ""parcial""";50,00;Receita;"Corrente";"Outras receitas";Recebido;""\r\n',
+    );
+    await expect(u.como(HOJE, (e) => exportarLancamentosCsv(e, { de: '2026-12-31', ate: '2026-11-01' }))).rejects.toThrow(
+      /período/,
+    );
+  });
+});

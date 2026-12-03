@@ -1,0 +1,97 @@
+.botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espaco-2);
+  min-height: var(--alvo-minimo);
+  padding: 0 var(--espaco-4);
+  border: 1px solid transparent;
+  border-radius: var(--raio-pequeno);
+  font-size: var(--tamanho-base);
+  font-weight: 650;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color var(--duracao-curta) var(--curva),
+    border-color var(--duracao-curta) var(--curva),
+    transform var(--duracao-rapida) var(--curva);
+}
+
+.botao:hover {
+  text-decoration: none;
+}
+
+.botao:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.botao:disabled,
+.botao[aria-disabled='true'] {
+  opacity: 0.55;
+}
+
+.primario {
+  background: var(--marca);
+  color: var(--sobre-marca);
+}
+
+.primario:hover:not(:disabled) {
+  background: var(--marca-forte);
+}
+
+.secundario {
+  background: var(--superficie);
+  border-color: var(--borda-controle);
+  color: var(--texto);
+}
+
+.secundario:hover:not(:disabled) {
+  background: var(--superficie-sutil);
+}
+
+.fantasma {
+  background: transparent;
+  color: var(--texto-secundario);
+}
+
+.fantasma:hover:not(:disabled) {
+  background: var(--superficie-sutil);
+  color: var(--texto);
+}
+
+.perigo {
+  background: var(--superficie);
+  border-color: var(--alerta);
+  color: var(--alerta);
+}
+
+.perigo:hover:not(:disabled) {
+  background: var(--alerta-suave);
+}
+
+.pequeno {
+  min-height: 36px;
+  padding: 0 var(--espaco-3);
+  font-size: var(--tamanho-pequeno);
+}
+
+/* Em toque, o alvo continua com 44 px mesmo quando o botão parece pequeno. */
+@media (pointer: coarse) {
+  .pequeno {
+    min-height: var(--alvo-minimo);
+  }
+}
+
+.icone {
+  min-width: var(--alvo-minimo);
+  padding: 0;
+}
+
+.icone.pequeno {
+  min-width: 36px;
+}
+
+.largo {
+  width: 100%;
+}

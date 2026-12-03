@@ -1,0 +1,164 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import * as dividas from '@/servidor/casos-de-uso/dividas';
+import * as metas from '@/servidor/casos-de-uso/metas';
+import * as orcamentos from '@/servidor/casos-de-uso/orcamentos';
+import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
+import { lerFormulario, zId } from '@/servidor/validacao';
+import { type EstadoDoFormulario, falha } from '../resultado';
+import {
+  esquemaDaDivida,
+  esquemaDaMeta,
+  esquemaDaQuitacao,
+  esquemaDaRemocaoDoOrcamento,
+  esquemaDaSituacao,
+  esquemaDoMovimento,
+  esquemaDoOrcamento,
+  esquemaDoPagamento,
+  esquemaDoSaldo,
+} from './esquemas';
+
+/*
+ * As ações de formulário devolvem o erro ao próprio formulário; no sucesso, todas
+ * redirecionam com um aviso. A revalidação é do app inteiro: metas mudam o livre para
+ * gastar do painel, e dívidas criam e apagam lançamentos.
+ */
+
+// Orçamentos
+
+export async function salvarOrcamento(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  const campos = lerFormulario(dados);
+  let mes: string;
+  try {
+    const entrada = esquemaDoOrcamento.parse(campos);
+    mes = entrada.mes;
+    await noEscopoDoUsuario((escopo) => orcamentos.definirOrcamento(escopo, entrada));
+  } catch (erro) {
+    return falha(erro, campos);
+  }
+  revalidatePath('/', 'layout');
+  redirect(`/planejamento?mes=${mes}&aviso=orcamento-salvo`);
+}
+
+export async function removerOrcamento(dados: FormData): Promise<void> {
+  const { categoriaId, mes } = esquemaDaRemocaoDoOrcamento.parse(lerFormulario(dados));
+  await noEscopoDoUsuario((escopo) => orcamentos.removerOrcamento(escopo, categoriaId, mes));
+  revalidatePath('/', 'layout');
+  redirect(`/planejamento?mes=${mes}&aviso=orcamento-removido`);
+}
+
+// Metas
+
+export async function salvarMeta(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  const campos = lerFormulario(dados);
+  const { hoje } = await obterContexto();
+  let editada = false;
+  try {
+    const { id, dataAlvo, ...resto } = esquemaDaMeta(hoje).parse(campos);
+    const meta = { ...resto, dataAlvo: dataAlvo ?? null };
+    editada = Boolean(id);
+    await noEscopoDoUsuario(async (escopo) => {
+      if (id) await metas.editarMeta(escopo, id, meta);
+      else await metas.criarMeta(escopo, meta);
+    });
+  } catch (erro) {
+    return falha(erro, campos);
+  }
+  revalidatePath('/', 'layout');
+  redirect(editada ? '/planejamento/metas?aviso=meta-salva' : '/planejamento/metas?aviso=meta-criada');
+}
+
+export async function movimentarMeta(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  const campos = lerFormulario(dados);
+  const { hoje } = await obterContexto();
+  try {
+    const { metaId, tipo, valor, data, observacao } = esquemaDoMovimento(hoje).parse(campos);
+    await noEscopoDoUsuario((escopo) =>
+      metas.registrarMovimentoDeMeta(escopo, metaId, { valor: tipo === 'retirada' ? -valor : valor, data, observacao }),
+    );
+  } catch (erro) {
+    return falha(erro, campos);
+  }
+  revalidatePath('/', 'layout');
+  redirect('/planejamento/metas?aviso=aporte-registrado');
+}
+
+/** Concluir, arquivar e reativar. Só metas ativas contam como dinheiro reservado. */
+export async function alterarSituacaoDaMeta(dados: FormData): Promise<void> {
+  const { metaId, situacao } = esquemaDaSituacao.parse(lerFormulario(dados));
+  const alterar = { ativa: metas.reativarMeta, concluida: metas.concluirMeta, arquivada: metas.arquivarMeta }[situacao];
+  await noEscopoDoUsuario((escopo) => alterar(escopo, metaId));
+  revalidatePath('/', 'layout');
+  redirect('/planejamento/metas?aviso=meta-salva');
+}
+
+export async function excluirMeta(dados: FormData): Promise<void> {
+  const metaId = zId.parse(dados.get('metaId'));
+  await noEscopoDoUsuario((escopo) => metas.excluirMeta(escopo, metaId));
+  revalidatePath('/', 'layout');
+  redirect('/planejamento/metas?aviso=meta-excluida');
+}
+
+// Dívidas
+
+export async function criarDivida(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  const campos = lerFormulario(dados);
+  try {
+    const divida = esquemaDaDivida.parse(campos);
+    await noEscopoDoUsuario((escopo) => dividas.criarDivida(escopo, divida));
+  } catch (erro) {
+    return falha(erro, campos);
+  }
+  revalidatePath('/', 'layout');
+  redirect('/planejamento/dividas?aviso=divida-criada');
+}
+
+export async function informarSaldo(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  const campos = lerFormulario(dados);
+  const { hoje } = await obterContexto();
+  try {
+    const { dividaId, ...saldo } = esquemaDoSaldo(hoje).parse(campos);
+    await noEscopoDoUsuario((escopo) => dividas.informarSaldoDevedor(escopo, dividaId, saldo));
+  } catch (erro) {
+    return falha(erro, campos);
+  }
+  revalidatePath('/', 'layout');
+  redirect('/planejamento/dividas?aviso=divida-salva');
+}
+
+export async function registrarPagamento(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  const campos = lerFormulario(dados);
+  const { hoje } = await obterContexto();
+  try {
+    const { dividaId, ...pagamento } = esquemaDoPagamento(hoje).parse(campos);
+    await noEscopoDoUsuario((escopo) => dividas.registrarPagamentoDeDivida(escopo, dividaId, pagamento));
+  } catch (erro) {
+    return falha(erro, campos);
+  }
+  revalidatePath('/', 'layout');
+  redirect('/planejamento/dividas?aviso=divida-salva');
+}
+
+export async function quitarDivida(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  const campos = lerFormulario(dados);
+  const { hoje } = await obterContexto();
+  try {
+    const { dividaId, data, valorFinal, contaId } = esquemaDaQuitacao(hoje).parse(campos);
+    await noEscopoDoUsuario((escopo) =>
+      dividas.quitarDivida(escopo, dividaId, { data, valorFinal: valorFinal ?? null, contaId: contaId ?? null }),
+    );
+  } catch (erro) {
+    return falha(erro, campos);
+  }
+  revalidatePath('/', 'layout');
+  redirect('/planejamento/dividas?aviso=divida-quitada');
+}
+
+export async function excluirDivida(dados: FormData): Promise<void> {
+  const dividaId = zId.parse(dados.get('dividaId'));
+  await noEscopoDoUsuario((escopo) => dividas.excluirDivida(escopo, dividaId));
+  revalidatePath('/', 'layout');
+  redirect('/planejamento/dividas?aviso=divida-excluida');
+}

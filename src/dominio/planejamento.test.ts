@@ -55,7 +55,7 @@ describe('resumirDivida', () => {
   ];
 
   it('sem informação do credor, o saldo é a soma das parcelas em aberto', () => {
-    expect(resumirDivida({ pagoAntesDoCadastro: 44000, parcelas })).toEqual({
+    expect(resumirDivida({ valorOriginal: 132000, pagoAntesDoCadastro: 44000, parcelas })).toEqual({
       pago: 88000,
       restanteNasParcelas: 44000,
       saldoDevedor: 44000,
@@ -67,8 +67,25 @@ describe('resumirDivida', () => {
   });
 
   it('com saldo informado, desconta só os pagamentos feitos depois da informação', () => {
-    const resumo = resumirDivida({ pagoAntesDoCadastro: 0, parcelas, saldoInformado: { valor: 60000, data: '2026-11-01' } });
+    const resumo = resumirDivida({ valorOriginal: 88000, pagoAntesDoCadastro: 0, parcelas, saldoInformado: { valor: 60000, data: '2026-11-01' } });
     expect(resumo).toMatchObject({ saldoDevedor: 38000, origemDoSaldo: 'informado' });
+  });
+
+  it('dívida sem cronograma desconta os pagamentos do valor original', () => {
+    const pagamentos = [{ data: '2026-11-15', valor: 30000, paga: true }];
+    expect(resumirDivida({ valorOriginal: 100000, pagoAntesDoCadastro: 20000, parcelas: pagamentos })).toMatchObject({
+      saldoDevedor: 50000,
+      origemDoSaldo: 'valor-original',
+      previsaoDeQuitacao: null,
+    });
+  });
+
+  it('dívida quitada não deve nada, mesmo com parcelas que sobraram', () => {
+    expect(resumirDivida({ valorOriginal: 88000, pagoAntesDoCadastro: 0, parcelas, quitadaEm: '2026-12-01' })).toMatchObject({
+      saldoDevedor: 0,
+      origemDoSaldo: 'quitada',
+      previsaoDeQuitacao: null,
+    });
   });
 });
 

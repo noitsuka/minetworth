@@ -36,7 +36,10 @@ export async function enviarEmail(email: Email): Promise<void> {
     return;
   }
 
-  if (NODE_ENV === 'production') throw new Error('RESEND_API_KEY não configurada em produção.');
+  // Os testes E2E rodam o build de produção e leem o link de confirmação do arquivo.
+  if (NODE_ENV === 'production' && process.env.EMAIL_EM_ARQUIVO_SO_PARA_TESTES !== 'sim') {
+    throw new Error('RESEND_API_KEY não configurada em produção.');
+  }
 
   const pasta = path.join(process.cwd(), '.dados', 'emails');
   await mkdir(pasta, { recursive: true });

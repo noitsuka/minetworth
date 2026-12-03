@@ -1,0 +1,147 @@
+import { CalendarDays, CircleAlert } from 'lucide-react';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { CabecalhoDaPagina, Etiqueta, NavegadorDeMes, PontoDeCor, Secao, Vazio } from '@/componentes/basicos';
+import { Valor } from '@/componentes/valor';
+import { diaDaSemana, diasNoMes, ehMesValido, formatarData, formatarMes, mesDaData, montarData, primeiroDiaDoMes, separarData } from '@/dominio/datas';
+import { type EventoDoCalendario, eventosDoMes } from '@/servidor/casos-de-uso/calendario';
+import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
+import estilos from './calendario.module.css';
+import { detalheDoEvento, estaAtrasado, totaisDoDia } from './eventos';
+
+export const metadata: Metadata = { title: 'Calendário' };
+
+const DIAS_DA_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+function Evento({ evento, hoje, oculto }: { evento: EventoDoCalendario; hoje: string; oculto: boolean }) {
+  const atrasado = estaAtrasado(evento, hoje);
+  const detalhe = detalheDoEvento(evento, hoje);
+  const href =
+    evento.tipo === 'fatura' && evento.cartaoId
+      ? `/cartoes/${evento.cartaoId}?fatura=${evento.fatura}`
+      : evento.lancamentoId && `/lancamentos/${evento.lancamentoId}`;
+  // Os espaços entre as partes não aparecem na grade, mas separam as palavras no leitor de tela.
+  const conteudo = (
+    <>
+      <PontoDeCor cor={evento.cor ?? 'ardosia'} />
+      <span className={estilos.descricao}>{evento.descricao}</span>{' '}
+      {evento.valor !== 0 && <Valor centavos={evento.valor} sinal="sempre" colorir oculto={oculto} className={estilos.valorDoEvento} />}{' '}
+      {(detalhe || atrasado) && (
+        <span className={estilos.detalhe}>
+          {detalhe}{' '}
+          {atrasado && (
+            <Etiqueta tom="alerta" icone={CircleAlert}>
+              Em atraso
+            </Etiqueta>
+          )}
+        </span>
+      )}
+    </>
+  );
+  const classes = [estilos.evento, evento.efetivado && estilos.efetivado].filter(Boolean).join(' ');
+  return (
+    <li>
+      {href ? (
+        <Link href={href as never} className={classes}>
+          {conteudo}
+        </Link>
+      ) : (
+        <div className={classes}>{conteudo}</div>
+      )}
+    </li>
+  );
+}
+
+function Dia({ data, eventos, hoje, oculto }: { data: string; eventos: EventoDoCalendario[]; hoje: string; oculto: boolean }) {
+  const ehHoje = data === hoje;
+  const vazio = eventos.length === 0;
+  const extenso = formatarData(data, 'semana');
+  const { entradas, saidas } = totaisDoDia(eventos);
+  // Dia sem nada só desenha a grade: o leitor de tela ouve os dias com eventos e o de hoje.
+  const soDaGrade = vazio && !ehHoje;
+  return (
+    <li
+      className={[estilos.dia, ehHoje && estilos.hoje, soDaGrade && estilos.semEventos].filter(Boolean).join(' ')}
+      aria-current={ehHoje ? 'date' : undefined}
+      aria-hidden={soDaGrade || undefined}
+    >
+      <h2 className={estilos.data}>
+        <span className={estilos.numero} aria-hidden>
+          {separarData(data).dia}
+        </span>
+        <span className={estilos.extenso}>{extenso.charAt(0).toUpperCase() + extenso.slice(1)}</span>{' '}
+        {ehHoje && <Etiqueta tom="marca">Hoje</Etiqueta>}
+      </h2>
+      {vazio ? (
+        ehHoje && <p className={estilos.nada}>Nada para hoje.</p>
+      ) : (
+        <ul className={estilos.eventos}>
+          {eventos.map((e) => (
+            <Evento key={e.lancamentoId ?? `${e.cartaoId}-${e.fatura}`} evento={e} hoje={hoje} oculto={oculto} />
+          ))}
+        </ul>
+      )}
+      {eventos.length > 1 && (
+        <p className={estilos.totais}>
+          {entradas > 0 && (
+            <span>
+              Entram <Valor centavos={entradas} sinal="sempre" colorir oculto={oculto} />
+            </span>
+          )}
+          {saidas < 0 && (
+            <span>
+              Saem <Valor centavos={saidas} oculto={oculto} />
+            </span>
+          )}
+        </p>
+      )}
+    </li>
+  );
+}
+
+export default async function PaginaDoCalendario({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
+  const contexto = await obterContexto();
+  const pedido = (await searchParams).mes;
+  const mesAtual = mesDaData(contexto.hoje);
+  const mes = pedido && ehMesValido(pedido) ? pedido : mesAtual;
+  const eventos = await noEscopoDoUsuario((escopo) => eventosDoMes(escopo, mes));
+
+  const { ano, mes: numeroDoMes } = separarData(primeiroDiaDoMes(mes));
+  const dias = Array.from({ length: diasNoMes(ano, numeroDoMes) }, (_, i) => montarData(ano, numeroDoMes, i + 1));
+  const porDia = Map.groupBy(eventos, (e) => e.data);
+  const antes = diaDaSemana(dias[0]!);
+  const depois = (7 - ((antes + dias.length) % 7)) % 7;
+  const foraDoMes = (quantidade: number, lado: string) =>
+    Array.from({ length: quantidade }, (_, i) => <li key={`${lado}-${i}`} className={estilos.foraDoMes} aria-hidden />);
+
+  return (
+    <>
+      <CabecalhoDaPagina
+        titulo={<NavegadorDeMes mes={mes} mesAtual={mesAtual} caminho="/calendario" titulo />}
+        descricao="Receitas, despesas, transferências e faturas das contas do dia a dia. Compras no cartão aparecem no vencimento da fatura."
+      />
+      {eventos.length === 0 ? (
+        <Secao>
+          <Vazio icone={CalendarDays} titulo={`Nada registrado em ${formatarMes(mes, 'nomeDoMes')}`}>
+            Receitas, despesas e vencimentos de fatura aparecem aqui no dia em que acontecem.
+          </Vazio>
+        </Secao>
+      ) : (
+        <div className={estilos.calendario}>
+          <div className={estilos.semana} aria-hidden>
+            {DIAS_DA_SEMANA.map((d) => (
+              <span key={d}>{d}</span>
+            ))}
+          </div>
+          <ol className={estilos.dias}>
+            {foraDoMes(antes, 'antes')}
+            {dias.map((data) => (
+              <Dia key={data} data={data} eventos={porDia.get(data) ?? []} hoje={contexto.hoje} oculto={contexto.ocultarValores} />
+            ))}
+            {foraDoMes(depois, 'depois')}
+          </ol>
+        </div>
+      )}
+    </>
+  );
+}

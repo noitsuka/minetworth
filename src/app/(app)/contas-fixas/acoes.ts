@@ -1,0 +1,97 @@
+'use server';
+
+import type { Route } from 'next';
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { z } from 'zod';
+import { FORMAS_DE_PAGAMENTO } from '@/dominio/contas';
+import { LISTA_DE_FREQUENCIAS } from '@/dominio/recorrencia';
+import type { Escopo } from '@/servidor/banco/transacao';
+import {
+  criarRecorrencia,
+  editarRecorrencia,
+  encerrarRecorrencia,
+  excluirRecorrencia,
+  pausarRecorrencia,
+  retomarRecorrencia,
+} from '@/servidor/casos-de-uso/recorrencias';
+import { noEscopoDoUsuario } from '@/servidor/sessao';
+import { lerFormulario, zData, zId, zMarcado, zTexto, zTextoOpcional, zValor } from '@/servidor/validacao';
+import { type EstadoDoFormulario, falha } from '../resultado';
+
+/** Campo que o formulário manda vazio quando não se aplica (forma de pagamento no cartão, data final). */
+const opcional = <T extends z.ZodType>(esquema: T) =>
+  z.preprocess((v) => (v === '' ? undefined : v), esquema.optional()).transform((v) => v ?? null);
+
+const zContaFixa = z.object({
+  tipo: z.enum(['despesa', 'receita'], 'Escolha entre despesa e receita.'),
+  descricao: zTexto(120),
+  valor: zValor,
+  contaId: z.uuid('Escolha a conta ou o cartão.'),
+  categoriaId: z.uuid('Escolha uma categoria.'),
+  formaDePagamento: opcional(z.enum(FORMAS_DE_PAGAMENTO, 'Escolha uma forma de pagamento da lista.')),
+  frequencia: z.enum(LISTA_DE_FREQUENCIAS, 'Escolha com que frequência ela se repete.'),
+  inicio: zData,
+  fim: opcional(zData),
+  observacoes: zTextoOpcional(500),
+});
+
+export async function criarContaFixa(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  const campos = lerFormulario(dados);
+  try {
+    const { jaPaguei, ...serie } = zContaFixa.extend({ jaPaguei: zMarcado }).parse(campos);
+    await noEscopoDoUsuario((escopo) => criarRecorrencia(escopo, { ...serie, primeiraJaEfetivada: jaPaguei }));
+  } catch (erro) {
+    return falha(erro, campos);
+  }
+  revalidatePath('/', 'layout');
+  redirect('/contas-fixas?aviso=serie-criada');
+}
+
+export async function salvarContaFixa(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  const campos = lerFormulario(dados);
+  try {
+    const { id, ...serie } = zContaFixa.extend({ id: zId }).parse(campos);
+    await noEscopoDoUsuario((escopo) => editarRecorrencia(escopo, id, serie));
+  } catch (erro) {
+    return falha(erro, campos);
+  }
+  revalidatePath('/', 'layout');
+  redirect('/contas-fixas?aviso=serie-salva');
+}
+
+/** Ações de um botão só: o formulário manda o id, e o caso de uso confere que a série é do usuário da sessão. */
+async function aplicar(dados: FormData, operacao: (escopo: Escopo, id: string) => Promise<void>, destino: Route): Promise<EstadoDoFormulario> {
+  try {
+    const id = zId.parse(dados.get('id'));
+    await noEscopoDoUsuario((escopo) => operacao(escopo, id));
+  } catch (erro) {
+    return falha(erro);
+  }
+  revalidatePath('/', 'layout');
+  redirect(destino);
+}
+
+export async function pausarContaFixa(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  return aplicar(dados, pausarRecorrencia, '/contas-fixas?aviso=serie-pausada');
+}
+
+export async function retomarContaFixa(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  return aplicar(dados, retomarRecorrencia, '/contas-fixas?aviso=serie-retomada');
+}
+
+export async function excluirContaFixa(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  return aplicar(dados, excluirRecorrencia, '/contas-fixas?aviso=serie-excluida');
+}
+
+export async function encerrarContaFixa(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  const campos = lerFormulario(dados);
+  try {
+    const { id, fim } = z.object({ id: zId, fim: zData }).parse(campos);
+    await noEscopoDoUsuario((escopo) => encerrarRecorrencia(escopo, id, fim));
+  } catch (erro) {
+    return falha(erro, campos);
+  }
+  revalidatePath('/', 'layout');
+  redirect('/contas-fixas?aviso=serie-encerrada');
+}

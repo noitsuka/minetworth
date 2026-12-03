@@ -90,36 +90,49 @@ export interface ResumoDaDivida {
   pago: number;
   /** Soma das parcelas ainda em aberto. */
   restanteNasParcelas: number;
-  /**
-   * Saldo devedor: o valor informado pelo credor, descontados os pagamentos feitos depois
-   * da data da informação. Sem informação do credor, é a soma das parcelas em aberto.
-   */
+  /** Quanto ainda se deve. A origem diz de onde o número veio, para a tela explicar. */
   saldoDevedor: number;
-  origemDoSaldo: 'informado' | 'parcelas';
+  /**
+   * quitada: marcada como paga. informado: o valor que o credor informou, menos os
+   * pagamentos feitos depois da informação. parcelas: a soma das parcelas em aberto.
+   * valor-original: dívida sem cronograma, valor original menos o que já foi pago.
+   */
+  origemDoSaldo: 'quitada' | 'informado' | 'parcelas' | 'valor-original';
   previsaoDeQuitacao: string | null;
   parcelasPagas: number;
   parcelasRestantes: number;
 }
 
 export function resumirDivida(entrada: {
+  valorOriginal: number;
   pagoAntesDoCadastro: number;
   parcelas: ParcelaDaDivida[];
   saldoInformado?: { valor: number; data: string } | null;
+  quitadaEm?: string | null;
 }): ResumoDaDivida {
   const pagas = entrada.parcelas.filter((p) => p.paga);
   const abertas = entrada.parcelas.filter((p) => !p.paga);
   const soma = (lista: ParcelaDaDivida[]) => lista.reduce((total, p) => total + p.valor, 0);
   const restanteNasParcelas = soma(abertas);
+  const pago = entrada.pagoAntesDoCadastro + soma(pagas);
   const informado = entrada.saldoInformado;
 
+  const [saldoDevedor, origemDoSaldo]: [number, ResumoDaDivida['origemDoSaldo']] = entrada.quitadaEm
+    ? [0, 'quitada']
+    : informado
+      ? [Math.max(informado.valor - soma(pagas.filter((p) => p.data > informado.data)), 0), 'informado']
+      : abertas.length > 0
+        ? [restanteNasParcelas, 'parcelas']
+        : [Math.max(entrada.valorOriginal - pago, 0), 'valor-original'];
+
   return {
-    pago: entrada.pagoAntesDoCadastro + soma(pagas),
+    pago,
     restanteNasParcelas,
-    saldoDevedor: informado
-      ? Math.max(informado.valor - soma(pagas.filter((p) => p.data > informado.data)), 0)
-      : restanteNasParcelas,
-    origemDoSaldo: informado ? 'informado' : 'parcelas',
-    previsaoDeQuitacao: abertas.reduce<string | null>((ultima, p) => (!ultima || p.data > ultima ? p.data : ultima), null),
+    saldoDevedor,
+    origemDoSaldo,
+    previsaoDeQuitacao: entrada.quitadaEm
+      ? null
+      : abertas.reduce<string | null>((ultima, p) => (!ultima || p.data > ultima ? p.data : ultima), null),
     parcelasPagas: pagas.length,
     parcelasRestantes: abertas.length,
   };

@@ -1,0 +1,224 @@
+.grade {
+  display: grid;
+  gap: var(--espaco-4);
+}
+
+.lateral {
+  display: grid;
+  gap: var(--espaco-4);
+  align-content: start;
+}
+
+@media (min-width: 1100px) {
+  .grade {
+    grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+    gap: var(--espaco-5);
+    align-items: start;
+  }
+
+  .lateral {
+    gap: var(--espaco-5);
+  }
+}
+
+/* Fatura escolhida */
+
+.topoDaFatura {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-2) var(--espaco-3);
+}
+
+.navegacao {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-1);
+  min-width: 0;
+}
+
+.navegacao h2 {
+  font-size: var(--tamanho-medio);
+}
+
+/* Ocupa o lugar da seta quando não há fatura anterior ou seguinte. */
+.semSeta {
+  flex: none;
+  width: 36px;
+}
+
+@media (pointer: coarse) {
+  .semSeta {
+    width: var(--alvo-minimo);
+  }
+}
+
+.datas {
+  margin-top: var(--espaco-1);
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-secundario);
+}
+
+.resumo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-1) var(--espaco-5);
+  margin-top: var(--espaco-5);
+}
+
+.resumo div {
+  display: flex;
+  align-items: baseline;
+  gap: var(--espaco-2);
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-secundario);
+}
+
+.resumo dd {
+  font-weight: 700;
+  color: var(--texto);
+}
+
+.resumo .principal {
+  flex-basis: 100%;
+  display: grid;
+  gap: 0;
+}
+
+.principal dt {
+  font-size: var(--tamanho-base);
+  font-weight: 650;
+}
+
+.principal dd {
+  font-size: var(--tamanho-destaque);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.nota {
+  margin-top: var(--espaco-2);
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-terciario);
+}
+
+.acoesDaFatura {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+  margin-top: var(--espaco-5);
+}
+
+.tituloDosItens {
+  margin-top: var(--espaco-6);
+  padding-top: var(--espaco-5);
+  border-top: 1px solid var(--borda);
+  font-size: var(--tamanho-base);
+}
+
+/* A última coluna tem largura fixa para os valores ficarem alinhados com ou sem menu. */
+li.comMenu {
+  grid-template-columns: auto minmax(0, 1fr) auto var(--alvo-minimo);
+}
+
+.menuDoItem {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+}
+
+/* Limite */
+
+.disponivel {
+  margin: 2px 0 var(--espaco-3);
+  font-size: var(--tamanho-titulo);
+  font-weight: 800;
+}
+
+.usoDoLimite {
+  margin-top: var(--espaco-2);
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-secundario);
+}
+
+/* Lista de faturas */
+
+.faturas {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--espaco-1);
+}
+
+.itemDaLista {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: var(--espaco-3);
+  border-radius: var(--raio-pequeno);
+}
+
+.itemDaLista:hover {
+  background: var(--superficie-sutil);
+}
+
+/* A fatura em exibição ganha fundo e uma barra à esquerda, para não depender só da cor. */
+.escolhida,
+.escolhida:hover {
+  background: var(--marca-suave);
+  box-shadow: inset 3px 0 0 var(--marca);
+}
+
+.cabecaDoItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-2);
+}
+
+.cabecaDoItem a {
+  display: inline-block;
+  color: var(--texto);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.cabecaDoItem a::first-letter {
+  text-transform: uppercase;
+}
+
+.cabecaDoItem a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.itemDaLista:hover .cabecaDoItem a {
+  text-decoration: underline;
+}
+
+.datasDoItem {
+  font-size: var(--tamanho-legenda);
+  color: var(--texto-terciario);
+}
+
+.valoresDoItem {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--espaco-3);
+  font-size: var(--tamanho-legenda);
+  color: var(--texto-secundario);
+}
+
+.valoresDoItem div {
+  display: flex;
+  gap: var(--espaco-1);
+}
+
+.valoresDoItem dd {
+  font-weight: 650;
+  color: var(--texto);
+}

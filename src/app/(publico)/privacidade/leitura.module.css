@@ -1,0 +1,101 @@
+/*
+ * Páginas de leitura longa (termos e privacidade). A coluna mede cerca de 70 caracteres
+ * por linha no corpo do texto; topo e texto usam a mesma coluna para alinhar à esquerda.
+ */
+
+.coluna {
+  width: min(100% - 2 * var(--espaco-4), 37rem);
+  margin-inline: auto;
+}
+
+.topo {
+  background: var(--superficie);
+  border-bottom: 1px solid var(--borda);
+}
+
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  min-height: var(--alvo-minimo);
+  margin-block: var(--espaco-2);
+  font-size: var(--tamanho-medio);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--texto);
+  text-decoration: none;
+}
+
+.documento {
+  padding-block: var(--espaco-8) var(--espaco-12);
+  font-size: var(--tamanho-medio);
+  line-height: 1.65;
+  overflow-wrap: break-word;
+}
+
+.documento h1 {
+  font-size: var(--tamanho-titulo-pagina);
+}
+
+.vigencia {
+  margin-top: var(--espaco-2);
+  color: var(--texto-secundario);
+  font-size: var(--tamanho-base);
+}
+
+.documento h2 {
+  margin-top: var(--espaco-10);
+  font-size: var(--tamanho-titulo);
+}
+
+.documento :is(p, ul),
+.bloco {
+  margin-top: var(--espaco-4);
+}
+
+.documento :is(p, li) {
+  hyphens: auto;
+}
+
+.documento ul {
+  padding-inline-start: 1.25em;
+}
+
+.documento li + li {
+  margin-top: var(--espaco-2);
+}
+
+.documento li::marker {
+  color: var(--texto-terciario);
+}
+
+.documento code {
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: var(--superficie-sutil);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+
+/* Resumo no topo: o essencial antes do detalhe. */
+.documento .resumo {
+  padding: var(--espaco-4) var(--espaco-5);
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-grande);
+}
+
+.documento .resumo > :first-child {
+  margin-top: 0;
+}
+
+.documento .resumo > ul {
+  margin-top: var(--espaco-2);
+}
+
+/* Lugar de um dado que o responsável ainda não configurou. */
+.pendente {
+  color: var(--atencao);
+  font-weight: 700;
+}

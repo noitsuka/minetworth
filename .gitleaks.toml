@@ -1,0 +1,31 @@
+# Regras padrão do Gitleaks mais as credenciais que o GitHub não detecta sozinho
+# neste projeto (ver docs/SEGURANCA.md).
+[extend]
+useDefault = true
+
+[[rules]]
+id = "url-de-postgres-com-senha"
+description = "Connection string do PostgreSQL com senha"
+regex = '''postgres(?:ql)?://[^:\s/@]+:[^@\s]+@[^/\s]+'''
+tags = ["banco"]
+
+[[rules]]
+id = "segredo-do-better-auth"
+description = "BETTER_AUTH_SECRET com valor"
+regex = '''BETTER_AUTH_SECRET\s*=\s*['"]?[A-Za-z0-9_\-+/=]{16,}'''
+tags = ["autenticacao"]
+
+[[rules]]
+id = "chave-da-resend"
+description = "Chave da API da Resend"
+regex = '''re_[A-Za-z0-9]{8,}_[A-Za-z0-9]{16,}'''
+tags = ["email"]
+
+[allowlist]
+description = "Valores fictícios de teste e exemplo"
+regexes = [
+  '''segredo-dos-testes-e2e-nao-usar-em-producao''',
+]
+paths = [
+  '''^\.env\.exemplo$''',
+]

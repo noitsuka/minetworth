@@ -3,6 +3,7 @@ import { CATEGORIAS_INICIAIS } from '@/dominio/categorias';
 import { comUsuario } from '../banco/cliente';
 import { categoria, preferencia } from '../banco/esquema';
 import type { Transacao } from '../banco/transacao';
+import { registrarFalha } from '../registro';
 
 /** Preferências e categorias padrão. Idempotente: pode rodar de novo sem duplicar nada. */
 export async function garantirDadosIniciais(tx: Transacao, usuarioId: string): Promise<void> {
@@ -21,6 +22,6 @@ export async function prepararNovoUsuario(usuarioId: string): Promise<void> {
   try {
     await comUsuario(usuarioId, (tx) => garantirDadosIniciais(tx, usuarioId));
   } catch (erro) {
-    console.error('Falha ao preparar dados iniciais do usuário; serão criados no primeiro acesso.', erro);
+    registrarFalha('novo-usuario', erro);
   }
 }

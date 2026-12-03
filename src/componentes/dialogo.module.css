@@ -1,0 +1,171 @@
+.dialogo {
+  width: min(100% - 2rem, 480px);
+  max-height: min(90dvh, 720px);
+  padding: 0;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-grande);
+  background: var(--superficie-elevada);
+  color: var(--texto);
+  box-shadow: var(--sombra-alta);
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity var(--duracao-curta) var(--curva),
+    transform var(--duracao-curta) var(--curva),
+    overlay var(--duracao-curta) allow-discrete,
+    display var(--duracao-curta) allow-discrete;
+}
+
+.dialogo[open] {
+  opacity: 1;
+  transform: translateY(0);
+  transition-duration: var(--duracao-media);
+}
+
+@starting-style {
+  .dialogo[open] {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.dialogo::backdrop {
+  background: rgb(0 0 0 / 0.35);
+}
+
+@media (max-width: 639px) {
+  .dialogo {
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 0;
+    border-radius: var(--raio-grande) var(--raio-grande) 0 0;
+    transform: translateY(100%);
+  }
+
+  .dialogo[open] {
+    transform: translateY(0);
+  }
+
+  @starting-style {
+    .dialogo[open] {
+      transform: translateY(100%);
+    }
+  }
+}
+
+.conteudo {
+  display: grid;
+  gap: var(--espaco-4);
+  padding: var(--espaco-5) var(--espaco-5) calc(var(--espaco-5) + env(safe-area-inset-bottom));
+}
+
+.topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--espaco-3);
+}
+
+.topo h2 {
+  font-size: var(--tamanho-titulo);
+}
+
+.fechar {
+  display: grid;
+  place-items: center;
+  width: var(--alvo-minimo);
+  height: var(--alvo-minimo);
+  margin: calc(var(--espaco-2) * -1);
+  border: 0;
+  border-radius: var(--raio-pequeno);
+  background: none;
+  color: var(--texto-secundario);
+}
+
+.fechar:hover {
+  background: var(--superficie-sutil);
+}
+
+.descricao {
+  color: var(--texto-secundario);
+}
+
+.acoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--espaco-2);
+  flex-wrap: wrap;
+}
+
+.gatilhoDoMenu {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--raio-pequeno);
+  background: none;
+  color: var(--texto-secundario);
+}
+
+@media (pointer: coarse) {
+  .gatilhoDoMenu {
+    width: var(--alvo-minimo);
+    height: var(--alvo-minimo);
+  }
+}
+
+.gatilhoDoMenu:hover {
+  background: var(--superficie-sutil);
+  color: var(--texto);
+}
+
+.menu {
+  margin: 0;
+  min-width: 200px;
+  padding: var(--espaco-1);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  background: var(--superficie-elevada);
+  color: var(--texto);
+  box-shadow: var(--sombra-alta);
+  position-area: bottom span-left;
+  position-try-fallbacks: flip-block;
+  inset: auto;
+  margin-top: var(--espaco-1);
+}
+
+.menu:popover-open {
+  display: grid;
+}
+
+.menu a,
+.menu button {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  min-height: 40px;
+  padding: 0 var(--espaco-3);
+  border: 0;
+  border-radius: var(--raio-pequeno);
+  background: none;
+  color: var(--texto);
+  font-size: var(--tamanho-pequeno);
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  width: 100%;
+}
+
+.menu a:hover,
+.menu button:hover {
+  background: var(--superficie-sutil);
+}
+
+.menu form {
+  display: contents;
+}
+
+.menu .perigoso {
+  color: var(--alerta);
+}

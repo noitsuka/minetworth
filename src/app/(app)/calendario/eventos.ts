@@ -1,0 +1,38 @@
+import type { EventoDoCalendario } from '@/servidor/casos-de-uso/calendario';
+
+type Evento = Pick<EventoDoCalendario, 'data' | 'tipo' | 'valor' | 'efetivado' | 'recorrenciaId' | 'parcela' | 'totalDeParcelas' | 'compras'>;
+
+/** Pendente com data passada. Fatura sem nada em aberto não atrasa. */
+export function estaAtrasado(evento: Evento, hoje: string): boolean {
+  return !evento.efetivado && evento.valor !== 0 && evento.data < hoje;
+}
+
+function oQueE({ tipo, compras, parcela, totalDeParcelas, recorrenciaId }: Evento): string {
+  if (tipo === 'fatura') return compras ? `${compras} ${compras === 1 ? 'compra' : 'compras'}` : '';
+  if (tipo === 'transferencia') return 'Transferência';
+  if (parcela && totalDeParcelas) return `Parcela ${parcela}/${totalDeParcelas}`;
+  return recorrenciaId ? 'Recorrente' : '';
+}
+
+function situacao({ tipo, valor, efetivado }: Evento): string {
+  if (tipo === 'fatura') return efetivado || valor === 0 ? 'paga' : 'a pagar';
+  if (tipo === 'transferencia') return efetivado ? '' : 'pendente';
+  if (valor > 0) return efetivado ? 'recebido' : 'a receber';
+  return efetivado ? 'pago' : 'a pagar';
+}
+
+/** O que é e em que pé está, como "Parcela 2/3 · a pagar". O atraso fica de fora: ganha etiqueta própria. */
+export function detalheDoEvento(evento: Evento, hoje: string): string {
+  const texto = [oQueE(evento), estaAtrasado(evento, hoje) ? '' : situacao(evento)].filter(Boolean).join(' · ');
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
+export function totaisDoDia(eventos: Pick<EventoDoCalendario, 'valor'>[]): { entradas: number; saidas: number } {
+  let entradas = 0;
+  let saidas = 0;
+  for (const { valor } of eventos) {
+    if (valor > 0) entradas += valor;
+    else saidas += valor;
+  }
+  return { entradas, saidas };
+}

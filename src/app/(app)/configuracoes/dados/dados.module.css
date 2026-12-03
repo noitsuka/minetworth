@@ -1,0 +1,248 @@
+.pagina {
+  display: grid;
+  gap: var(--espaco-5);
+}
+
+/* Exportar */
+
+.exportacoes {
+  display: grid;
+  gap: var(--espaco-4);
+}
+
+@media (min-width: 900px) {
+  .exportacoes {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.exportacao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  padding: var(--espaco-4);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+}
+
+.exportacao > svg {
+  width: 24px;
+  height: 24px;
+  color: var(--marca);
+}
+
+.exportacao h3 {
+  font-size: var(--tamanho-base);
+}
+
+.exportacao p {
+  margin-top: var(--espaco-1);
+  max-width: 60ch;
+  color: var(--texto-secundario);
+  font-size: var(--tamanho-pequeno);
+}
+
+/* O botão fica no pé do cartão, alinhado entre os dois lado a lado. */
+.exportacao > :is(a, button) {
+  margin-top: auto;
+  align-self: stretch;
+}
+
+@media (min-width: 640px) {
+  .exportacao > :is(a, button) {
+    align-self: flex-start;
+  }
+}
+
+.periodo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--espaco-3);
+}
+
+/* Importar */
+
+.importacao,
+.etapa {
+  display: grid;
+  gap: var(--espaco-4);
+  min-width: 0;
+}
+
+.tituloDaEtapa {
+  font-size: var(--tamanho-base);
+}
+
+.duplo {
+  display: grid;
+  gap: var(--espaco-4);
+  align-items: start;
+}
+
+@media (min-width: 640px) {
+  .duplo {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+input.arquivo {
+  padding: var(--espaco-1);
+}
+
+input.arquivo::file-selector-button {
+  min-height: 34px;
+  margin-right: var(--espaco-3);
+  padding: 0 var(--espaco-3);
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--raio-pequeno);
+  background: var(--superficie-sutil);
+  color: var(--texto);
+  font: inherit;
+  font-size: var(--tamanho-pequeno);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.botoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--espaco-2);
+}
+
+@media (max-width: 639px) {
+  .botoes > * {
+    flex: 1 1 100%;
+  }
+}
+
+.nota {
+  max-width: 70ch;
+  color: var(--texto-terciario);
+  font-size: var(--tamanho-pequeno);
+}
+
+.contagem {
+  color: var(--texto-secundario);
+  font-size: var(--tamanho-pequeno);
+  font-weight: 600;
+}
+
+.erros summary {
+  min-height: var(--alvo-minimo);
+  align-content: center;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.erros ul {
+  display: grid;
+  gap: var(--espaco-1);
+  padding-left: var(--espaco-5);
+  color: var(--texto-secundario);
+}
+
+.rolagem {
+  overflow-x: auto;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+}
+
+.tabela {
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: var(--tamanho-pequeno);
+}
+
+.tabela caption {
+  padding: var(--espaco-2) var(--espaco-3);
+  text-align: left;
+  font-weight: 650;
+  color: var(--texto-secundario);
+}
+
+.tabela th,
+.tabela td {
+  max-width: 28ch;
+  padding: var(--espaco-2) var(--espaco-3);
+  border-top: 1px solid var(--borda);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tabela th {
+  background: var(--superficie-sutil);
+  color: var(--texto-terciario);
+  font-weight: 650;
+}
+
+.selecao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-2) var(--espaco-4);
+}
+
+.transacoes {
+  list-style: none;
+  padding: 0;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+}
+
+.transacao {
+  padding: 0 var(--espaco-3);
+  border-bottom: 1px solid var(--borda);
+  /* Extratos de milhares de linhas: o navegador só desenha as que estão na tela. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 60px;
+}
+
+.transacao:last-child {
+  border-bottom: 0;
+}
+
+.transacao label > span {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--espaco-3);
+  flex: 1;
+  min-width: 0;
+  padding-block: var(--espaco-2);
+}
+
+.descricao {
+  overflow-wrap: anywhere;
+}
+
+.data {
+  font-size: var(--tamanho-legenda);
+  font-weight: 500;
+  color: var(--texto-terciario);
+}
+
+.valor {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.bloqueada label {
+  color: var(--texto-secundario);
+  cursor: not-allowed;
+}
+
+.motivo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-1) var(--espaco-2);
+  padding: 0 0 var(--espaco-3) calc(20px + var(--espaco-3));
+  color: var(--texto-secundario);
+  font-size: var(--tamanho-legenda);
+}

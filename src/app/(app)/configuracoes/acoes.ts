@@ -1,0 +1,178 @@
+'use server';
+
+import { APIError } from 'better-auth/api';
+import { revalidatePath } from 'next/cache';
+import { headers } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { encode } from 'uqr';
+import { z } from 'zod';
+import { MOEDAS } from '@/dominio/dinheiro';
+import { autenticacao } from '@/servidor/autenticacao';
+import { atualizarPreferencias } from '@/servidor/casos-de-uso/preferencias';
+import { consumirTentativa, ipDaRequisicao } from '@/servidor/limite-de-taxa';
+import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
+import { errosPorCampo, lerFormulario, zTexto } from '@/servidor/validacao';
+import { type EstadoDoFormulario, falha } from '../resultado';
+import { IDS_DOS_FUSOS } from './fusos';
+import { registrarFalha } from '@/servidor/registro';
+
+const zSenhaNova = z.string().min(10, 'Use pelo menos 10 caracteres.').max(128, 'Use no máximo 128 caracteres.');
+const MUITAS_TENTATIVAS = 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.';
+
+function mensagemDaAutenticacao(erro: unknown): string | null {
+  if (!(erro instanceof APIError)) return null;
+  const codigo = (erro.body as { code?: string } | undefined)?.code;
+  if (codigo === 'INVALID_PASSWORD' || codigo === 'INVALID_EMAIL_OR_PASSWORD') return 'Senha atual incorreta.';
+  if (codigo === 'PASSWORD_COMPROMISED') return 'Essa senha já apareceu em vazamentos de dados públicos. Escolha outra.';
+  if (codigo === 'SESSION_EXPIRED' || codigo === 'SESSION_NOT_FRESH') return 'Por segurança, saia e entre de novo antes de fazer isso.';
+  if (codigo === 'INVALID_CODE' || codigo === 'INVALID_TWO_FACTOR_CODE') return 'Código incorreto ou expirado.';
+  return null;
+}
+
+/** Senha conferida contra força bruta: por usuário e por IP. */
+async function limitarSenha(chave: string): Promise<boolean> {
+  const { usuarioId } = await obterContexto();
+  return (await consumirTentativa(`${chave}:usuario:${usuarioId}`, 5, 15 * 60)) && (await consumirTentativa(`${chave}:ip:${await ipDaRequisicao()}`, 20, 15 * 60));
+}
+
+export async function salvarPerfil(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  const campos = lerFormulario(dados);
+  try {
+    const { nome } = z.object({ nome: zTexto(60) }).parse(campos);
+    await autenticacao().api.updateUser({ body: { name: nome }, headers: await headers() });
+  } catch (erro) {
+    return falha(erro, campos);
+  }
+  revalidatePath('/', 'layout');
+  return { ok: true, mensagem: 'Nome atualizado.' };
+}
+
+
+export async function salvarPreferencias(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  const campos = lerFormulario(dados);
+  try {
+    const p = z.object({ moeda: z.enum(MOEDAS, 'Moeda inválida.'), fuso: z.enum(IDS_DOS_FUSOS, 'Escolha um fuso da lista.') }).parse(campos);
+    await noEscopoDoUsuario((escopo) => atualizarPreferencias(escopo, p));
+  } catch (erro) {
+    return falha(erro, campos);
+  }
+  revalidatePath('/', 'layout');
+  return { ok: true, mensagem: 'Preferências salvas.' };
+}
+
+export async function trocarSenha(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  const resultado = z
+    .object({ atual: z.string().min(1, 'Informe a senha atual.').max(128), nova: zSenhaNova, confirmacao: z.string() })
+    .refine((d) => d.nova === d.confirmacao, { path: ['confirmacao'], message: 'As senhas não são iguais.' })
+    .refine((d) => d.nova !== d.atual, { path: ['nova'], message: 'A nova senha precisa ser diferente da atual.' })
+    .safeParse(lerFormulario(dados));
+  if (!resultado.success) return { ok: false, campos: errosPorCampo(resultado.error) };
+  if (!(await limitarSenha('trocar-senha'))) return { ok: false, erro: MUITAS_TENTATIVAS };
+  try {
+    await autenticacao().api.changePassword({
+      body: { currentPassword: resultado.data.atual, newPassword: resultado.data.nova, revokeOtherSessions: true },
+      headers: await headers(),
+    });
+  } catch (erro) {
+    const mensagem = mensagemDaAutenticacao(erro);
+    if (!mensagem) registrarFalha('configuracoes', erro);
+    return { ok: false, erro: mensagem ?? 'Não foi possível trocar a senha agora.' };
+  }
+  revalidatePath('/configuracoes');
+  return { ok: true, mensagem: 'Senha alterada. As outras sessões foram encerradas.' };
+}
+
+export type EstadoDoDoisFatores =
+  | null
+  | { etapa: 'erro'; erro: string }
+  | { etapa: 'confirmar'; qr: { tamanho: number; caminho: string }; segredo: string; codigosDeRecuperacao: string[] };
+
+/** Desenha o QR no servidor: o navegador recebe só o caminho SVG, sem biblioteca de QR. */
+function desenharQr(texto: string): { tamanho: number; caminho: string } {
+  const { data, size } = encode(texto, { ecc: 'M', border: 2 });
+  let caminho = '';
+  data.forEach((linha, y) => linha.forEach((escuro, x) => escuro && (caminho += `M${x} ${y}h1v1h-1z`)));
+  return { tamanho: size, caminho };
+}
+
+export async function iniciarDoisFatores(_: EstadoDoDoisFatores, dados: FormData): Promise<EstadoDoDoisFatores> {
+  const senha = z.string().min(1).max(128).safeParse(dados.get('senha'));
+  if (!senha.success) return { etapa: 'erro', erro: 'Informe sua senha.' };
+  if (!(await limitarSenha('dois-fatores'))) return { etapa: 'erro', erro: MUITAS_TENTATIVAS };
+  try {
+    const resultado = await autenticacao().api.enableTwoFactor({
+      body: { password: senha.data, issuer: 'MiNetworth' },
+      headers: await headers(),
+    });
+    if (resultado.method !== 'totp') throw new Error('Better Auth não devolveu os dados do TOTP.');
+    const { totpURI, backupCodes } = resultado;
+    const segredo = new URL(totpURI).searchParams.get('secret') ?? '';
+    return { etapa: 'confirmar', qr: desenharQr(totpURI), segredo, codigosDeRecuperacao: backupCodes };
+  } catch (erro) {
+    const mensagem = mensagemDaAutenticacao(erro);
+    if (!mensagem) registrarFalha('configuracoes', erro);
+    return { etapa: 'erro', erro: mensagem ?? 'Não foi possível iniciar a ativação agora.' };
+  }
+}
+
+/** Devolve a mensagem de erro; quando o código confere, ativa e redireciona. */
+export async function confirmarDoisFatores(_: string | null, dados: FormData): Promise<string | null> {
+  const codigo = z.string().trim().regex(/^d{6}$/).safeParse(dados.get('codigo'));
+  if (!codigo.success) return 'Digite os 6 números que aparecem no app autenticador.';
+  if (!(await limitarSenha('dois-fatores-codigo'))) return MUITAS_TENTATIVAS;
+  try {
+    await autenticacao().api.verifyTOTP({ body: { code: codigo.data }, headers: await headers() });
+  } catch (erro) {
+    return mensagemDaAutenticacao(erro) ?? 'Código incorreto ou expirado.';
+  }
+  revalidatePath('/configuracoes');
+  redirect('/configuracoes?aviso=dois-fatores-ativado#seguranca');
+}
+
+export async function desativarDoisFatores(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  const senha = z.string().min(1).max(128).safeParse(dados.get('senha'));
+  if (!senha.success) return { ok: false, campos: { senha: 'Informe sua senha.' } };
+  if (!(await limitarSenha('dois-fatores'))) return { ok: false, erro: MUITAS_TENTATIVAS };
+  try {
+    await autenticacao().api.disableTwoFactor({ body: { password: senha.data }, headers: await headers() });
+  } catch (erro) {
+    return { ok: false, erro: mensagemDaAutenticacao(erro) ?? 'Não foi possível desativar agora.' };
+  }
+  revalidatePath('/configuracoes');
+  redirect('/configuracoes?aviso=dois-fatores-desativado#seguranca');
+}
+
+/** O token da sessão nunca vai para o navegador: a tela manda o id, e o servidor acha o token. */
+export async function encerrarSessao(dados: FormData): Promise<void> {
+  const id = z.string().min(1).max(100).parse(dados.get('id'));
+  const api = autenticacao().api;
+  const cabecalhos = await headers();
+  const sessoes = await api.listSessions({ headers: cabecalhos });
+  const alvo = sessoes.find((s) => s.id === id);
+  if (alvo) await api.revokeSession({ body: { token: alvo.token }, headers: cabecalhos });
+  revalidatePath('/configuracoes');
+  redirect('/configuracoes?aviso=sessao-encerrada#seguranca');
+}
+
+export async function encerrarOutrasSessoes(): Promise<void> {
+  await autenticacao().api.revokeOtherSessions({ headers: await headers() });
+  revalidatePath('/configuracoes');
+  redirect('/configuracoes?aviso=sessoes-encerradas#seguranca');
+}
+
+/** Exclui o usuário; as chaves estrangeiras apagam em cascata todos os dados financeiros dele. */
+export async function excluirConta(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  const resultado = z
+    .object({ senha: z.string().min(1, 'Informe sua senha.').max(128), confirmacao: z.literal('EXCLUIR', 'Digite EXCLUIR para confirmar.') })
+    .safeParse(lerFormulario(dados));
+  if (!resultado.success) return { ok: false, campos: errosPorCampo(resultado.error) };
+  if (!(await limitarSenha('excluir-conta'))) return { ok: false, erro: MUITAS_TENTATIVAS };
+  try {
+    await autenticacao().api.deleteUser({ body: { password: resultado.data.senha }, headers: await headers() });
+  } catch (erro) {
+    const mensagem = mensagemDaAutenticacao(erro);
+    if (!mensagem) registrarFalha('configuracoes', erro);
+    return { ok: false, erro: mensagem ?? 'Não foi possível excluir a conta agora.' };
+  }
+  redirect('/?conta=excluida' as never);
+}

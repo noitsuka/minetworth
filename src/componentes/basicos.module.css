@@ -1,0 +1,234 @@
+.cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--espaco-3) var(--espaco-6);
+  margin-bottom: var(--espaco-6);
+}
+
+.cabecalho h1 {
+  font-size: var(--tamanho-titulo-pagina);
+}
+
+.cabecalho p {
+  margin-top: var(--espaco-1);
+  color: var(--texto-secundario);
+  max-width: 62ch;
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+}
+
+.secao {
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-grande);
+  box-shadow: var(--sombra-baixa);
+  padding: var(--espaco-5);
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .secao {
+    padding: var(--espaco-6);
+  }
+}
+
+.topoDaSecao {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espaco-4);
+  margin-bottom: var(--espaco-4);
+}
+
+.topoDaSecao h2 {
+  font-size: var(--tamanho-medio);
+}
+
+.topoDaSecao p {
+  color: var(--texto-terciario);
+  font-size: var(--tamanho-pequeno);
+  margin-top: 2px;
+}
+
+.linkDaSecao {
+  font-size: var(--tamanho-pequeno);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.aviso {
+  display: flex;
+  gap: var(--espaco-3);
+  align-items: flex-start;
+  padding: var(--espaco-3) var(--espaco-4);
+  border-radius: var(--raio);
+  border: 1px solid transparent;
+  font-size: var(--tamanho-pequeno);
+}
+
+.aviso strong {
+  display: block;
+  font-size: var(--tamanho-base);
+}
+
+.aviso .lucide {
+  margin-top: 2px;
+}
+
+.info {
+  background: var(--previsto-suave);
+  color: var(--texto);
+}
+
+.info .lucide {
+  color: var(--previsto);
+}
+
+.atencao {
+  background: var(--atencao-suave);
+  color: var(--texto);
+}
+
+.atencao .lucide {
+  color: var(--atencao);
+}
+
+.alerta {
+  background: var(--alerta-suave);
+  color: var(--texto);
+}
+
+.alerta .lucide {
+  color: var(--alerta);
+}
+
+.sucesso {
+  background: var(--marca-suave);
+  color: var(--texto);
+}
+
+.sucesso .lucide {
+  color: var(--marca);
+}
+
+.vazio {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: var(--espaco-2);
+  padding: var(--espaco-8) var(--espaco-4);
+  color: var(--texto-secundario);
+}
+
+.vazio .lucide {
+  width: 28px;
+  height: 28px;
+  color: var(--texto-terciario);
+}
+
+.vazio h3 {
+  color: var(--texto);
+  font-size: var(--tamanho-medio);
+}
+
+.vazio p {
+  max-width: 44ch;
+}
+
+.vazio > :last-child:not(p, h3) {
+  margin-top: var(--espaco-3);
+}
+
+.etiqueta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-1);
+  padding: 2px var(--espaco-2);
+  border-radius: var(--raio-pilula);
+  font-size: var(--tamanho-legenda);
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--superficie-sutil);
+  color: var(--texto-secundario);
+}
+
+.etiqueta .lucide {
+  width: 13px;
+  height: 13px;
+}
+
+.etiqueta.marca {
+  background: var(--marca-suave);
+  color: var(--marca);
+}
+
+.etiqueta.atencao {
+  background: var(--atencao-suave);
+  color: var(--atencao);
+}
+
+.etiqueta.alerta {
+  background: var(--alerta-suave);
+  color: var(--alerta);
+}
+
+.etiqueta.previsto {
+  background: var(--previsto-suave);
+  color: var(--previsto);
+}
+
+.ponto {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--cor-do-ponto, var(--cat-ardosia));
+  flex: none;
+}
+
+.progresso {
+  height: 8px;
+  border-radius: var(--raio-pilula);
+  background: var(--superficie-sutil);
+  overflow: hidden;
+}
+
+.progresso > span {
+  display: block;
+  height: 100%;
+  width: var(--progresso);
+  border-radius: inherit;
+  background: var(--cor-do-progresso, var(--marca));
+  transition: width var(--duracao-longa) var(--curva);
+}
+
+.navegadorDeMes {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-1);
+}
+
+.navegadorDeMes h1,
+.navegadorDeMes p {
+  min-width: 11ch;
+  text-align: center;
+  font-size: var(--tamanho-medio);
+  font-weight: 700;
+}
+
+.navegadorDeMes h1::first-letter,
+.navegadorDeMes p::first-letter {
+  text-transform: uppercase;
+}
+
+.hoje {
+  margin-left: var(--espaco-2);
+  font-size: var(--tamanho-pequeno);
+  font-weight: 650;
+}
