@@ -19,8 +19,8 @@ const movimentos: Movimento[] = [
 const dados: DadosDoSimulador = { hoje, ate, cartoes: [cartao], recorrencias, recebimentos: recebimentosPrevistos(movimentos) };
 const rascunhos: Rascunho[] = [
   { chave: 1, tipo: 'gasto', valor: 60000, data: hoje, descricao: '' },
-  { chave: 2, tipo: 'compra-parcelada', valor: 100000, parcelas: 3, cartaoId: 'c1', descricao: '' },
-  { chave: 3, tipo: 'cancelar-recorrencia', recorrenciaId: 'r1' },
+  { chave: 2, tipo: 'compra-parcelada', valor: 100000, parcelas: 3, cartaoId: 'c1', data: hoje, descricao: '' },
+  { chave: 3, tipo: 'cancelar-recorrencia', recorrenciaId: 'r1', aPartirDe: hoje },
   { chave: 4, tipo: 'adiar', movimentoId: 'salario', novaData: '2026-12-20' },
 ];
 const VALOR_NA_TELA = /R\$\s?\d/;

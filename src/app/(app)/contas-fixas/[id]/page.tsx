@@ -1,11 +1,9 @@
-import { and, eq } from 'drizzle-orm';
 import { ChevronLeft } from 'lucide-react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CabecalhoDaPagina, Etiqueta, Secao } from '@/componentes/basicos';
 import { LinkDeBotao } from '@/componentes/botao';
 import { FREQUENCIAS } from '@/dominio/recorrencia';
-import { recorrencia } from '@/servidor/banco/esquema';
 import { listarCategorias } from '@/servidor/casos-de-uso/categorias';
 import { listarContas } from '@/servidor/casos-de-uso/contas';
 import { listarRecorrencias } from '@/servidor/casos-de-uso/recorrencias';
@@ -22,14 +20,8 @@ export default async function PaginaDaContaFixa({ params }: { params: Promise<{ 
   const dados = await noEscopoDoUsuario(async (escopo) => {
     const serie = (await listarRecorrencias(escopo)).find((s) => s.id === id);
     if (!serie) return null;
-    // ResumoDaRecorrencia não traz as observações; sem lê-las aqui, salvar a edição apagaria o que a pessoa escreveu.
-    const [extra] = await escopo.tx
-      .select({ observacoes: recorrencia.observacoes })
-      .from(recorrencia)
-      .where(and(eq(recorrencia.id, serie.id), eq(recorrencia.usuarioId, escopo.usuarioId)));
     return {
       serie,
-      observacoes: extra?.observacoes ?? null,
       contas: await listarContas(escopo, { incluirArquivadas: true }),
       categorias: await listarCategorias(escopo, { incluirArquivadas: true }),
       hoje: escopo.hoje,
@@ -37,7 +29,7 @@ export default async function PaginaDaContaFixa({ params }: { params: Promise<{ 
   });
   if (!dados) notFound();
 
-  const { serie: s, observacoes, contas, categorias, hoje } = dados;
+  const { serie: s, contas, categorias, hoje } = dados;
   const despesa = s.tipo === 'despesa';
   const situacao = situacaoEfetiva(s, hoje);
   const dataFinal = s.fim ? `Data final: ${dataCurta(s.fim, hoje)}.` : '';
@@ -76,7 +68,7 @@ export default async function PaginaDaContaFixa({ params }: { params: Promise<{ 
               frequencia: s.frequencia,
               inicio: s.inicio,
               fim: s.fim,
-              observacoes,
+              observacoes: s.observacoes,
             }}
           />
         </Secao>

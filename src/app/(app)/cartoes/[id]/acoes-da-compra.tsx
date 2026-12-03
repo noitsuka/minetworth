@@ -13,9 +13,8 @@ import type { EstadoDoFormulario } from '../../resultado';
 import { cancelarParcelas, estornarCompra } from '../acoes';
 
 /**
- * Diálogo aberto por um item do menu. O Dialogo compartilhado traz o próprio botão e, dentro
- * do menu, herdaria os estilos dos itens; este existe só enquanto está aberto: fechar (Esc,
- * fundo, X ou Voltar) o tira da página.
+ * Diálogo aberto por um item do menu. O Dialogo compartilhado traz o próprio botão; este
+ * existe só enquanto está aberto: fechar (Esc, fundo, X ou Voltar) o tira da página.
  */
 function Folha({ titulo, descricao, aoFechar, children }: { titulo: string; descricao: string; aoFechar: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -63,11 +62,16 @@ export function AcoesDaCompra({
   editar: string;
 }) {
   const [aberta, setAberta] = useState<'estorno' | 'cancelamento' | null>(null);
+  const botaoDoMenu = useRef<HTMLButtonElement>(null);
   const [estadoDoEstorno, estornar, estornando] = useActionState<EstadoDoFormulario, FormData>(estornarCompra, null);
   const [estadoDoCancelamento, cancelar, cancelando] = useActionState<EstadoDoFormulario, FormData>(cancelarParcelas, null);
   const estorno = lerRetorno(estadoDoEstorno);
   const cancelamento = lerRetorno(estadoDoCancelamento);
-  const fechar = () => setAberta(null);
+  // O item que abriu o diálogo ficou no menu já fechado: o foco volta para o botão do menu.
+  const fechar = () => {
+    setAberta(null);
+    botaoDoMenu.current?.focus();
+  };
   const volta = (
     <>
       <input type="hidden" name="cartaoId" value={cartaoId} />
@@ -77,7 +81,7 @@ export function AcoesDaCompra({
 
   return (
     <>
-      <MenuDeAcoes rotulo={`Ações da compra ${descricao}`}>
+      <MenuDeAcoes rotulo={`Ações da compra ${descricao}`} ref={botaoDoMenu}>
         <Link href={editar as never}>
           <Pencil aria-hidden />
           Editar compra

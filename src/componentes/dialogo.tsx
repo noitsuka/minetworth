@@ -1,7 +1,7 @@
 'use client';
 
 import { Ellipsis, X } from 'lucide-react';
-import { type CSSProperties, type ReactNode, useId, useRef } from 'react';
+import { type CSSProperties, type ReactNode, type Ref, useId, useRef } from 'react';
 import { Botao, type VarianteDeBotao } from './botao';
 import estilos from './dialogo.module.css';
 
@@ -102,11 +102,12 @@ export function ConfirmarAcao({
  * Menu de ações de uma linha (editar, duplicar, excluir…), com a API popover nativa:
  * abre pelo botão, fecha com Esc ou clique fora, sem JavaScript próprio.
  */
-export function MenuDeAcoes({ rotulo, children }: { rotulo: string; children: ReactNode }) {
+export function MenuDeAcoes({ rotulo, children, ref }: { rotulo: string; children: ReactNode; ref?: Ref<HTMLButtonElement> }) {
   const id = useId().replace(/:/g, '');
   return (
     <>
       <button
+        ref={ref}
         type="button"
         className={estilos.gatilhoDoMenu}
         popoverTarget={id}

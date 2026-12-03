@@ -3,7 +3,6 @@ import type { Movimento } from '@/dominio/projecao';
 import { type CartaoSimulado, type RecorrenciaSimulada, simular } from '@/dominio/simulacao';
 import {
   type DadosDoSimulador,
-  lerCampoValor,
   linkParaRegistrar,
   montarHipotese,
   novoRascunho,
@@ -35,8 +34,8 @@ describe('recebimentosPrevistos', () => {
 describe('novoRascunho', () => {
   it('começa hoje, no primeiro cartão, na primeira série e no primeiro recebimento', () => {
     expect(novoRascunho('gasto', dados, 1)).toEqual({ chave: 1, tipo: 'gasto', valor: null, data: hoje, descricao: '' });
-    expect(novoRascunho('compra-parcelada', dados, 2)).toMatchObject({ cartaoId: 'c1', parcelas: 3 });
-    expect(novoRascunho('cancelar-recorrencia', dados, 3)).toMatchObject({ recorrenciaId: 'r1' });
+    expect(novoRascunho('compra-parcelada', dados, 2)).toMatchObject({ cartaoId: 'c1', parcelas: 3, data: hoje });
+    expect(novoRascunho('cancelar-recorrencia', dados, 3)).toMatchObject({ recorrenciaId: 'r1', aPartirDe: hoje });
     // O reembolso já está atrasado, então a sugestão conta a partir de hoje.
     expect(novoRascunho('adiar', dados, 4)).toMatchObject({ movimentoId: 'reembolso', novaData: '2026-12-10' });
   });
@@ -60,8 +59,8 @@ describe('montarHipotese', () => {
     expect(montarHipotese(gasto, dados)).toMatchObject({ ok: true, hipotese: { descricao: 'Gasto' } });
   });
 
-  it('compra parcelada exige cartão e ao menos um centavo por parcela', () => {
-    const compra = { chave: 2, tipo: 'compra-parcelada', valor: 360000, parcelas: 6, cartaoId: 'c1', descricao: 'Notebook' } satisfies Rascunho;
+  it('compra parcelada exige cartão, data no período e ao menos um centavo por parcela', () => {
+    const compra = { chave: 2, tipo: 'compra-parcelada', valor: 360000, parcelas: 6, cartaoId: 'c1', data: hoje, descricao: 'Notebook' } satisfies Rascunho;
     expect(montarHipotese(compra, dados)).toEqual({
       ok: true,
       hipotese: { tipo: 'compra-parcelada', descricao: 'Notebook', valor: 360000, parcelas: 6, data: hoje, cartao },
@@ -69,6 +68,8 @@ describe('montarHipotese', () => {
     expect(montarHipotese({ ...compra, valor: 5 }, dados)).toMatchObject({ ok: false, campo: 'valor' });
     expect(montarHipotese({ ...compra, parcelas: 25 }, dados)).toMatchObject({ ok: false, campo: 'parcelas' });
     expect(montarHipotese({ ...compra, cartaoId: 'outro' }, dados)).toMatchObject({ ok: false, campo: 'cartaoId' });
+    expect(montarHipotese({ ...compra, data: '2026-12-02' }, dados)).toMatchObject({ ok: false, campo: 'data' });
+    expect(montarHipotese({ ...compra, data: '2027-01-15' }, dados)).toMatchObject({ ok: true, hipotese: { data: '2027-01-15' } });
   });
 
   it('atrasar pede uma data depois da prevista, ou depois de hoje se já atrasou', () => {
@@ -79,12 +80,14 @@ describe('montarHipotese', () => {
     expect(montarHipotese({ ...adiar, movimentoId: 'agendado', novaData: '2027-01-10' }, dados)).toMatchObject({ ok: false, campo: 'movimentoId' });
   });
 
-  it('cancelar conta fixa só com uma série da lista', () => {
-    expect(montarHipotese({ chave: 4, tipo: 'cancelar-recorrencia', recorrenciaId: 'r1' }, dados)).toEqual({
+  it('cancelar conta fixa só com uma série da lista e a partir de uma data do período', () => {
+    const cancelar = { chave: 4, tipo: 'cancelar-recorrencia', recorrenciaId: 'r1', aPartirDe: '2027-01-01' } satisfies Rascunho;
+    expect(montarHipotese(cancelar, dados)).toEqual({
       ok: true,
-      hipotese: { tipo: 'cancelar-recorrencia', recorrencia: streaming, aPartirDe: hoje },
+      hipotese: { tipo: 'cancelar-recorrencia', recorrencia: streaming, aPartirDe: '2027-01-01' },
     });
-    expect(montarHipotese({ chave: 4, tipo: 'cancelar-recorrencia', recorrenciaId: '' }, dados)).toMatchObject({ ok: false });
+    expect(montarHipotese({ ...cancelar, recorrenciaId: '' }, dados)).toMatchObject({ ok: false, campo: 'recorrenciaId' });
+    expect(montarHipotese({ ...cancelar, aPartirDe: '2026-11-30' }, dados)).toMatchObject({ ok: false, campo: 'aPartirDe' });
   });
 });
 
@@ -117,7 +120,7 @@ describe('simulação montada a partir do formulário', () => {
 
 describe('linkParaRegistrar', () => {
   it('leva a compra para o formulário de lançamento com os campos preenchidos', () => {
-    const compra = { chave: 2, tipo: 'compra-parcelada', valor: 360000, parcelas: 6, cartaoId: 'c1', descricao: ' Notebook ' } satisfies Rascunho;
+    const compra = { chave: 2, tipo: 'compra-parcelada', valor: 360000, parcelas: 6, cartaoId: 'c1', data: hoje, descricao: ' Notebook ' } satisfies Rascunho;
     const montada = montarHipotese(compra, dados);
     if (!montada.ok) throw new Error(montada.mensagem);
     const url = new URL(linkParaRegistrar(compra, montada.hipotese, '/projecao?horizonte=3') ?? '', 'https://minetworth.test');
@@ -140,15 +143,6 @@ describe('linkParaRegistrar', () => {
     if (!g.ok || !r.ok) throw new Error('hipóteses deveriam estar completas');
     expect(linkParaRegistrar(gasto, g.hipotese, '/projecao')).toBe('/lancamentos/novo?tipo=despesa&valor=5000&data=2026-12-03&voltar=%2Fprojecao');
     expect(linkParaRegistrar(receita, r.hipotese, '/projecao')).toBeNull();
-  });
-});
-
-describe('lerCampoValor', () => {
-  it('lê os dígitos como o CampoValor, com o último dígito entrando pela direita', () => {
-    expect(lerCampoValor('1.234,567')).toBe(1234567);
-    expect(lerCampoValor('1.234,5')).toBe(12345);
-    expect(lerCampoValor('')).toBeNull();
-    expect(lerCampoValor('999.999.999,999')).toBe(99999999999);
   });
 });
 

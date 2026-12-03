@@ -23,7 +23,6 @@ import {
   type Campo,
   type DadosDoSimulador,
   type FaturaDoCartao,
-  lerCampoValor,
   linkParaRegistrar,
   MAXIMO_DE_PARCELAS,
   type Montagem,
@@ -209,18 +208,16 @@ export function FormularioDaHipotese({
   const erro = (campo: Campo) => (!montagem.ok && montagem.campo === campo ? montagem.mensagem : undefined);
   const link = h && linkParaRegistrar(r, h, voltar);
 
-  // O CampoValor guarda o próprio estado; a digitação chega aqui pelo evento que sobe do campo.
   const campoValor = (rotulo: string, atual: Extract<Rascunho, { valor: number | null }>) => (
-    <div onChange={(e) => aoMudar({ ...atual, valor: lerCampoValor((e.target as HTMLInputElement).value) })}>
-      <CampoValor
-        rotulo={rotulo}
-        name={`valor-${atual.chave}`}
-        valorInicial={atual.valor}
-        erro={atual.valor === null ? undefined : erro('valor')}
-        ajuda={atual.valor === null ? 'Informe o valor para simular.' : undefined}
-        autoFocus={focar}
-      />
-    </div>
+    <CampoValor
+      rotulo={rotulo}
+      name={`valor-${atual.chave}`}
+      valorInicial={atual.valor}
+      erro={atual.valor === null ? undefined : erro('valor')}
+      ajuda={atual.valor === null ? 'Informe o valor para simular.' : undefined}
+      autoFocus={focar}
+      aoMudar={(valor) => aoMudar({ ...atual, valor })}
+    />
   );
   const campoDescricao = (atual: Extract<Rascunho, { descricao: string }>) => (
     <CampoTexto
@@ -259,6 +256,15 @@ export function FormularioDaHipotese({
               </option>
             ))}
           </CampoSelecao>
+          <CampoTexto
+            rotulo="Data da compra"
+            type="date"
+            value={r.data}
+            min={hoje}
+            max={ate}
+            erro={erro('data')}
+            onChange={(e) => aoMudar({ ...r, data: e.target.value })}
+          />
           <div className={`${estilosDosCampos.campo} ${estilos.inteiro}`}>
             <div className={estilos.rotuloDaFaixa}>
               <label htmlFor={idDasParcelas} className={estilosDosCampos.rotulo}>
@@ -350,13 +356,23 @@ export function FormularioDaHipotese({
               );
             })}
           </CampoSelecao>
+          <CampoTexto
+            rotulo="Cancelar a partir de"
+            type="date"
+            value={r.aPartirDe}
+            min={hoje}
+            max={ate}
+            erro={erro('aPartirDe')}
+            onChange={(e) => aoMudar({ ...r, aPartirDe: e.target.value })}
+          />
         </div>
       );
-      if (serie) {
+      if (serie && h?.tipo === 'cancelar-recorrencia') {
         detalhe = (
           <p className={estilos.efeito}>
-            {serie.tipo === 'despesa' ? 'Economia' : 'Deixa de receber'} a partir de hoje: <Valor centavos={efeitoDeCancelar(serie, hoje, 6)} oculto={oculto} /> em 6 meses e{' '}
-            <Valor centavos={efeitoDeCancelar(serie, hoje, 12)} oculto={oculto} /> em 12 meses.
+            {serie.tipo === 'despesa' ? 'Economia' : 'Deixa de receber'} a partir de {dia(h.aPartirDe, hoje)}:{' '}
+            <Valor centavos={efeitoDeCancelar(serie, h.aPartirDe, 6)} oculto={oculto} /> em 6 meses e <Valor centavos={efeitoDeCancelar(serie, h.aPartirDe, 12)} oculto={oculto} /> em 12
+            meses.
             {serie.cartao && ` Cobrada no ${serie.cartao.nome}: o efeito aparece nas faturas.`}
           </p>
         );

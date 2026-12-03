@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, asc, between, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, between, desc, eq, inArray, sql } from 'drizzle-orm';
 import { TIPOS_DE_CONTA, ehContaDoDiaADia } from '@/dominio/contas';
 import { fimDoMes, formatarMes, primeiroDiaDoMes } from '@/dominio/datas';
 import { categoria, conta, lancamento } from '../banco/esquema';
@@ -16,6 +16,8 @@ export interface EventoDoCalendario {
   valor: number;
   /** Pago ou recebido; na fatura, quitada. */
   efetivado: boolean;
+  /** Transferência entre duas contas do dia a dia: o dinheiro muda de lugar e o total não muda. */
+  interna: boolean;
   lancamentoId: string | null;
   /** Conta fixa ou assinatura: a série que gerou o lançamento. */
   recorrenciaId: string | null;
@@ -64,20 +66,20 @@ export async function eventosDoMes(escopo: Escopo, mes: string): Promise<EventoD
 
   // Uma linha por transferência: a perna da conta do dia a dia ou, se as duas forem, a que sai.
   const transferencias = await tx
-    .selectDistinctOn([lancamento.transferenciaId], campos)
+    .selectDistinctOn([lancamento.transferenciaId], {
+      ...campos,
+      pernasNoDiaADia: sql<number>`count(*) filter (where ${doDiaADia}) over (partition by ${lancamento.transferenciaId})`.mapWith(Number),
+    })
     .from(lancamento)
     .innerJoin(conta, eq(conta.id, lancamento.contaId))
     .leftJoin(categoria, eq(categoria.id, lancamento.categoriaId))
     .where(and(doMes, eq(lancamento.tipo, 'transferencia')))
     .orderBy(lancamento.transferenciaId, desc(doDiaADia), asc(lancamento.valor));
 
-  const eventos: EventoDoCalendario[] = [...receitasEDespesas, ...transferencias].map((l) => ({
-    ...l,
-    tipo: l.tipo as TipoDeEvento,
-    cartaoId: null,
-    fatura: null,
-    compras: null,
-  }));
+  const eventos: EventoDoCalendario[] = [
+    ...receitasEDespesas.map((l) => ({ ...l, interna: false })),
+    ...transferencias.map(({ pernasNoDiaADia, ...l }) => ({ ...l, interna: pernasNoDiaADia === 2 })),
+  ].map((l) => ({ ...l, tipo: l.tipo as TipoDeEvento, cartaoId: null, fatura: null, compras: null }));
 
   const cartoes = await tx
     .select({ id: conta.id, nome: conta.nome, cor: conta.cor })
@@ -92,6 +94,7 @@ export async function eventosDoMes(escopo: Escopo, mes: string): Promise<EventoD
       descricao: `Fatura ${cartao.nome} de ${formatarMes(mes, 'nomeDoMes')}`,
       valor: f.saldo > 0 ? -f.saldo : 0,
       efetivado: f.situacao === 'paga',
+      interna: false,
       lancamentoId: null,
       recorrenciaId: null,
       cartaoId: cartao.id,

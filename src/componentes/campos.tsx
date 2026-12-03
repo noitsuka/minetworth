@@ -122,16 +122,24 @@ export function CampoValor({
   valorInicial,
   permitirNegativo = false,
   autoFocus,
-}: PropsDoCampo & { name: string; valorInicial?: number | null; permitirNegativo?: boolean; autoFocus?: boolean }) {
+  aoMudar,
+}: PropsDoCampo & {
+  name: string;
+  valorInicial?: number | null;
+  permitirNegativo?: boolean;
+  autoFocus?: boolean;
+  /** Para quem precisa do valor enquanto a pessoa digita, como o simulador. */
+  aoMudar?: (centavos: number | null) => void;
+}) {
   const id = useId();
   const [centavos, setCentavos] = useState<number | null>(valorInicial ?? null);
 
   function aoDigitar(texto: string) {
     const negativo = permitirNegativo && texto.includes('-');
     const digitos = texto.replace(/\D/g, '').slice(0, 11);
-    if (!digitos) return setCentavos(negativo ? -0 : null);
-    const valor = Number(digitos);
-    setCentavos(negativo ? -valor : valor);
+    const valor = digitos ? (negativo ? -Number(digitos) : Number(digitos)) : negativo ? -0 : null;
+    setCentavos(valor);
+    aoMudar?.(valor);
   }
 
   const texto =

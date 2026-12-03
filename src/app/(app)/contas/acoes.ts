@@ -60,18 +60,23 @@ export async function arquivar(dados: FormData): Promise<void> {
     return cartao !== null;
   });
   revalidatePath('/', 'layout');
-  if (arquivada) redirect('/contas?aviso=conta-arquivada');
-  redirect((ehCartao ? `/cartoes/${id}?aviso=cartao-salvo` : `/contas/${id}?aviso=conta-salva`) as never);
+  if (arquivada) redirect(ehCartao ? '/contas?aviso=cartao-arquivado' : '/contas?aviso=conta-arquivada');
+  redirect((ehCartao ? `/cartoes/${id}?aviso=cartao-reativado` : `/contas/${id}?aviso=conta-reativada`) as never);
 }
 
 /** Exclui uma conta ou um cartão. Com transferências, o caso de uso recusa e explica por quê. */
 export async function excluir(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  let ehCartao: boolean;
   try {
     const id = zId.parse(dados.get('id'));
-    await noEscopoDoUsuario((escopo) => excluirConta(escopo, id));
+    ehCartao = await noEscopoDoUsuario(async (escopo) => {
+      const { cartao } = await obterConta(escopo, id);
+      await excluirConta(escopo, id);
+      return cartao !== null;
+    });
   } catch (erro) {
     return falha(erro);
   }
   revalidatePath('/', 'layout');
-  redirect('/contas?aviso=conta-excluida');
+  redirect(ehCartao ? '/contas?aviso=cartao-excluido' : '/contas?aviso=conta-excluida');
 }

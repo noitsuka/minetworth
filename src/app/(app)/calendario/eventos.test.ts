@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { detalheDoEvento, estaAtrasado, totaisDoDia } from './eventos';
 
-const base = { recorrenciaId: null, parcela: null, totalDeParcelas: null, compras: null };
+const base = { interna: false, recorrenciaId: null, parcela: null, totalDeParcelas: null, compras: null };
 const hoje = '2026-12-15';
 
 describe('eventos do calendário', () => {
@@ -12,6 +12,9 @@ describe('eventos do calendário', () => {
     expect(detalheDoEvento({ ...base, data: '2026-12-05', tipo: 'receita', valor: 500000, efetivado: true, recorrenciaId: 's' }, hoje)).toBe('Recorrente · recebido');
     expect(detalheDoEvento({ ...base, data: '2026-12-20', tipo: 'fatura', valor: 0, efetivado: false, compras: 1 }, hoje)).toBe('1 compra · paga');
     expect(detalheDoEvento({ ...base, data: '2026-12-12', tipo: 'transferencia', valor: -10000, efetivado: true }, hoje)).toBe('Transferência');
+    expect(detalheDoEvento({ ...base, data: '2026-12-12', tipo: 'transferencia', valor: -10000, efetivado: true, interna: true }, hoje)).toBe(
+      'Transferência entre contas',
+    );
   });
 
   it('pendente com data passada está em atraso, e o detalhe não repete isso', () => {
@@ -23,6 +26,9 @@ describe('eventos do calendário', () => {
   });
 
   it('soma entradas e saídas do dia separadas', () => {
-    expect(totaisDoDia([{ valor: 500000 }, { valor: -20000 }, { valor: -150000 }, { valor: 0 }])).toEqual({ entradas: 500000, saidas: -170000 });
+    const dia = [500000, -20000, -150000, 0].map((valor) => ({ valor, interna: false }));
+    expect(totaisDoDia(dia)).toEqual({ entradas: 500000, saidas: -170000 });
+    // Da corrente para a poupança: o dinheiro do dia a dia continua o mesmo.
+    expect(totaisDoDia([...dia, { valor: -10000, interna: true }])).toEqual({ entradas: 500000, saidas: -170000 });
   });
 });

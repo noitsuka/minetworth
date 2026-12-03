@@ -3,6 +3,11 @@
  * segue o sistema, a menos que o usuário fixe um (atributo data-tema no <html>).
  * Contrastes conferidos para WCAG AA: texto ≥ 4,5:1 sobre a superfície; bordas de
  * controles e cores de gráfico ≥ 3:1.
+ *
+ * Cores de série (--entrada e --cat-*): no escuro ficam entre L 0,58 e 0,69 em OKLCH, para
+ * não brilharem sobre o fundo; os pares fixos dos gráficos (receitas × despesas; fixas,
+ * parcelas e avulsos) passam no validador de paleta nos dois temas. As 10 cores de
+ * categoria são escolhidas pela pessoa e sempre aparecem com o nome ao lado.
  */
 
 :root {
@@ -24,7 +29,7 @@
   --marca-suave: light-dark(#e3f1ea, #183327);
   --sobre-marca: light-dark(#ffffff, #062016);
 
-  --entrada: light-dark(#12754e, #4cc994);
+  --entrada: light-dark(#12754e, #2eb27e);
   --alerta: light-dark(#b3261e, #ff7a6e);
   --alerta-suave: light-dark(#fce9e7, #3a1d1a);
   --atencao: light-dark(#8a5300, #f2b350);
@@ -33,16 +38,16 @@
   --previsto-suave: light-dark(#e9edf5, #222a3a);
   --foco: light-dark(#1d5fd6, #7aa7ff);
 
-  --cat-jade: light-dark(#1f8a5b, #46c38a);
-  --cat-azul: light-dark(#2d6cdf, #6c9bff);
-  --cat-ambar: light-dark(#a8760a, #f0b43c);
-  --cat-coral: light-dark(#e0583f, #ff8a73);
-  --cat-violeta: light-dark(#7b5cd6, #a68cff);
-  --cat-oliva: light-dark(#6e8b2a, #a5c25a);
-  --cat-ciano: light-dark(#138a9e, #4cc6d9);
-  --cat-rosa: light-dark(#d14c8b, #ff7db5);
-  --cat-terracota: light-dark(#b4532a, #e8845a);
-  --cat-ardosia: light-dark(#5f6b7a, #9aa6b5);
+  --cat-jade: light-dark(#1f8a5b, #1aa56e);
+  --cat-azul: light-dark(#2d6cdf, #5d8bed);
+  --cat-ambar: light-dark(#a8760a, #c89000);
+  --cat-coral: light-dark(#e0583f, #e4725c);
+  --cat-violeta: light-dark(#7b5cd6, #9f85f7);
+  --cat-oliva: light-dark(#6e8b2a, #8da83f);
+  --cat-ciano: light-dark(#018a9f, #1aa4b7);
+  --cat-rosa: light-dark(#d14c8b, #da5c95);
+  --cat-terracota: light-dark(#b4532a, #ba5b31);
+  --cat-ardosia: light-dark(#5f6b7a, #8893a2);
 
   --cor-sombra: light-dark(rgb(16 24 20 / 0.08), rgb(0 0 0 / 0.45));
   --cor-sombra-forte: light-dark(rgb(16 24 20 / 0.16), rgb(0 0 0 / 0.6));

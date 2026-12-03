@@ -25,7 +25,15 @@ function Evento({ evento, hoje, oculto }: { evento: EventoDoCalendario; hoje: st
     <>
       <PontoDeCor cor={evento.cor ?? 'ardosia'} />
       <span className={estilos.descricao}>{evento.descricao}</span>{' '}
-      {evento.valor !== 0 && <Valor centavos={evento.valor} sinal="sempre" colorir oculto={oculto} className={estilos.valorDoEvento} />}{' '}
+      {evento.valor !== 0 && (
+        <Valor
+          centavos={evento.interna ? Math.abs(evento.valor) : evento.valor}
+          sinal={evento.interna ? 'nenhum' : 'sempre'}
+          colorir={!evento.interna}
+          oculto={oculto}
+          className={estilos.valorDoEvento}
+        />
+      )}{' '}
       {(detalhe || atrasado) && (
         <span className={estilos.detalhe}>
           {detalhe}{' '}

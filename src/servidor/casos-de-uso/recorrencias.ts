@@ -234,6 +234,7 @@ export interface ResumoDaRecorrencia {
   fim: string | null;
   situacao: LinhaDaSerie['situacao'];
   formaDePagamento: FormaDePagamento | null;
+  observacoes: string | null;
   conta: { id: string; nome: string; ehCartao: boolean };
   categoria: { id: string; nome: string; cor: string };
   proximaData: string | null;
@@ -291,6 +292,7 @@ export async function listarRecorrencias(escopo: Escopo): Promise<ResumoDaRecorr
       fim: serie.fim,
       situacao: serie.situacao,
       formaDePagamento: serie.formaDePagamento,
+      observacoes: serie.observacoes,
       conta: { id: serie.contaId, nome: contaNome, ehCartao: contaTipo === 'cartao_credito' },
       categoria: { id: serie.categoriaId, nome: categoriaNome, cor: categoriaCor },
       proximaData: serie.situacao === 'ativa' ? (proximaPendente ?? proximaOcorrencia(serie, hoje)) : null,

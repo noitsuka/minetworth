@@ -139,12 +139,15 @@
   display: grid;
 }
 
-.menu a,
-.menu button {
+/* Só os itens do próprio menu: um diálogo aberto de dentro dele tem botões e formulários
+   que não podem herdar este visual. */
+.menu > a,
+.menu > button,
+.menu > form > button {
   display: flex;
   align-items: center;
   gap: var(--espaco-2);
-  min-height: 40px;
+  min-height: var(--alvo-minimo);
   padding: 0 var(--espaco-3);
   border: 0;
   border-radius: var(--raio-pequeno);
@@ -157,12 +160,13 @@
   width: 100%;
 }
 
-.menu a:hover,
-.menu button:hover {
+.menu > a:hover,
+.menu > button:hover,
+.menu > form > button:hover {
   background: var(--superficie-sutil);
 }
 
-.menu form {
+.menu > form {
   display: contents;
 }
 

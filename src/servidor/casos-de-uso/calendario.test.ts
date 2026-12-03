@@ -131,7 +131,10 @@ describe('calendário do mês', () => {
       compras: 2,
       cor: 'violeta',
     });
-    expect(evento('Guardar')).toMatchObject({ cor: null, cartaoId: null, compras: null });
+    expect(evento('Guardar')).toMatchObject({ cor: null, cartaoId: null, compras: null, interna: true });
+    expect(evento('Aporte')).toMatchObject({ interna: false });
+    expect(evento('Resgate')).toMatchObject({ interna: false });
+    expect(evento('Pagamento da fatura de dezembro')).toMatchObject({ interna: false });
     expect(eventos.every((e) => e.tipo === 'fatura' || e.lancamentoId)).toBe(true);
   });
 

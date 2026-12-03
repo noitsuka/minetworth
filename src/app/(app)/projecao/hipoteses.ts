@@ -23,8 +23,8 @@ export const MAXIMO_DE_PARCELAS = 24;
 
 export type Rascunho = { chave: number } & (
   | { tipo: 'gasto' | 'receita'; valor: number | null; data: string; descricao: string }
-  | { tipo: 'compra-parcelada'; valor: number | null; parcelas: number; cartaoId: string; descricao: string }
-  | { tipo: 'cancelar-recorrencia'; recorrenciaId: string }
+  | { tipo: 'compra-parcelada'; valor: number | null; parcelas: number; cartaoId: string; data: string; descricao: string }
+  | { tipo: 'cancelar-recorrencia'; recorrenciaId: string; aPartirDe: string }
   | { tipo: 'adiar'; movimentoId: string; novaData: string }
 );
 
@@ -42,15 +42,6 @@ export interface FaturaDoCartao {
   cartaoId: string;
   fatura: string;
   total: number;
-}
-
-/**
- * Centavos do texto de um CampoValor, lido do evento de digitação: o campo guarda o valor
- * só para si e lê os dígitos do mesmo jeito (cada dígito entra pela direita).
- */
-export function lerCampoValor(texto: string): number | null {
-  const digitos = texto.replace(/\D/g, '').slice(0, 11);
-  return digitos ? Number(digitos) : null;
 }
 
 export function recebimentosPrevistos(movimentos: Movimento[]): Movimento[] {
@@ -72,9 +63,9 @@ export function novoRascunho(tipo: TipoDeHipotese, dados: DadosDoSimulador, chav
     case 'receita':
       return { chave, tipo, valor: null, data: dados.hoje, descricao: '' };
     case 'compra-parcelada':
-      return { chave, tipo, valor: null, parcelas: 3, cartaoId: dados.cartoes[0]?.id ?? '', descricao: '' };
+      return { chave, tipo, valor: null, parcelas: 3, cartaoId: dados.cartoes[0]?.id ?? '', data: dados.hoje, descricao: '' };
     case 'cancelar-recorrencia':
-      return { chave, tipo, recorrenciaId: dados.recorrencias[0]?.id ?? '' };
+      return { chave, tipo, recorrenciaId: dados.recorrencias[0]?.id ?? '', aPartirDe: dados.hoje };
     case 'adiar': {
       const primeiro = dados.recebimentos[0];
       return { chave, tipo, movimentoId: primeiro?.id ?? '', novaData: primeiro ? sugerirNovaData(primeiro, dados.hoje) : dados.hoje };
@@ -82,11 +73,14 @@ export function novoRascunho(tipo: TipoDeHipotese, dados: DadosDoSimulador, chav
   }
 }
 
-export type Campo = 'valor' | 'data' | 'parcelas' | 'cartaoId' | 'recorrenciaId' | 'movimentoId' | 'novaData';
+export type Campo = 'valor' | 'data' | 'parcelas' | 'cartaoId' | 'recorrenciaId' | 'aPartirDe' | 'movimentoId' | 'novaData';
 
 export type Montagem = { ok: true; hipotese: Hipotese } | { ok: false; campo: Campo; mensagem: string };
 
 const falha = (campo: Campo, mensagem: string): Montagem => ({ ok: false, campo, mensagem });
+
+const noPeriodo = (data: string, { hoje, ate }: DadosDoSimulador) => ehDataValida(data) && data >= hoje && data <= ate;
+const mensagemDoPeriodo = (ate: string) => `Escolha uma data entre hoje e ${formatarData(ate, 'diaMes')}.`;
 
 function valorPositivo(valor: number | null): number | Montagem {
   if (valor === null) return falha('valor', 'Informe o valor.');
@@ -101,9 +95,7 @@ export function montarHipotese(r: Rascunho, dados: DadosDoSimulador): Montagem {
     case 'receita': {
       const valor = valorPositivo(r.valor);
       if (typeof valor !== 'number') return valor;
-      if (!ehDataValida(r.data) || r.data < hoje || r.data > ate) {
-        return falha('data', `Escolha uma data entre hoje e ${formatarData(ate, 'diaMes')}.`);
-      }
+      if (!noPeriodo(r.data, dados)) return falha('data', mensagemDoPeriodo(ate));
       return { ok: true, hipotese: { tipo: r.tipo, descricao: r.descricao.trim() || TITULOS[r.tipo], valor, data: r.data } };
     }
     case 'compra-parcelada': {
@@ -115,13 +107,15 @@ export function montarHipotese(r: Rascunho, dados: DadosDoSimulador): Montagem {
       if (valor < r.parcelas) return falha('valor', 'Cada parcela precisa de pelo menos R$ 0,01.');
       const cartao = dados.cartoes.find((c) => c.id === r.cartaoId);
       if (!cartao) return falha('cartaoId', 'Escolha um cartão.');
+      if (!noPeriodo(r.data, dados)) return falha('data', mensagemDoPeriodo(ate));
       const descricao = r.descricao.trim() || TITULOS[r.tipo];
-      return { ok: true, hipotese: { tipo: r.tipo, descricao, valor, parcelas: r.parcelas, data: hoje, cartao } };
+      return { ok: true, hipotese: { tipo: r.tipo, descricao, valor, parcelas: r.parcelas, data: r.data, cartao } };
     }
     case 'cancelar-recorrencia': {
       const recorrencia = dados.recorrencias.find((s) => s.id === r.recorrenciaId);
       if (!recorrencia) return falha('recorrenciaId', 'Escolha uma conta fixa.');
-      return { ok: true, hipotese: { tipo: r.tipo, recorrencia, aPartirDe: hoje } };
+      if (!noPeriodo(r.aPartirDe, dados)) return falha('aPartirDe', mensagemDoPeriodo(ate));
+      return { ok: true, hipotese: { tipo: r.tipo, recorrencia, aPartirDe: r.aPartirDe } };
     }
     case 'adiar': {
       const movimento = dados.recebimentos.find((m) => m.id === r.movimentoId);
