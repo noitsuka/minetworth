@@ -3,7 +3,7 @@ import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { fileURLToPath } from 'node:url';
 import * as esquema from './esquema';
-import type { Banco } from './transacao';
+import { type Banco, type Escopo, emTransacaoDoUsuario } from './transacao';
 
 /**
  * Postgres real (PGlite, compilado para WebAssembly) em memória, com as mesmas migrações
@@ -14,6 +14,12 @@ export async function criarBancoDeTeste(): Promise<{ banco: Banco; encerrar: () 
   const banco = drizzle({ client: cliente, schema: esquema, casing: 'snake_case' });
   await migrate(banco, { migrationsFolder: fileURLToPath(new URL('../../../drizzle', import.meta.url)) });
   return { banco: banco as unknown as Banco, encerrar: () => cliente.close() };
+}
+
+/** Roda casos de uso como um usuário, numa data fixa, com RLS ativa como em produção. */
+export function comoUsuario(banco: Banco, usuarioId: string) {
+  return <T>(hoje: string, operacao: (escopo: Escopo) => Promise<T>) =>
+    emTransacaoDoUsuario(banco, usuarioId, (tx) => operacao({ tx, usuarioId, hoje }));
 }
 
 /** Cria um usuário mínimo, como o Better Auth faria no cadastro. */

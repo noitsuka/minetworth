@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { avaliarMeta, avaliarOrcamento, disponivelParaGastar, resumirDivida, saldoPrevistoNoFimDoMes } from './planejamento';
+import { avaliarMeta, avaliarOrcamento, livreParaGastar, resumirDivida } from './planejamento';
+import { type Movimento, projetarSaldo } from './projecao';
 
 describe('avaliarOrcamento', () => {
   it('classifica pelo percentual consumido', () => {
@@ -71,10 +72,41 @@ describe('resumirDivida', () => {
   });
 });
 
-describe('posição do mês', () => {
-  it('separa dinheiro existente, reservas, obrigações e previsões', () => {
-    const posicao = { saldoEmContas: 150000, reservado: 30000, aPagar: 158500, aReceber: 285000 };
-    expect(disponivelParaGastar(posicao)).toBe(-38500);
-    expect(saldoPrevistoNoFimDoMes(posicao)).toBe(276500);
+describe('livreParaGastar', () => {
+  const movimento = (id: string, data: string, valor: number): Movimento => ({
+    id,
+    data,
+    valor,
+    descricao: id,
+    tipo: valor > 0 ? 'receita' : 'despesa',
+    certeza: 'previsto',
+  });
+
+  it('usa o dia mais apertado do mês, não a soma das contas contra o saldo de hoje', () => {
+    const projecao = projetarSaldo(
+      {
+        hoje: '2026-12-03',
+        saldoAtual: 234000,
+        movimentos: [
+          movimento('salário', '2026-12-05', 430000),
+          movimento('aluguel', '2026-12-05', -145000),
+          movimento('fatura', '2026-12-10', -123640),
+        ],
+      },
+      '2026-12-31',
+    );
+    expect(livreParaGastar(projecao, 60000)).toBe(174000);
+  });
+
+  it('fica negativo quando uma conta vence antes do dinheiro entrar', () => {
+    const projecao = projetarSaldo(
+      {
+        hoje: '2026-12-03',
+        saldoAtual: 50000,
+        movimentos: [movimento('aluguel', '2026-12-04', -145000), movimento('salário', '2026-12-05', 430000)],
+      },
+      '2026-12-31',
+    );
+    expect(livreParaGastar(projecao, 0)).toBe(-95000);
   });
 });

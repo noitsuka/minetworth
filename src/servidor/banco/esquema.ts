@@ -430,6 +430,8 @@ export const preferencia = pgTable(
     fuso: text().notNull().default('America/Sao_Paulo'),
     ocultarValores: boolean().notNull().default(false),
     concluiuBoasVindas: boolean().notNull().default(false),
+    /** Último dia em que a rotina diária de agendamentos rodou (ver casos-de-uso/recorrencias.ts). */
+    sincronizadoEm: dataCivil(),
     atualizadaEm: quando(),
   },
   () => [somenteDoUsuario],

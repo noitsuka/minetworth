@@ -10,6 +10,13 @@ export type Banco = PgDatabase<PgQueryResultHKT, Esquema>;
 
 export type Transacao = PgTransaction<PgQueryResultHKT, Esquema, ExtractTablesWithRelations<Esquema>>;
 
+/** O que todo caso de uso recebe: a transação já restrita ao usuário, o id dele e a data de hoje no fuso dele. */
+export interface Escopo {
+  tx: Transacao;
+  usuarioId: string;
+  hoje: string;
+}
+
 /**
  * Executa `operacao` numa transação com o papel `minetworth_app` e o usuário da sessão
  * definidos apenas para ela (`set_config(..., true)` vale até o COMMIT). Assim as

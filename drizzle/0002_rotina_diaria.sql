@@ -1,0 +1,1 @@
+ALTER TABLE "preferencia" ADD COLUMN "sincronizado_em" date;

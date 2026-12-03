@@ -6,9 +6,12 @@ import { adicionarMeses, diasNoMes, montarData, separarData } from './datas';
  * Uma fatura é identificada pelo mês do vencimento ("fatura de janeiro" vence em janeiro),
  * guardado como o primeiro dia desse mês (AAAA-MM-01).
  *
- * Compra feita no dia do fechamento ou depois entra na fatura seguinte; por isso o dia do
- * fechamento é o "melhor dia de compra". Quando o mês não tem o dia configurado
- * (fechamento dia 31 em abril), vale o último dia do mês.
+ * `diaFechamento` guarda o "melhor dia de compra" que o app do banco mostra: compra
+ * feita nesse dia ou depois entra na fatura seguinte. Emissores divergem sobre a compra
+ * do próprio dia do fechamento (Nubank e Neon a mandam para a fatura seguinte, o Inter
+ * indica o dia posterior como melhor dia), e o melhor dia de compra é o número que o
+ * usuário encontra no app do banco. Quando o mês não tem o dia configurado
+ * (dia 31 em abril), vale o último dia do mês. Ver docs/PESQUISA-DOMINIO.md.
  */
 
 export interface CicloDoCartao {

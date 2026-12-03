@@ -1,4 +1,5 @@
 import { adicionarMeses, diasNoMes, mesesEntre, separarData } from './datas';
+import type { Projecao } from './projecao';
 
 /**
  * Orçamentos, metas e dívidas: comparações entre o planejado e o realizado.
@@ -126,23 +127,14 @@ export function resumirDivida(entrada: {
 
 // Painel
 
-export interface PosicaoDoMes {
-  /** Dinheiro hoje nas contas do dia a dia (sem investimentos e sem cartões). */
-  saldoEmContas: number;
-  /** Separado em metas; continua nas contas, mas não deve ser gasto. */
-  reservado: number;
-  /** Despesas pendentes e faturas que vencem até o fim do mês, inclusive as atrasadas. */
-  aPagar: number;
-  /** Receitas previstas até o fim do mês, inclusive as atrasadas. */
-  aReceber: number;
-}
-
-/** Quanto dá para gastar até o fim do mês sem contar com o que ainda não entrou. */
-export function disponivelParaGastar(p: PosicaoDoMes): number {
-  return p.saldoEmContas - p.reservado - p.aPagar;
-}
-
-/** Saldo esperado no último dia do mês se tudo o que está previsto acontecer. */
-export function saldoPrevistoNoFimDoMes(p: PosicaoDoMes): number {
-  return p.saldoEmContas + p.aReceber - p.aPagar;
+/**
+ * Quanto dá para gastar hoje sem o saldo ficar negativo em nenhum dia até o fim do
+ * período e sem tocar no que está reservado em metas. Um gasto de hoje baixa todos os
+ * saldos futuros pelo mesmo valor, então o limite é o dia mais apertado da projeção.
+ *
+ * Subtrair as contas do mês inteiro do saldo de hoje daria negativo todo mês antes do
+ * salário cair, mesmo quando o salário chega antes dos vencimentos.
+ */
+export function livreParaGastar(projecao: Pick<Projecao, 'menorSaldo'>, reservado: number): number {
+  return projecao.menorSaldo.saldo - reservado;
 }
