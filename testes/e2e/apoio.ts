@@ -1,8 +1,28 @@
+import { randomInt } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { expect, type Page } from '@playwright/test';
+import { test as testeBase, expect, type Page } from '@playwright/test';
+
+export { expect };
 
 export const SENHA = 'lampada verde no corredor';
+
+/** IP fictício da faixa privada, no cabeçalho que a borda da Vercel preencheria. */
+export function ipDeTeste(): string {
+  return `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`;
+}
+
+/**
+ * Cada teste faz o papel de um cliente diferente, com IP próprio. No mesmo IP os testes
+ * somariam cadastros e esbarrariam no limite de 5 por hora, que é o comportamento certo
+ * para um cliente só.
+ */
+export const test = testeBase.extend({
+  context: async ({ context }, usar) => {
+    await context.setExtraHTTPHeaders({ 'x-forwarded-for': ipDeTeste() });
+    await usar(context);
+  },
+});
 
 let contador = 0;
 

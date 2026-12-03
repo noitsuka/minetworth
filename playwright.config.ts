@@ -22,7 +22,7 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testIgnore: /navegacao-movel/ },
     { name: 'celular', use: { ...devices['Pixel 7'] }, testMatch: /navegacao-movel/ },
   ],
   webServer: [

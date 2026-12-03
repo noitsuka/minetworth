@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test';
-import { cadastrarEEntrar, linkDoEmail, novoEmail, SENHA } from './apoio';
+import { cadastrarEEntrar, expect, linkDoEmail, novoEmail, SENHA, test } from './apoio';
 
 test('área logada sem sessão leva para a entrada e volta depois', async ({ page }) => {
   await page.goto('/lancamentos');
@@ -24,7 +23,7 @@ test('entrada recusada não diz se o e-mail existe', async ({ page }) => {
     await page.getByLabel('E-mail').fill(quem!);
     await page.getByLabel('Senha', { exact: true }).fill(senha!);
     await page.getByRole('button', { name: 'Entrar' }).click();
-    await expect(page.getByRole('alert')).toHaveText('E-mail ou senha incorretos.');
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('E-mail ou senha incorretos.');
   }
 });
 
@@ -56,7 +55,7 @@ test('recuperar a senha troca a senha e a antiga deixa de funcionar', async ({ p
   await page.goto(await linkDoEmail(email, /Redefinição de senha/));
   await expect(page).toHaveURL(/\/redefinir-senha\?token=/);
   const nova = 'janela azul sobre a ponte';
-  await page.getByLabel('Nova senha').fill(nova);
+  await page.getByLabel('Nova senha', { exact: true }).fill(nova);
   await page.getByLabel('Repita a nova senha').fill(nova);
   await page.getByRole('button', { name: 'Salvar nova senha' }).click();
   await expect(page.getByText('Senha alterada. Entre com a nova senha.')).toBeVisible();
@@ -64,7 +63,7 @@ test('recuperar a senha troca a senha e a antiga deixa de funcionar', async ({ p
   await page.getByLabel('E-mail').fill(email);
   await page.getByLabel('Senha', { exact: true }).fill(SENHA);
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page.getByRole('alert')).toHaveText('E-mail ou senha incorretos.');
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText('E-mail ou senha incorretos.');
 
   await page.getByLabel('Senha', { exact: true }).fill(nova);
   await page.getByRole('button', { name: 'Entrar' }).click();
@@ -88,5 +87,5 @@ test('excluir a conta apaga os dados e impede nova entrada', async ({ page }) =>
   await page.getByLabel('E-mail').fill(email);
   await page.getByLabel('Senha', { exact: true }).fill(SENHA);
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page.getByRole('alert')).toHaveText('E-mail ou senha incorretos.');
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText('E-mail ou senha incorretos.');
 });

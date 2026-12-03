@@ -1,7 +1,7 @@
 'use client';
 
 import { CircleCheck } from 'lucide-react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import estilos from './aviso-da-acao.module.css';
 
@@ -27,7 +27,11 @@ export const AVISOS = {
   'preferencias-salvas': 'Preferências salvas.',
   'cartao-salvo': 'Cartão atualizado.',
   'conta-arquivada': 'Conta arquivada.',
+  'conta-reativada': 'Conta reativada.',
   'conta-excluida': 'Conta excluída.',
+  'cartao-arquivado': 'Cartão arquivado.',
+  'cartao-reativado': 'Cartão reativado.',
+  'cartao-excluido': 'Cartão excluído.',
   'saldo-ajustado': 'Saldo ajustado.',
   'estorno-registrado': 'Estorno registrado.',
   'parcelas-canceladas': 'Parcelas futuras canceladas.',
@@ -60,28 +64,35 @@ export const AVISOS = {
 export type CodigoDeAviso = keyof typeof AVISOS;
 
 function Conteudo() {
-  const parametros = useSearchParams();
-  const caminho = usePathname();
-  const roteador = useRouter();
-  const [mensagem, setMensagem] = useState<string | null>(null);
-  const codigo = parametros.get('aviso');
+  const codigo = useSearchParams().get('aviso');
+  const [aviso, setAviso] = useState<{ codigo: string | null; mensagem: string | null }>({ codigo: null, mensagem: null });
+
+  // Estado ajustado durante a renderização, como recomenda o React para reagir a uma
+  // mudança de entrada: a mensagem continua na tela depois que o parâmetro sai da URL.
+  if (codigo !== aviso.codigo) {
+    setAviso({ codigo, mensagem: codigo && codigo in AVISOS ? AVISOS[codigo as CodigoDeAviso] : aviso.mensagem });
+  }
+
+  // replaceState nativo atualiza useSearchParams sem pedir a página de novo ao servidor.
+  useEffect(() => {
+    if (!codigo) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('aviso');
+    window.history.replaceState(null, '', url);
+  }, [codigo]);
 
   useEffect(() => {
-    if (!codigo || !(codigo in AVISOS)) return;
-    setMensagem(AVISOS[codigo as CodigoDeAviso]);
-    const restantes = new URLSearchParams(parametros);
-    restantes.delete('aviso');
-    roteador.replace(`${caminho}${restantes.size ? `?${restantes}` : ''}` as never, { scroll: false });
-    const tempo = setTimeout(() => setMensagem(null), 4000);
+    if (!aviso.mensagem) return;
+    const tempo = setTimeout(() => setAviso((atual) => ({ ...atual, mensagem: null })), 4000);
     return () => clearTimeout(tempo);
-  }, [codigo, caminho, parametros, roteador]);
+  }, [aviso]);
 
   return (
     <div role="status" aria-live="polite" className={estilos.regiao}>
-      {mensagem && (
+      {aviso.mensagem && (
         <p className={estilos.aviso}>
           <CircleCheck aria-hidden />
-          {mensagem}
+          {aviso.mensagem}
         </p>
       )}
     </div>

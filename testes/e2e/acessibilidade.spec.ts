@@ -1,6 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
-import { cadastrarEEntrar, novoEmail } from './apoio';
+import { cadastrarEEntrar, expect, novoEmail, test } from './apoio';
 
 // Verificação automática (axe-core, regras WCAG 2.2 A e AA). Não substitui teste com
 // leitor de tela e teclado, mas pega rótulos faltando, contraste e ARIA inválido.

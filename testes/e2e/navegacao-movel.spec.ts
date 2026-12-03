@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test';
-import { cadastrarEEntrar, novoEmail } from './apoio';
+import { cadastrarEEntrar, expect, novoEmail, test } from './apoio';
 
 test('no celular, a barra inferior leva a todas as seções', async ({ page }) => {
   await cadastrarEEntrar(page, novoEmail('celular'));

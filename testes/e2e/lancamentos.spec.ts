@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test';
-import { cadastrarEEntrar, novoEmail } from './apoio';
+import { cadastrarEEntrar, expect, ipDeTeste, novoEmail, test } from './apoio';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -25,7 +24,7 @@ test('boas-vindas completas, despesa, compra parcelada, edição e exclusão', a
 
   // Despesa paga na conta
   await page.goto('/lancamentos/novo');
-  await page.getByLabel('Valor').fill('82,00');
+  await page.getByLabel('Valor', { exact: true }).fill('82,00');
   await page.getByLabel('Descrição').fill('Farmácia');
   await page.getByLabel('Categoria').selectOption({ label: 'Saúde' });
   await page.getByRole('button', { name: 'Registrar despesa' }).click();
@@ -34,7 +33,7 @@ test('boas-vindas completas, despesa, compra parcelada, edição e exclusão', a
 
   // Compra parcelada no cartão
   await page.goto('/lancamentos/novo');
-  await page.getByLabel('Valor').fill('1.000,00');
+  await page.getByLabel('Valor', { exact: true }).fill('1.000,00');
   await page.getByLabel('Descrição').fill('Notebook');
   await page.getByLabel('Pago com').selectOption({ label: 'Cartão de teste' });
   await page.getByLabel('Categoria').selectOption({ label: 'Compras' });
@@ -46,7 +45,7 @@ test('boas-vindas completas, despesa, compra parcelada, edição e exclusão', a
 
   // Edição do valor da farmácia
   await page.getByRole('link', { name: 'Farmácia' }).click();
-  await page.getByLabel('Valor').fill('95,50');
+  await page.getByLabel('Valor', { exact: true }).fill('95,50');
   await page.getByRole('button', { name: 'Salvar alterações' }).click();
   await expect(page.getByRole('status')).toContainText('Alterações salvas.');
   await expect(page.getByText('−R$ 95,50')).toBeVisible();
@@ -59,17 +58,18 @@ test('boas-vindas completas, despesa, compra parcelada, edição e exclusão', a
 });
 
 test('isolamento: ninguém abre o lançamento de outra pessoa pelo endereço', async ({ browser }) => {
-  const ana = await browser.newPage();
+  const ana = await browser.newPage({ extraHTTPHeaders: { 'x-forwarded-for': ipDeTeste() } });
   await cadastrarEEntrar(ana, novoEmail('ana'));
   await ana.goto('/lancamentos/novo');
-  await ana.getByLabel('Valor').fill('10,00');
+  await ana.getByLabel('Valor', { exact: true }).fill('10,00');
   await ana.getByLabel('Descrição').fill('Particular da Ana');
   await ana.getByLabel('Categoria').selectOption({ label: 'Lazer' });
   await ana.getByRole('button', { name: 'Registrar despesa' }).click();
   await ana.getByRole('link', { name: 'Particular da Ana' }).click();
+  await expect(ana).toHaveURL(/\/lancamentos\/[0-9a-f-]{36}/);
   const endereco = new URL(ana.url()).pathname;
 
-  const bruno = await browser.newPage();
+  const bruno = await browser.newPage({ extraHTTPHeaders: { 'x-forwarded-for': ipDeTeste() } });
   await cadastrarEEntrar(bruno, novoEmail('bruno'));
   const resposta = await bruno.goto(endereco);
   expect(resposta?.status()).toBe(404);
