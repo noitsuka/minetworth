@@ -7,9 +7,14 @@ import * as esquema from './esquema';
 import { type Banco, type Transacao, emTransacaoDoUsuario } from './transacao';
 
 function criarBanco() {
+  const url = ambiente().DATABASE_URL;
+  // O PGlite local (npm run banco, testes E2E) é uma sessão só do Postgres: com várias
+  // conexões, mensagens de consultas fora de transação se intercalam ("portal does not
+  // exist"). Uma conexão enfileira tudo no pool; no Neon, cinco.
+  const local = ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname);
   const pool = new Pool({
-    connectionString: ambiente().DATABASE_URL,
-    max: 5,
+    connectionString: url,
+    max: local ? 1 : 5,
     idleTimeoutMillis: 10_000,
     // Consulta presa não deve segurar a função serverless até o limite de tempo.
     statement_timeout: 10_000,

@@ -14,16 +14,35 @@ export const metadata: Metadata = {
 
 /**
  * Captura real da interface com dados fictícios, nas versões clara e escura.
- * As imagens já saem otimizadas do script de captura; <picture> escolhe o tema,
- * coisa que next/image não faz.
+ * As imagens já saem otimizadas do script de captura, em três larguras; <picture>
+ * escolhe o tema, coisa que next/image não faz.
  */
-function Captura({ nome, legenda, largura, altura, prioridade = false }: { nome: string; legenda: string; largura: number; altura: number; prioridade?: boolean }) {
+function Captura({
+  nome,
+  legenda,
+  largura,
+  altura,
+  tamanhos,
+  prioridade = false,
+}: {
+  nome: string;
+  legenda: string;
+  largura: number;
+  altura: number;
+  /** Largura em que a imagem aparece, para o navegador escolher o arquivo. */
+  tamanhos: string;
+  prioridade?: boolean;
+}) {
+  const arquivos = (tema: 'claro' | 'escuro') =>
+    [800, 1200, 1600].map((l) => `/capturas/${nome}-${tema}${l === 1600 ? '' : `-${l}`}.webp ${l}w`).join(', ');
   return (
     <figure className={estilos.captura}>
       <picture>
-        <source srcSet={`/capturas/${nome}-escuro.webp`} media="(prefers-color-scheme: dark)" />
+        <source srcSet={arquivos('escuro')} sizes={tamanhos} media="(prefers-color-scheme: dark)" />
         <img
           src={`/capturas/${nome}-claro.webp`}
+          srcSet={arquivos('claro')}
+          sizes={tamanhos}
           alt={legenda}
           width={largura}
           height={altura}
@@ -78,7 +97,7 @@ export default async function PaginaInicial({ searchParams }: { searchParams: Pr
             </div>
             <p className={estilos.letraMiuda}>Sem anúncios. Seus lançamentos não são vendidos nem usados para publicidade.</p>
           </div>
-          <Captura nome="painel" legenda="Painel da MiNetworth: livre para gastar até o fim do mês, saldo dia a dia e próximos vencimentos." largura={1600} altura={1000} prioridade />
+          <Captura nome="painel" legenda="Painel da MiNetworth: livre para gastar até o fim do mês, saldo dia a dia e próximos vencimentos." largura={1600} altura={1000} tamanhos="(min-width: 900px) 62vw, 100vw" prioridade />
         </section>
 
         <section className={estilos.recursos} aria-label="O que o app faz">
@@ -91,7 +110,7 @@ export default async function PaginaInicial({ searchParams }: { searchParams: Pr
                 gasto de novo.
               </p>
             </div>
-            <Captura nome="lancamento" legenda="Formulário de despesa parcelada no cartão, mostrando em qual fatura a compra entra." largura={1600} altura={1000} />
+            <Captura nome="lancamento" legenda="Formulário de despesa parcelada no cartão, mostrando em qual fatura a compra entra." largura={1600} altura={1000} tamanhos="(min-width: 900px) 55vw, 100vw" />
           </article>
 
           <article className={estilos.recurso}>
@@ -103,7 +122,7 @@ export default async function PaginaInicial({ searchParams }: { searchParams: Pr
                 nada.
               </p>
             </div>
-            <Captura nome="projecao" legenda="Simulador comparando o saldo previsto com e sem uma compra parcelada." largura={1600} altura={1000} />
+            <Captura nome="projecao" legenda="Simulador comparando o saldo previsto com e sem uma compra parcelada." largura={1600} altura={1000} tamanhos="(min-width: 900px) 55vw, 100vw" />
           </article>
 
           <article className={estilos.recurso}>
@@ -112,7 +131,7 @@ export default async function PaginaInicial({ searchParams }: { searchParams: Pr
               <h2>Tudo o que vence, no mesmo lugar</h2>
               <p>Aluguel, assinaturas, parcelas e faturas aparecem no painel e no calendário, com aviso quando uma conta está atrasada.</p>
             </div>
-            <Captura nome="calendario" legenda="Calendário do mês com vencimentos, receitas previstas e faturas." largura={1600} altura={1000} />
+            <Captura nome="calendario" legenda="Calendário do mês com vencimentos, receitas previstas e faturas." largura={1600} altura={1000} tamanhos="(min-width: 900px) 55vw, 100vw" />
           </article>
         </section>
 

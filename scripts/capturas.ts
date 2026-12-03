@@ -3,7 +3,8 @@
 //
 //   npm run capturas -- http://localhost:3100
 //
-// Requer o Chromium do Playwright e o ffmpeg no PATH para converter em WebP.
+// Requer o Chromium do Playwright e o ffmpeg no PATH para converter em WebP. Cada tela sai
+// em 1600, 1200 e 800 px de largura, para a landing servir o tamanho certo a cada tela.
 
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
@@ -13,6 +14,7 @@ const base = process.argv[2] ?? 'http://localhost:3000';
 const pasta = 'public/capturas';
 const largura = 1600;
 const altura = 1000;
+const LARGURAS = [1600, 1200, 800] as const;
 mkdirSync(pasta, { recursive: true });
 
 async function entrar(pagina: Page) {
@@ -38,7 +40,18 @@ const telas: { nome: string; preparar: (p: Page) => Promise<void> }[] = [
       await p.getByLabel('Descrição').focus();
     },
   },
-  { nome: 'projecao', preparar: (p) => p.goto(`${base}/projecao`).then(() => undefined) },
+  {
+    // A legenda da landing fala do simulador com uma compra parcelada: a captura mostra isso.
+    nome: 'projecao',
+    preparar: async (p) => {
+      await p.goto(`${base}/projecao?horizonte=3`);
+      await p.getByRole('button', { name: 'Compra parcelada' }).click();
+      await p.getByLabel('Valor total').fill('3.600,00');
+      await p.getByLabel('Descrição').fill('Notebook');
+      await p.locator('#titulo-do-simulador').scrollIntoViewIfNeeded();
+      await p.evaluate(() => window.scrollBy(0, -24));
+    },
+  },
   { nome: 'calendario', preparar: (p) => p.goto(`${base}/calendario`).then(() => undefined) },
 ];
 
@@ -56,7 +69,10 @@ for (const tema of ['claro', 'escuro'] as const) {
     await pagina.waitForLoadState('networkidle');
     const png = `${pasta}/${tela.nome}-${tema}.png`;
     await pagina.screenshot({ path: png });
-    execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', png, '-c:v', 'libwebp', '-quality', '82', `${pasta}/${tela.nome}-${tema}.webp`]);
+    for (const largura of LARGURAS) {
+      const sufixo = largura === 1600 ? '' : `-${largura}`;
+      execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', png, '-vf', `scale=${largura}:-1:flags=lanczos`, '-c:v', 'libwebp', '-quality', '82', `${pasta}/${tela.nome}-${tema}${sufixo}.webp`]);
+    }
     rmSync(png);
     console.info(`Captura ${tela.nome} (${tema}) pronta.`);
   }

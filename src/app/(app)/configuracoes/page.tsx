@@ -1,12 +1,12 @@
 import { ChevronRight } from 'lucide-react';
 import type { Metadata } from 'next';
-import { cookies, headers } from 'next/headers';
+import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { CabecalhoDaPagina, Etiqueta, Secao } from '@/componentes/basicos';
 import { Botao } from '@/componentes/botao';
 import { formatarData } from '@/dominio/datas';
-import { autenticacao } from '@/servidor/autenticacao';
 import { obterContexto, obterSessao } from '@/servidor/sessao';
+import { listarSessoes } from '@/servidor/sessoes-abertas';
 import { escolherTema } from '../acoes-da-sessao';
 import { encerrarOutrasSessoes, encerrarSessao } from './acoes';
 import estilos from './configuracoes.module.css';
@@ -28,7 +28,7 @@ function dataDoInstante(instante: Date, fuso: string): string {
 export default async function PaginaDeConfiguracoes() {
   const contexto = await obterContexto();
   const sessao = await obterSessao();
-  const sessoes = await autenticacao().api.listSessions({ headers: await headers() });
+  const sessoes = await listarSessoes(contexto.usuarioId);
   const tema = (await cookies()).get('tema')?.value ?? 'sistema';
   const doisFatoresAtivo = Boolean((sessao?.user as { twoFactorEnabled?: boolean } | undefined)?.twoFactorEnabled);
 
@@ -112,10 +112,10 @@ export default async function PaginaDeConfiguracoes() {
               {sessoes.map((s) => (
                 <li key={s.id}>
                   <div>
-                    {descreverDispositivo(s.userAgent)} {s.id === sessao?.session.id && <Etiqueta tom="marca">Esta sessão</Etiqueta>}
+                    {descreverDispositivo(s.navegador)} {s.id === sessao?.session.id && <Etiqueta tom="marca">Esta sessão</Etiqueta>}
                     <small>
-                      Entrou em {formatarData(dataDoInstante(new Date(s.createdAt), contexto.fuso))}
-                      {s.ipAddress ? `, IP ${s.ipAddress}` : ''}
+                      Entrou em {formatarData(dataDoInstante(s.criadaEm, contexto.fuso))}
+                      {s.ip ? `, IP ${s.ip}` : ''}
                     </small>
                   </div>
                   {s.id !== sessao?.session.id && (

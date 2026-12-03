@@ -11,6 +11,7 @@ import { autenticacao } from '@/servidor/autenticacao';
 import { atualizarPreferencias } from '@/servidor/casos-de-uso/preferencias';
 import { consumirTentativa, ipDaRequisicao } from '@/servidor/limite-de-taxa';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
+import { tokenDaSessao } from '@/servidor/sessoes-abertas';
 import { errosPorCampo, lerFormulario, zTexto } from '@/servidor/validacao';
 import { type EstadoDoFormulario, falha } from '../resultado';
 import { IDS_DOS_FUSOS } from './fusos';
@@ -145,11 +146,9 @@ export async function desativarDoisFatores(_: EstadoDoFormulario, dados: FormDat
 /** O token da sessão nunca vai para o navegador: a tela manda o id, e o servidor acha o token. */
 export async function encerrarSessao(dados: FormData): Promise<void> {
   const id = z.string().min(1).max(100).parse(dados.get('id'));
-  const api = autenticacao().api;
-  const cabecalhos = await headers();
-  const sessoes = await api.listSessions({ headers: cabecalhos });
-  const alvo = sessoes.find((s) => s.id === id);
-  if (alvo) await api.revokeSession({ body: { token: alvo.token }, headers: cabecalhos });
+  const { usuarioId } = await obterContexto();
+  const token = await tokenDaSessao(usuarioId, id);
+  if (token) await autenticacao().api.revokeSession({ body: { token }, headers: await headers() });
   revalidatePath('/configuracoes');
   redirect('/configuracoes?aviso=sessao-encerrada#seguranca');
 }
