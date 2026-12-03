@@ -1,0 +1,2088 @@
+{
+  "id": "44783fdb-c036-4f49-88cf-1f51fdee3ba8",
+  "prevId": "6c9a8bac-6630-44ee-84bb-b6342e6751a1",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.account": {
+      "name": "account",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider_id": {
+          "name": "provider_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "access_token": {
+          "name": "access_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refresh_token": {
+          "name": "refresh_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "id_token": {
+          "name": "id_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "access_token_expires_at": {
+          "name": "access_token_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refresh_token_expires_at": {
+          "name": "refresh_token_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "password": {
+          "name": "password",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "account_user_id_index": {
+          "name": "account_user_id_index",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "account_user_id_user_id_fk": {
+          "name": "account_user_id_user_id_fk",
+          "tableFrom": "account",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.categoria": {
+      "name": "categoria",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "tipo_de_categoria",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cor": {
+          "name": "cor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "arquivada": {
+          "name": "arquivada",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "criada_em": {
+          "name": "criada_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "categoria_nome_unico": {
+          "name": "categoria_nome_unico",
+          "columns": [
+            {
+              "expression": "usuario_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "tipo",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"nome\")",
+              "isExpression": true,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "categoria_usuario_id_user_id_fk": {
+          "name": "categoria_usuario_id_user_id_fk",
+          "tableFrom": "categoria",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "categoria_do_usuario": {
+          "name": "categoria_do_usuario",
+          "columns": [
+            "usuario_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "somente_do_usuario": {
+          "name": "somente_do_usuario",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "minetworth_app"
+          ],
+          "using": "usuario_id = (select current_setting('app.usuario_id', true))",
+          "withCheck": "usuario_id = (select current_setting('app.usuario_id', true))"
+        }
+      },
+      "checkConstraints": {
+        "categoria_nome_tamanho": {
+          "name": "categoria_nome_tamanho",
+          "value": "char_length(\"categoria\".\"nome\") between 1 and 40"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.conta": {
+      "name": "conta",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "tipo_de_conta",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cor": {
+          "name": "cor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "limite": {
+          "name": "limite",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dia_fechamento": {
+          "name": "dia_fechamento",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dia_vencimento": {
+          "name": "dia_vencimento",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "arquivada": {
+          "name": "arquivada",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "criada_em": {
+          "name": "criada_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "conta_usuario_id_user_id_fk": {
+          "name": "conta_usuario_id_user_id_fk",
+          "tableFrom": "conta",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "conta_do_usuario": {
+          "name": "conta_do_usuario",
+          "columns": [
+            "usuario_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "somente_do_usuario": {
+          "name": "somente_do_usuario",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "minetworth_app"
+          ],
+          "using": "usuario_id = (select current_setting('app.usuario_id', true))",
+          "withCheck": "usuario_id = (select current_setting('app.usuario_id', true))"
+        }
+      },
+      "checkConstraints": {
+        "conta_nome_tamanho": {
+          "name": "conta_nome_tamanho",
+          "value": "char_length(\"conta\".\"nome\") between 1 and 40"
+        },
+        "conta_dados_de_cartao": {
+          "name": "conta_dados_de_cartao",
+          "value": "(\"conta\".\"tipo\" = 'cartao_credito') = (\"conta\".\"limite\" is not null and \"conta\".\"dia_fechamento\" is not null and \"conta\".\"dia_vencimento\" is not null)"
+        },
+        "conta_dias_do_cartao": {
+          "name": "conta_dias_do_cartao",
+          "value": "\"conta\".\"dia_fechamento\" between 1 and 31 and \"conta\".\"dia_vencimento\" between 1 and 31"
+        },
+        "conta_limite": {
+          "name": "conta_limite",
+          "value": "\"conta\".\"limite\" between 0 and 99999999999"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.divida": {
+      "name": "divida",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "credor": {
+          "name": "credor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "descricao": {
+          "name": "descricao",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "valor_original": {
+          "name": "valor_original",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pago_antes_do_cadastro": {
+          "name": "pago_antes_do_cadastro",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "saldo_informado": {
+          "name": "saldo_informado",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "saldo_informado_em": {
+          "name": "saldo_informado_em",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "encargos": {
+          "name": "encargos",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "quitada_em": {
+          "name": "quitada_em",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "criada_em": {
+          "name": "criada_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "divida_usuario_id_user_id_fk": {
+          "name": "divida_usuario_id_user_id_fk",
+          "tableFrom": "divida",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "divida_do_usuario": {
+          "name": "divida_do_usuario",
+          "columns": [
+            "usuario_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "somente_do_usuario": {
+          "name": "somente_do_usuario",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "minetworth_app"
+          ],
+          "using": "usuario_id = (select current_setting('app.usuario_id', true))",
+          "withCheck": "usuario_id = (select current_setting('app.usuario_id', true))"
+        }
+      },
+      "checkConstraints": {
+        "divida_valor_original": {
+          "name": "divida_valor_original",
+          "value": "\"divida\".\"valor_original\" between 1 and 99999999999"
+        },
+        "divida_pago_antes": {
+          "name": "divida_pago_antes",
+          "value": "\"divida\".\"pago_antes_do_cadastro\" >= 0"
+        },
+        "divida_saldo_informado": {
+          "name": "divida_saldo_informado",
+          "value": "(\"divida\".\"saldo_informado\" is null) = (\"divida\".\"saldo_informado_em\" is null) and coalesce(\"divida\".\"saldo_informado\", 0) >= 0"
+        },
+        "divida_credor_tamanho": {
+          "name": "divida_credor_tamanho",
+          "value": "char_length(\"divida\".\"credor\") between 1 and 60"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.lancamento": {
+      "name": "lancamento",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "conta_id": {
+          "name": "conta_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "tipo_de_lancamento",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "descricao": {
+          "name": "descricao",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valor": {
+          "name": "valor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "efetivado": {
+          "name": "efetivado",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "categoria_id": {
+          "name": "categoria_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "forma_de_pagamento": {
+          "name": "forma_de_pagamento",
+          "type": "forma_de_pagamento",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fatura": {
+          "name": "fatura",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "transferencia_id": {
+          "name": "transferencia_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "parcelamento_id": {
+          "name": "parcelamento_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "parcela": {
+          "name": "parcela",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "total_de_parcelas": {
+          "name": "total_de_parcelas",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recorrencia_id": {
+          "name": "recorrencia_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "data_prevista": {
+          "name": "data_prevista",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "divida_id": {
+          "name": "divida_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "estorno_de_id": {
+          "name": "estorno_de_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "observacoes": {
+          "name": "observacoes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "etiquetas": {
+          "name": "etiquetas",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "id_externo": {
+          "name": "id_externo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lote_de_importacao": {
+          "name": "lote_de_importacao",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "lancamento_id_externo_unico": {
+          "name": "lancamento_id_externo_unico",
+          "columns": [
+            {
+              "expression": "conta_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id_externo",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"lancamento\".\"id_externo\" is not null",
+          "concurrently": false
+        },
+        "lancamento_usuario_data": {
+          "name": "lancamento_usuario_data",
+          "columns": [
+            {
+              "expression": "usuario_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "data",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "lancamento_conta_data": {
+          "name": "lancamento_conta_data",
+          "columns": [
+            {
+              "expression": "conta_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "data",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "lancamento_conta_fatura": {
+          "name": "lancamento_conta_fatura",
+          "columns": [
+            {
+              "expression": "conta_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "fatura",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"lancamento\".\"fatura\" is not null",
+          "concurrently": false
+        },
+        "lancamento_transferencia": {
+          "name": "lancamento_transferencia",
+          "columns": [
+            {
+              "expression": "transferencia_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"lancamento\".\"transferencia_id\" is not null",
+          "concurrently": false
+        },
+        "lancamento_parcelamento": {
+          "name": "lancamento_parcelamento",
+          "columns": [
+            {
+              "expression": "parcelamento_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"lancamento\".\"parcelamento_id\" is not null",
+          "concurrently": false
+        },
+        "lancamento_divida": {
+          "name": "lancamento_divida",
+          "columns": [
+            {
+              "expression": "divida_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"lancamento\".\"divida_id\" is not null",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "lancamento_usuario_id_user_id_fk": {
+          "name": "lancamento_usuario_id_user_id_fk",
+          "tableFrom": "lancamento",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "lancamento_usuario_id_conta_id_conta_usuario_id_id_fk": {
+          "name": "lancamento_usuario_id_conta_id_conta_usuario_id_id_fk",
+          "tableFrom": "lancamento",
+          "columnsFrom": [
+            "usuario_id",
+            "conta_id"
+          ],
+          "tableTo": "conta",
+          "columnsTo": [
+            "usuario_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "lancamento_usuario_id_categoria_id_categoria_usuario_id_id_fk": {
+          "name": "lancamento_usuario_id_categoria_id_categoria_usuario_id_id_fk",
+          "tableFrom": "lancamento",
+          "columnsFrom": [
+            "usuario_id",
+            "categoria_id"
+          ],
+          "tableTo": "categoria",
+          "columnsTo": [
+            "usuario_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "lancamento_usuario_id_recorrencia_id_recorrencia_usuario_id_id_fk": {
+          "name": "lancamento_usuario_id_recorrencia_id_recorrencia_usuario_id_id_fk",
+          "tableFrom": "lancamento",
+          "columnsFrom": [
+            "usuario_id",
+            "recorrencia_id"
+          ],
+          "tableTo": "recorrencia",
+          "columnsTo": [
+            "usuario_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "lancamento_usuario_id_divida_id_divida_usuario_id_id_fk": {
+          "name": "lancamento_usuario_id_divida_id_divida_usuario_id_id_fk",
+          "tableFrom": "lancamento",
+          "columnsFrom": [
+            "usuario_id",
+            "divida_id"
+          ],
+          "tableTo": "divida",
+          "columnsTo": [
+            "usuario_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "lancamento_usuario_id_estorno_de_id_lancamento_usuario_id_id_fk": {
+          "name": "lancamento_usuario_id_estorno_de_id_lancamento_usuario_id_id_fk",
+          "tableFrom": "lancamento",
+          "columnsFrom": [
+            "usuario_id",
+            "estorno_de_id"
+          ],
+          "tableTo": "lancamento",
+          "columnsTo": [
+            "usuario_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "lancamento_do_usuario": {
+          "name": "lancamento_do_usuario",
+          "columns": [
+            "usuario_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "lancamento_ocorrencia_unica": {
+          "name": "lancamento_ocorrencia_unica",
+          "columns": [
+            "recorrencia_id",
+            "data_prevista"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "somente_do_usuario": {
+          "name": "somente_do_usuario",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "minetworth_app"
+          ],
+          "using": "usuario_id = (select current_setting('app.usuario_id', true))",
+          "withCheck": "usuario_id = (select current_setting('app.usuario_id', true))"
+        }
+      },
+      "checkConstraints": {
+        "lancamento_valor": {
+          "name": "lancamento_valor",
+          "value": "\"lancamento\".\"valor\" <> 0 and abs(\"lancamento\".\"valor\") <= 99999999999"
+        },
+        "lancamento_receita_entra": {
+          "name": "lancamento_receita_entra",
+          "value": "\"lancamento\".\"tipo\" <> 'receita' or \"lancamento\".\"valor\" > 0"
+        },
+        "lancamento_despesa_sai": {
+          "name": "lancamento_despesa_sai",
+          "value": "\"lancamento\".\"tipo\" <> 'despesa' or \"lancamento\".\"valor\" < 0 or \"lancamento\".\"estorno_de_id\" is not null"
+        },
+        "lancamento_categoria": {
+          "name": "lancamento_categoria",
+          "value": "(\"lancamento\".\"tipo\" in ('receita', 'despesa')) = (\"lancamento\".\"categoria_id\" is not null)"
+        },
+        "lancamento_transferencia": {
+          "name": "lancamento_transferencia",
+          "value": "(\"lancamento\".\"tipo\" = 'transferencia') = (\"lancamento\".\"transferencia_id\" is not null)"
+        },
+        "lancamento_parcelas": {
+          "name": "lancamento_parcelas",
+          "value": "(\"lancamento\".\"parcelamento_id\" is null and \"lancamento\".\"parcela\" is null and \"lancamento\".\"total_de_parcelas\" is null)\n        or (\"lancamento\".\"parcelamento_id\" is not null and \"lancamento\".\"parcela\" between 1 and \"lancamento\".\"total_de_parcelas\" and \"lancamento\".\"total_de_parcelas\" <= 480)"
+        },
+        "lancamento_ocorrencia": {
+          "name": "lancamento_ocorrencia",
+          "value": "(\"lancamento\".\"recorrencia_id\" is null) = (\"lancamento\".\"data_prevista\" is null)"
+        },
+        "lancamento_fatura_no_dia_1": {
+          "name": "lancamento_fatura_no_dia_1",
+          "value": "\"lancamento\".\"fatura\" is null or extract(day from \"lancamento\".\"fatura\") = 1"
+        },
+        "lancamento_descricao_tamanho": {
+          "name": "lancamento_descricao_tamanho",
+          "value": "char_length(\"lancamento\".\"descricao\") between 1 and 120"
+        },
+        "lancamento_etiquetas": {
+          "name": "lancamento_etiquetas",
+          "value": "cardinality(\"lancamento\".\"etiquetas\") <= 10"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.limite_de_taxa": {
+      "name": "limite_de_taxa",
+      "schema": "",
+      "columns": {
+        "chave": {
+          "name": "chave",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "contagem": {
+          "name": "contagem",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "janela_iniciada_em": {
+          "name": "janela_iniciada_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.meta": {
+      "name": "meta",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valor_alvo": {
+          "name": "valor_alvo",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data_alvo": {
+          "name": "data_alvo",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cor": {
+          "name": "cor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "situacao": {
+          "name": "situacao",
+          "type": "situacao_da_meta",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'ativa'"
+        },
+        "criada_em": {
+          "name": "criada_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "meta_usuario_id_user_id_fk": {
+          "name": "meta_usuario_id_user_id_fk",
+          "tableFrom": "meta",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "meta_do_usuario": {
+          "name": "meta_do_usuario",
+          "columns": [
+            "usuario_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "somente_do_usuario": {
+          "name": "somente_do_usuario",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "minetworth_app"
+          ],
+          "using": "usuario_id = (select current_setting('app.usuario_id', true))",
+          "withCheck": "usuario_id = (select current_setting('app.usuario_id', true))"
+        }
+      },
+      "checkConstraints": {
+        "meta_valor_alvo": {
+          "name": "meta_valor_alvo",
+          "value": "\"meta\".\"valor_alvo\" between 1 and 99999999999"
+        },
+        "meta_nome_tamanho": {
+          "name": "meta_nome_tamanho",
+          "value": "char_length(\"meta\".\"nome\") between 1 and 60"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.movimento_de_meta": {
+      "name": "movimento_de_meta",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "meta_id": {
+          "name": "meta_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valor": {
+          "name": "valor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "observacao": {
+          "name": "observacao",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "movimento_de_meta_meta_id_data_index": {
+          "name": "movimento_de_meta_meta_id_data_index",
+          "columns": [
+            {
+              "expression": "meta_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "data",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "movimento_de_meta_usuario_id_user_id_fk": {
+          "name": "movimento_de_meta_usuario_id_user_id_fk",
+          "tableFrom": "movimento_de_meta",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "movimento_de_meta_usuario_id_meta_id_meta_usuario_id_id_fk": {
+          "name": "movimento_de_meta_usuario_id_meta_id_meta_usuario_id_id_fk",
+          "tableFrom": "movimento_de_meta",
+          "columnsFrom": [
+            "usuario_id",
+            "meta_id"
+          ],
+          "tableTo": "meta",
+          "columnsTo": [
+            "usuario_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "somente_do_usuario": {
+          "name": "somente_do_usuario",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "minetworth_app"
+          ],
+          "using": "usuario_id = (select current_setting('app.usuario_id', true))",
+          "withCheck": "usuario_id = (select current_setting('app.usuario_id', true))"
+        }
+      },
+      "checkConstraints": {
+        "movimento_de_meta_valor": {
+          "name": "movimento_de_meta_valor",
+          "value": "\"movimento_de_meta\".\"valor\" <> 0 and abs(\"movimento_de_meta\".\"valor\") <= 99999999999"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.orcamento": {
+      "name": "orcamento",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "categoria_id": {
+          "name": "categoria_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "inicio": {
+          "name": "inicio",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valor": {
+          "name": "valor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "orcamento_usuario_id_user_id_fk": {
+          "name": "orcamento_usuario_id_user_id_fk",
+          "tableFrom": "orcamento",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "orcamento_usuario_id_categoria_id_categoria_usuario_id_id_fk": {
+          "name": "orcamento_usuario_id_categoria_id_categoria_usuario_id_id_fk",
+          "tableFrom": "orcamento",
+          "columnsFrom": [
+            "usuario_id",
+            "categoria_id"
+          ],
+          "tableTo": "categoria",
+          "columnsTo": [
+            "usuario_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "orcamento_por_mes": {
+          "name": "orcamento_por_mes",
+          "columns": [
+            "usuario_id",
+            "categoria_id",
+            "inicio"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "somente_do_usuario": {
+          "name": "somente_do_usuario",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "minetworth_app"
+          ],
+          "using": "usuario_id = (select current_setting('app.usuario_id', true))",
+          "withCheck": "usuario_id = (select current_setting('app.usuario_id', true))"
+        }
+      },
+      "checkConstraints": {
+        "orcamento_valor": {
+          "name": "orcamento_valor",
+          "value": "\"orcamento\".\"valor\" between 0 and 99999999999"
+        },
+        "orcamento_inicio_no_dia_1": {
+          "name": "orcamento_inicio_no_dia_1",
+          "value": "extract(day from \"orcamento\".\"inicio\") = 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.preferencia": {
+      "name": "preferencia",
+      "schema": "",
+      "columns": {
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "moeda": {
+          "name": "moeda",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'BRL'"
+        },
+        "fuso": {
+          "name": "fuso",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'America/Sao_Paulo'"
+        },
+        "ocultar_valores": {
+          "name": "ocultar_valores",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "concluiu_boas_vindas": {
+          "name": "concluiu_boas_vindas",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "atualizada_em": {
+          "name": "atualizada_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "preferencia_usuario_id_user_id_fk": {
+          "name": "preferencia_usuario_id_user_id_fk",
+          "tableFrom": "preferencia",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "somente_do_usuario": {
+          "name": "somente_do_usuario",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "minetworth_app"
+          ],
+          "using": "usuario_id = (select current_setting('app.usuario_id', true))",
+          "withCheck": "usuario_id = (select current_setting('app.usuario_id', true))"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.rate_limit": {
+      "name": "rate_limit",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "count": {
+          "name": "count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_request": {
+          "name": "last_request",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "rate_limit_key_unique": {
+          "name": "rate_limit_key_unique",
+          "columns": [
+            "key"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.recorrencia": {
+      "name": "recorrencia",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "tipo_de_categoria",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "descricao": {
+          "name": "descricao",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valor": {
+          "name": "valor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "conta_id": {
+          "name": "conta_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "categoria_id": {
+          "name": "categoria_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "forma_de_pagamento": {
+          "name": "forma_de_pagamento",
+          "type": "forma_de_pagamento",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "frequencia": {
+          "name": "frequencia",
+          "type": "frequencia",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "inicio": {
+          "name": "inicio",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fim": {
+          "name": "fim",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "situacao": {
+          "name": "situacao",
+          "type": "situacao_da_recorrencia",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'ativa'"
+        },
+        "gerada_ate": {
+          "name": "gerada_ate",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "observacoes": {
+          "name": "observacoes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "criada_em": {
+          "name": "criada_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "recorrencia_usuario_id_user_id_fk": {
+          "name": "recorrencia_usuario_id_user_id_fk",
+          "tableFrom": "recorrencia",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "recorrencia_usuario_id_conta_id_conta_usuario_id_id_fk": {
+          "name": "recorrencia_usuario_id_conta_id_conta_usuario_id_id_fk",
+          "tableFrom": "recorrencia",
+          "columnsFrom": [
+            "usuario_id",
+            "conta_id"
+          ],
+          "tableTo": "conta",
+          "columnsTo": [
+            "usuario_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "recorrencia_usuario_id_categoria_id_categoria_usuario_id_id_fk": {
+          "name": "recorrencia_usuario_id_categoria_id_categoria_usuario_id_id_fk",
+          "tableFrom": "recorrencia",
+          "columnsFrom": [
+            "usuario_id",
+            "categoria_id"
+          ],
+          "tableTo": "categoria",
+          "columnsTo": [
+            "usuario_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "recorrencia_do_usuario": {
+          "name": "recorrencia_do_usuario",
+          "columns": [
+            "usuario_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "somente_do_usuario": {
+          "name": "somente_do_usuario",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "minetworth_app"
+          ],
+          "using": "usuario_id = (select current_setting('app.usuario_id', true))",
+          "withCheck": "usuario_id = (select current_setting('app.usuario_id', true))"
+        }
+      },
+      "checkConstraints": {
+        "recorrencia_valor": {
+          "name": "recorrencia_valor",
+          "value": "\"recorrencia\".\"valor\" between 1 and 99999999999"
+        },
+        "recorrencia_periodo": {
+          "name": "recorrencia_periodo",
+          "value": "\"recorrencia\".\"fim\" is null or \"recorrencia\".\"fim\" >= \"recorrencia\".\"inicio\""
+        },
+        "recorrencia_descricao_tamanho": {
+          "name": "recorrencia_descricao_tamanho",
+          "value": "char_length(\"recorrencia\".\"descricao\") between 1 and 120"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.session": {
+      "name": "session",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "ip_address": {
+          "name": "ip_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "session_user_id_index": {
+          "name": "session_user_id_index",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "session_user_id_user_id_fk": {
+          "name": "session_user_id_user_id_fk",
+          "tableFrom": "session",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "session_token_unique": {
+          "name": "session_token_unique",
+          "columns": [
+            "token"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.two_factor": {
+      "name": "two_factor",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "secret": {
+          "name": "secret",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "backup_codes": {
+          "name": "backup_codes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "verified": {
+          "name": "verified",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": true
+        },
+        "failed_verification_count": {
+          "name": "failed_verification_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "default": 0
+        },
+        "locked_until": {
+          "name": "locked_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "two_factor_secret_index": {
+          "name": "two_factor_secret_index",
+          "columns": [
+            {
+              "expression": "secret",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "two_factor_user_id_index": {
+          "name": "two_factor_user_id_index",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "two_factor_user_id_user_id_fk": {
+          "name": "two_factor_user_id_user_id_fk",
+          "tableFrom": "two_factor",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.user": {
+      "name": "user",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email_verified": {
+          "name": "email_verified",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "image": {
+          "name": "image",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "two_factor_enabled": {
+          "name": "two_factor_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "user_email_unique": {
+          "name": "user_email_unique",
+          "columns": [
+            "email"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.verification": {
+      "name": "verification",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "identifier": {
+          "name": "identifier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "verification_identifier_index": {
+          "name": "verification_identifier_index",
+          "columns": [
+            {
+              "expression": "identifier",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {
+    "public.forma_de_pagamento": {
+      "name": "forma_de_pagamento",
+      "schema": "public",
+      "values": [
+        "pix",
+        "debito",
+        "boleto",
+        "dinheiro",
+        "transferencia",
+        "debito_automatico",
+        "outra"
+      ]
+    },
+    "public.frequencia": {
+      "name": "frequencia",
+      "schema": "public",
+      "values": [
+        "semanal",
+        "quinzenal",
+        "mensal",
+        "bimestral",
+        "trimestral",
+        "semestral",
+        "anual"
+      ]
+    },
+    "public.situacao_da_meta": {
+      "name": "situacao_da_meta",
+      "schema": "public",
+      "values": [
+        "ativa",
+        "concluida",
+        "arquivada"
+      ]
+    },
+    "public.situacao_da_recorrencia": {
+      "name": "situacao_da_recorrencia",
+      "schema": "public",
+      "values": [
+        "ativa",
+        "pausada",
+        "encerrada"
+      ]
+    },
+    "public.tipo_de_categoria": {
+      "name": "tipo_de_categoria",
+      "schema": "public",
+      "values": [
+        "receita",
+        "despesa"
+      ]
+    },
+    "public.tipo_de_conta": {
+      "name": "tipo_de_conta",
+      "schema": "public",
+      "values": [
+        "corrente",
+        "poupanca",
+        "dinheiro",
+        "carteira_digital",
+        "pagamento",
+        "investimento",
+        "outra",
+        "cartao_credito"
+      ]
+    },
+    "public.tipo_de_lancamento": {
+      "name": "tipo_de_lancamento",
+      "schema": "public",
+      "values": [
+        "receita",
+        "despesa",
+        "transferencia",
+        "ajuste"
+      ]
+    }
+  },
+  "schemas": {},
+  "views": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}
