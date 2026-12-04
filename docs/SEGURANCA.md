@@ -58,6 +58,7 @@ Registro das verificações feitas e dos achados, em ordem.
 | --- | --- | --- |
 | 2026-12-03 | Testes de isolamento (RLS, chaves compostas, casos de uso, E2E) | ver TESTES.md |
 | 2026-12-04 | Revisão da autenticação | Corrigidos: POST nas rotas do Better Auth sem os limites e as confirmações das Server Actions (excluir a conta sem senha nos primeiros 15 min de sessão, senhas sem o teto por e-mail); link de confirmação que abria sessão; bloqueio do dono da conta por senhas erradas vindas de outro IP; tempo de resposta do pedido de nova senha que revelava a conta; parâmetros de consulta no log do Better Auth. E2E novos em `autenticacao.spec.ts` |
+| 2026-12-04 | Revisão de código e de telas (quatro rodadas, cada correção conferida por um verificador independente) | Corrigidos: teto de gravações só no registro de lançamento (agora em toda ação que grava, com peso por lote na importação); 2FA que nunca ativava (expressão do código de 6 números); `?aviso=__proto__` que derrubava a área logada; saldo exato na mensagem de recusa ao arquivar com "Ocultar valores" ligado; pagamento de fatura futura aceito no servidor (a regra existia só na tela) |
 
 ## Como relatar uma vulnerabilidade
 

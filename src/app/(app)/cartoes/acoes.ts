@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { cancelarParcelasFuturas, levarSaldoParaProximaFatura, pagarFatura } from '@/servidor/casos-de-uso/cartoes';
+import { cancelarParcelasFuturas, devolverCredito, levarSaldoParaProximaFatura, pagarFatura } from '@/servidor/casos-de-uso/cartoes';
 import { criarCartao, editarConta } from '@/servidor/casos-de-uso/contas';
 import { estornarLancamento } from '@/servidor/casos-de-uso/lancamentos';
 import { ErroDeNegocio } from '@/servidor/erros';
@@ -64,6 +64,24 @@ export async function pagar(_: EstadoDoFormulario, dados: FormData): Promise<Est
   }
   revalidatePath('/', 'layout');
   redirect(destino as never);
+}
+
+/** O banco devolveu para uma conta o crédito que sobrou no cartão. */
+export async function devolver(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  const campos = lerFormulario(dados);
+  let cartaoId: string;
+  try {
+    const devolucao = z
+      .object({ cartaoId: zId, contaId: z.uuid('Escolha a conta que recebe o crédito.'), valor: zValor, data: zData })
+      .parse(campos);
+    await limitarEscritas((await obterContexto()).usuarioId);
+    await noEscopoDoUsuario((escopo) => devolverCredito(escopo, devolucao));
+    cartaoId = devolucao.cartaoId;
+  } catch (erro) {
+    return falha(erro, campos);
+  }
+  revalidatePath('/', 'layout');
+  redirect(`/cartoes/${cartaoId}?aviso=credito-devolvido` as never);
 }
 
 export async function levarSaldo(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {

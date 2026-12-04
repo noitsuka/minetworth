@@ -205,9 +205,11 @@ export async function definirArquivamento(escopo: Escopo, id: string, arquivada:
     if (c.cartao && saldo < 0) {
       throw new ErroDeNegocio('Este cartão ainda tem valores a pagar, contando as parcelas futuras. Registre o pagamento antes de arquivar.');
     }
-    // Crédito de pagamento a mais também é dinheiro: arquivar o tiraria do patrimônio e da projeção.
+    // Crédito de pagamento a mais ou de estorno também é dinheiro: arquivar o tiraria do patrimônio e da projeção.
     if (c.cartao && saldo > 0) {
-      throw new ErroDeNegocio('Este cartão tem crédito de um pagamento a mais. Use o crédito em compras ou registre a devolução antes de arquivar.');
+      throw new ErroDeNegocio(
+        'Este cartão tem crédito, de um pagamento a mais ou de um estorno. Use o crédito em compras ou devolva-o para uma conta em "Devolver crédito", na página do cartão, antes de arquivar.',
+      );
     }
     if (!c.cartao && saldo !== 0) {
       throw new ErroDeNegocio('Esta conta ainda tem saldo. Transfira o dinheiro ou acerte o saldo antes de arquivar.');
@@ -231,7 +233,8 @@ export async function definirArquivamento(escopo: Escopo, id: string, arquivada:
     if (livro && livro.pendentes > 0) {
       throw new ErroDeNegocio(
         c.cartao
-          ? 'Há lançamentos pendentes neste cartão. Marque como pagos, exclua ou mude a conta deles antes de arquivar.'
+          ? // Compra no cartão não é marcada como paga: a data decide, e quem paga é a fatura.
+            'Há lançamentos com data futura neste cartão, como compras ou pagamentos agendados. Espere a data chegar, exclua ou mude a data deles antes de arquivar.'
           : // Marcar como pago não resolve o de data futura: efetivado, ele continua fora do saldo de hoje.
             'Há lançamentos pendentes ou com data futura nesta conta. Exclua ou mude a conta deles antes de arquivar; os pendentes com data até hoje também podem ser marcados como pagos.',
       );

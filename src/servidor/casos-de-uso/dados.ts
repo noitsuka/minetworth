@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, asc, eq, gte, inArray, lte, or } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
 import { faturaDaCompra } from '@/dominio/cartao';
 import { diferencaEmDias, ehDataValida } from '@/dominio/datas';
 import { MAXIMO_DE_TRANSACOES, type TransacaoImportada, ehTransacaoValida } from '@/dominio/importacao/arquivo';
@@ -55,6 +55,8 @@ const chaveDeTransferencia = (t: { data: string; valor: number }) => `transferen
 // não some. "PAG*" é o prefixo da maquininha do PagSeguro, não um pagamento.
 const PARECE_TRANSFERENCIA =
   /\b(pix|ted|doc|transf|transferencia|pagamento|pagto|pgto|pag(?! ?\*)|fatura|boleto|aplic|aplicacao|resgate|saque|deposito)\b/;
+// O pagamento de fatura só casa com linha que fale dela: um PIX de compra do mesmo valor no mesmo dia não o leva.
+const PARECE_FATURA = /\b(fatura|fat|cartao)\b/;
 
 interface Existente {
   id: string;
@@ -64,25 +66,32 @@ interface Existente {
   idExterno: string | null;
   efetivado: boolean;
   transferenciaId: string | null;
+  importadoData: string | null;
+  importadoValor: number | null;
+  pagamentoDeFatura: boolean;
 }
 
 type Marcada = TransacaoNaPrevia & { pendente?: Existente };
 
 /**
- * Há banco que numera o FITID por arquivo, então o FITID igual só basta com a mesma data e o mesmo
- * valor (a pessoa pode ter renomeado) ou com a mesma descrição até uma semana de distância (pode ter
- * corrigido a data ou o valor). A cobrança do mês seguinte com o mesmo FITID fica de fora.
+ * Há banco que numera o FITID por arquivo, e a cobrança do mês seguinte pode repetir FITID e
+ * descrição. Por isso o FITID igual só basta com a data e o valor que o arquivo trouxe na
+ * importação, que valem mesmo depois de a pessoa renomear e corrigir o lançamento. O importado
+ * antes de guardá-los segue a regra antiga: mesma data e mesmo valor (pode ter renomeado) ou mesma
+ * descrição até uma semana de distância (pode ter corrigido a data ou o valor).
  */
 const mesmaTransacao = (e: Existente, t: TransacaoImportada) =>
-  (e.data === t.data && e.valor === t.valor) ||
-  (normalizar(e.descricao) === normalizar(t.descricao) && Math.abs(diferencaEmDias(e.data, t.data)) <= 7);
+  e.importadoData !== null
+    ? e.importadoData === t.data && e.importadoValor === t.valor
+    : (e.data === t.data && e.valor === t.valor) ||
+      (normalizar(e.descricao) === normalizar(t.descricao) && Math.abs(diferencaEmDias(e.data, t.data)) <= 7);
 
 /**
  * Cada lançamento da conta absorve no máximo uma transação do arquivo, então duas compras
  * iguais no mesmo dia continuam sendo duas. Primeiro casa o FITID; depois data, valor e
  * descrição, que pegam o lançamento digitado à mão e o banco que troca o FITID a cada download.
- * Transferência (pagamento de fatura, por exemplo) casa por data e valor, e só com linha de PIX, TED,
- * pagamento e afins.
+ * Transferência casa por data e valor, e só com linha de PIX, TED, pagamento e afins; o pagamento
+ * de fatura, só com linha que fale de fatura ou cartão, e essa linha o prefere a outra transferência.
  */
 async function marcar({ tx, usuarioId }: Escopo, c: Conta, transacoes: TransacaoImportada[]): Promise<Marcada[]> {
   const datas = transacoes.map((t) => t.data).sort();
@@ -96,6 +105,12 @@ async function marcar({ tx, usuarioId }: Escopo, c: Conta, transacoes: Transacao
       idExterno: lancamento.idExterno,
       efetivado: lancamento.efetivado,
       transferenciaId: lancamento.transferenciaId,
+      importadoData: lancamento.importadoData,
+      importadoValor: lancamento.importadoValor,
+      // Entrar no cartão separa o pagamento da devolução de crédito, que sai dele. Coluna sem interpolar: no select o Drizzle omite a tabela e ela viraria a de o.
+      pagamentoDeFatura: sql<boolean>`exists (
+        select 1 from lancamento o where o.transferencia_id = lancamento.transferencia_id and o.fatura is not null and o.valor > 0
+      )`,
     })
     .from(lancamento)
     .where(
@@ -135,8 +150,16 @@ async function marcar({ tx, usuarioId }: Escopo, c: Conta, transacoes: Transacao
     retirar(existente);
     return casar(t, existente);
   });
-  const transferencia = (t: TransacaoImportada) =>
-    PARECE_TRANSFERENCIA.test(normalizar(t.descricao)) ? livres.get(chaveDeTransferencia(t))?.shift() : undefined;
+  const transferencia = (t: TransacaoImportada) => {
+    const descricao = normalizar(t.descricao);
+    if (!PARECE_TRANSFERENCIA.test(descricao)) return undefined;
+    const lista = livres.get(chaveDeTransferencia(t)) ?? [];
+    const achado =
+      (PARECE_FATURA.test(descricao) ? lista.find((e) => e.pagamentoDeFatura) : undefined) ??
+      lista.find((e) => !e.pagamentoDeFatura);
+    if (achado) retirar(achado);
+    return achado;
+  };
   return pelaIdentificacao.map((t) => ('situacao' in t ? t : casar(t, livres.get(chave(t))?.shift() ?? transferencia(t))));
 }
 
@@ -199,6 +222,8 @@ export async function confirmarImportacao(
     fatura: c.cartao ? faturaDaCompra(c.cartao, t.data) : null,
     idExterno: t.idExterno,
     loteDeImportacao: loteId,
+    importadoData: t.data,
+    importadoValor: t.valor,
   }));
 
   let importadas = 0;

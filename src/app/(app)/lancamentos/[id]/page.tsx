@@ -5,13 +5,14 @@ import { cache } from 'react';
 import { z } from 'zod';
 import { CabecalhoDaPagina, LinkDeVolta, Secao } from '@/componentes/basicos';
 import { Botao } from '@/componentes/botao';
-import { textoDoValor } from '@/componentes/valor';
-import { formatarMes, mesDaData } from '@/dominio/datas';
+import { textoDoValor, Valor } from '@/componentes/valor';
+import { formatarDataCurta, formatarMes, mesDaData } from '@/dominio/datas';
 import { listarCategorias } from '@/servidor/casos-de-uso/categorias';
 import { listarContas } from '@/servidor/casos-de-uso/contas';
 import { obterLancamento, pernasDaTransferencia, totalEstornado } from '@/servidor/casos-de-uso/lancamentos';
 import { ErroDeNegocio } from '@/servidor/erros';
-import { noEscopoDoUsuario } from '@/servidor/sessao';
+import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
+import doCartao from '../../cartoes/cartoes.module.css';
 import { ConfirmacaoComErro } from '../../contas/confirmacao-com-erro';
 import { AcaoComErro } from '../acao-com-erro';
 import { duplicar, excluir } from '../acoes';
@@ -52,25 +53,30 @@ export default async function PaginaDoLancamento({ params, searchParams }: Props
   if (!dados) notFound();
   const voltar = z.string().regex(/^\/(?!\/)[\w\-/?=&%.]*$/).optional().catch(undefined).parse((await searchParams).voltar);
   const { lancamento: l, pernas, estornado, contas, categorias, hoje } = dados;
+  const { ocultarValores } = await obterContexto();
   const conta = contas.find((c) => c.id === l.contaId);
   const nome = (id: string) => contas.find((c) => c.id === id)?.nome;
   const faturaPaga = pernas?.entrada.fatura;
+  // Transferência que sai do cartão é devolução de crédito: o formulário só oferece contas como origem e moveria a perna do cartão.
+  const devolucao = pernas && contas.some((c) => c.id === pernas.saida.contaId && c.cartao) ? pernas : null;
   const titulo =
     l.tipo === 'transferencia'
-      ? faturaPaga
-        ? 'Editar pagamento de fatura'
-        : 'Editar transferência'
+      ? devolucao
+        ? 'Devolução de crédito'
+        : faturaPaga
+          ? 'Editar pagamento de fatura'
+          : 'Editar transferência'
       : l.tipo === 'ajuste'
         ? 'Editar ajuste de saldo'
         : l.tipo === 'receita'
           ? 'Editar receita'
           : 'Editar despesa';
   const descricao = pernas
-    ? `De ${nome(pernas.saida.contaId)} para ${nome(pernas.entrada.contaId)}${faturaPaga ? `, fatura de ${formatarMes(mesDaData(faturaPaga), 'nomeDoMes')}` : ''}`
+    ? `De ${nome(pernas.saida.contaId)} para ${nome(pernas.entrada.contaId)}${faturaPaga ? `, fatura de ${formatarMes(mesDaData(faturaPaga), 'nomeDoMes')}` : devolucao ? ', devolução de crédito' : ''}`
     : conta && `${conta.nome}${l.totalDeParcelas ? `, parcela ${l.parcela} de ${l.totalDeParcelas}` : ''}`;
   const aEstornar = -l.valor - estornado;
-  // Despesa ainda não paga, ou compra no cartão com data futura, não recebe estorno: o certo é corrigir o valor ou excluir.
-  const podeEstornar = l.tipo === 'despesa' && l.valor < 0 && aEstornar > 0 && l.efetivado;
+  // Despesa ainda não paga, ou compra com data futura fora de um parcelamento, não recebe estorno: o certo é corrigir o valor ou excluir.
+  const podeEstornar = l.tipo === 'despesa' && l.valor < 0 && aEstornar > 0 && l.efetivado && (l.parcelamentoId !== null || l.data <= hoje);
   const dasPernas = [l.contaId, pernas?.saida.contaId, pernas?.entrada.contaId];
 
   return (
@@ -78,30 +84,48 @@ export default async function PaginaDoLancamento({ params, searchParams }: Props
       <LinkDeVolta href={voltar ?? '/lancamentos'}>{voltar ? 'Voltar' : 'Lançamentos'}</LinkDeVolta>
       <CabecalhoDaPagina titulo={titulo} descricao={descricao} />
       <Secao className={estilos.cartaoDoFormulario}>
-        <FormularioDeLancamento
-          contas={contas.filter((c) => !c.arquivada || dasPernas.includes(c.id)).map((c) => ({ id: c.id, nome: c.nome, ciclo: c.cartao }))}
-          categorias={categorias.filter((c) => !c.arquivada || c.id === l.categoriaId).map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo }))}
-          hoje={hoje}
-          voltar={voltar}
-          edicao={{
-            id: l.id,
-            tipo: l.tipo,
-            valor: l.valor,
-            descricao: l.descricao,
-            data: l.data,
-            contaId: l.contaId,
-            categoriaId: l.categoriaId,
-            efetivado: l.efetivado,
-            formaDePagamento: l.formaDePagamento,
-            fatura: l.fatura,
-            observacoes: l.observacoes,
-            etiquetas: l.etiquetas,
-            parcela: l.parcela,
-            totalDeParcelas: l.totalDeParcelas,
-            ehEstorno: Boolean(l.estornoDeId),
-            transferencia: pernas && { origemId: pernas.saida.contaId, destinoId: pernas.entrada.contaId, fatura: pernas.entrada.fatura },
-          }}
-        />
+        {devolucao ? (
+          <>
+            <dl className={doCartao.resumo}>
+              <div>
+                <dt>Data</dt>
+                <dd>{formatarDataCurta(l.data, hoje)}</dd>
+              </div>
+              <div>
+                <dt>Valor</dt>
+                <dd>
+                  <Valor centavos={devolucao.entrada.valor} oculto={ocultarValores} />
+                </dd>
+              </div>
+            </dl>
+            <p className={doCartao.nota}>Para corrigir, exclua e registre de novo em &quot;Devolver crédito&quot;, na página do cartão.</p>
+          </>
+        ) : (
+          <FormularioDeLancamento
+            contas={contas.filter((c) => !c.arquivada || dasPernas.includes(c.id)).map((c) => ({ id: c.id, nome: c.nome, ciclo: c.cartao }))}
+            categorias={categorias.filter((c) => !c.arquivada || c.id === l.categoriaId).map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo }))}
+            hoje={hoje}
+            voltar={voltar}
+            edicao={{
+              id: l.id,
+              tipo: l.tipo,
+              valor: l.valor,
+              descricao: l.descricao,
+              data: l.data,
+              contaId: l.contaId,
+              categoriaId: l.categoriaId,
+              efetivado: l.efetivado,
+              formaDePagamento: l.formaDePagamento,
+              fatura: l.fatura,
+              observacoes: l.observacoes,
+              etiquetas: l.etiquetas,
+              parcela: l.parcela,
+              totalDeParcelas: l.totalDeParcelas,
+              ehEstorno: Boolean(l.estornoDeId),
+              transferencia: pernas && { origemId: pernas.saida.contaId, destinoId: pernas.entrada.contaId, fatura: pernas.entrada.fatura },
+            }}
+          />
+        )}
 
         <div className={estilos.acoesDoLancamento}>
           {(l.tipo === 'receita' || l.tipo === 'despesa') && !l.estornoDeId && (

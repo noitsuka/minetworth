@@ -2,7 +2,7 @@
 
 import { CalendarX2, Pencil, Undo2 } from 'lucide-react';
 import Link from 'next/link';
-import { useActionState, useRef, useState } from 'react';
+import { type ReactNode, useActionState, useRef, useState } from 'react';
 import { Botao } from '@/componentes/botao';
 import { CampoTexto, CampoValor } from '@/componentes/campos';
 import { Folha, MenuDeAcoes } from '@/componentes/dialogo';
@@ -32,12 +32,6 @@ export function AcoesDaCompra({
 }) {
   const [aberta, setAberta] = useState<'estorno' | 'cancelamento' | null>(null);
   const botaoDoMenu = useRef<HTMLButtonElement>(null);
-  const [estadoDoEstorno, estornar, estornando] = useActionState<EstadoDoFormulario, FormData>(estornarCompra, null);
-  const [estadoDoCancelamento, cancelar, cancelando] = useActionState<EstadoDoFormulario, FormData>(cancelarParcelas, null);
-  const estorno = lerRetorno(estadoDoEstorno);
-  const cancelamento = lerRetorno(estadoDoCancelamento);
-  const formularioDoEstorno = useFocoNoErro(estadoDoEstorno, estorno.recusado);
-  const formularioDoCancelamento = useFocoNoErro(estadoDoCancelamento, cancelamento.recusado);
   // Chamado quando a folha já fechou: o item que a abriu ficou no menu fechado, então o foco
   // volta para o botão do menu.
   const aoFechar = () => {
@@ -78,56 +72,84 @@ export function AcoesDaCompra({
           descricao="O crédito entra na fatura aberta na data do estorno e reduz o gasto da categoria. A compra continua no histórico."
           aoFechar={aoFechar}
         >
-          {(fechar) => (
-            <form ref={formularioDoEstorno} action={estornar} className={estilos.formulario}>
-              {estorno.erroGeral}
-              <input type="hidden" name="id" value={id} />
-              {volta}
-              <CampoValor
-                rotulo="Valor estornado"
-                name="valor"
-                valorInicial={aEstornar}
-                erro={estorno.erro('valor')}
-                ajuda={`Pode ser parcial, até ${textoDoValor(aEstornar)}.`}
-              />
-              <CampoTexto rotulo="Data do estorno" name="data" type="date" defaultValue={estorno.anterior('data') ?? hoje} erro={estorno.erro('data')} />
-              <div className={estilosDoDialogo.acoes}>
-                <Botao variante="secundario" onClick={fechar}>
-                  Cancelar
-                </Botao>
-                <Botao type="submit" disabled={estornando}>
-                  {estornando ? 'Registrando…' : 'Registrar estorno'}
-                </Botao>
-              </div>
-            </form>
-          )}
+          {(fechar) => <EstornoDaCompra id={id} aEstornar={aEstornar} hoje={hoje} volta={volta} aoCancelar={fechar} />}
         </Folha>
       )}
 
       {aberta === 'cancelamento' && parcelamentoId && (
         <Folha
           titulo="Cancelar parcelas futuras?"
-          descricao="As parcelas desta compra na fatura aberta e nas seguintes saem das faturas, e o limite volta a ficar livre. As de faturas já fechadas continuam; para elas, use Estornar. Os estornos das parcelas canceladas saem junto."
+          descricao="As parcelas desta compra na fatura aberta e nas seguintes saem das faturas, e o limite volta a ficar livre. As de faturas já fechadas continuam; para elas, use Estornar. Os estornos das parcelas canceladas saem junto. Se algum deles está numa fatura já fechada, ela perde o crédito e pode voltar a ter saldo a pagar. O total do cartão não aumenta: a parcela estornada também sai."
           aoFechar={aoFechar}
         >
-          {(fechar) => (
-            <form ref={formularioDoCancelamento} action={cancelar} className={estilos.formulario}>
-              {cancelamento.erroGeral}
-              <input type="hidden" name="parcelamentoId" value={parcelamentoId} />
-              {volta}
-              <div className={estilosDoDialogo.acoes}>
-                {/* "Voltar", e não "Cancelar", para não competir com "Cancelar parcelas". */}
-                <Botao variante="secundario" onClick={fechar}>
-                  Voltar
-                </Botao>
-                <Botao type="submit" variante="perigo" disabled={cancelando}>
-                  {cancelando ? 'Cancelando…' : 'Cancelar parcelas'}
-                </Botao>
-              </div>
-            </form>
-          )}
+          {(fechar) => <CancelamentoDasParcelas parcelamentoId={parcelamentoId} volta={volta} aoCancelar={fechar} />}
         </Folha>
       )}
     </>
+  );
+}
+
+// Os formulários ficam dentro da folha, e não em AcoesDaCompra, para o erro do último envio sair junto com a folha ao fechar.
+
+function EstornoDaCompra({
+  id,
+  aEstornar,
+  hoje,
+  volta,
+  aoCancelar,
+}: {
+  id: string;
+  aEstornar: number;
+  hoje: string;
+  volta: ReactNode;
+  aoCancelar: () => void;
+}) {
+  const [estado, estornar, estornando] = useActionState<EstadoDoFormulario, FormData>(estornarCompra, null);
+  const { erroGeral, erro, anterior, recusado } = lerRetorno(estado);
+  const formulario = useFocoNoErro(estado, recusado);
+  return (
+    <form ref={formulario} action={estornar} className={estilos.formulario}>
+      {erroGeral}
+      <input type="hidden" name="id" value={id} />
+      {volta}
+      <CampoValor
+        rotulo="Valor estornado"
+        name="valor"
+        valorInicial={aEstornar}
+        erro={erro('valor')}
+        ajuda={`Pode ser parcial, até ${textoDoValor(aEstornar)}.`}
+      />
+      <CampoTexto rotulo="Data do estorno" name="data" type="date" defaultValue={anterior('data') ?? hoje} erro={erro('data')} />
+      <div className={estilosDoDialogo.acoes}>
+        <Botao variante="secundario" onClick={aoCancelar}>
+          Cancelar
+        </Botao>
+        <Botao type="submit" disabled={estornando}>
+          {estornando ? 'Registrando…' : 'Registrar estorno'}
+        </Botao>
+      </div>
+    </form>
+  );
+}
+
+function CancelamentoDasParcelas({ parcelamentoId, volta, aoCancelar }: { parcelamentoId: string; volta: ReactNode; aoCancelar: () => void }) {
+  const [estado, cancelar, cancelando] = useActionState<EstadoDoFormulario, FormData>(cancelarParcelas, null);
+  const { erroGeral, recusado } = lerRetorno(estado);
+  const formulario = useFocoNoErro(estado, recusado);
+  return (
+    <form ref={formulario} action={cancelar} className={estilos.formulario}>
+      {erroGeral}
+      <input type="hidden" name="parcelamentoId" value={parcelamentoId} />
+      {volta}
+      <div className={estilosDoDialogo.acoes}>
+        {/* "Voltar", e não "Cancelar", para não competir com "Cancelar parcelas". */}
+        <Botao variante="secundario" onClick={aoCancelar}>
+          Voltar
+        </Botao>
+        <Botao type="submit" variante="perigo" disabled={cancelando}>
+          {cancelando ? 'Cancelando…' : 'Cancelar parcelas'}
+        </Botao>
+      </div>
+    </form>
   );
 }

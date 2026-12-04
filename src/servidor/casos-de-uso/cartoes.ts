@@ -6,7 +6,7 @@ import { categoria, lancamento } from '../banco/esquema';
 import type { Escopo } from '../banco/transacao';
 import { ErroDeNegocio } from '../erros';
 import { type Conta, obterConta } from './contas';
-import { registrarTransferencia } from './lancamentos';
+import { exigirContaAtiva, registrarTransferencia } from './lancamentos';
 
 export interface ResumoDeFatura {
   fatura: string;
@@ -17,6 +17,8 @@ export interface ResumoDeFatura {
   /** Parte do total que ainda é previsão (assinatura que não foi cobrada). */
   previsto: number;
   pago: number;
+  /** Crédito devolvido para uma conta: a transferência que sai do cartão, o contrário de um pagamento. */
+  devolvido: number;
   /** Crédito de faturas anteriores (pagamento a mais ou estorno maior que a fatura) abatido nesta. */
   creditoAnterior: number;
   /** O que falta pagar. Zero na fatura cujo crédito passou para a seguinte; negativo só na última, com o crédito que sobrou. */
@@ -45,7 +47,12 @@ export async function listarFaturas(
       previsto: sql<number>`coalesce(-sum(${lancamento.valor}) filter (where ${lancamento.tipo} <> 'transferencia' and not ${lancamento.efetivado}), 0)`.mapWith(
         Number,
       ),
-      pago: sql<number>`coalesce(sum(${lancamento.valor}) filter (where ${lancamento.tipo} = 'transferencia'), 0)`.mapWith(Number),
+      pago: sql<number>`coalesce(sum(${lancamento.valor}) filter (where ${lancamento.tipo} = 'transferencia' and ${lancamento.valor} > 0), 0)`.mapWith(
+        Number,
+      ),
+      devolvido: sql<number>`coalesce(-sum(${lancamento.valor}) filter (where ${lancamento.tipo} = 'transferencia' and ${lancamento.valor} < 0), 0)`.mapWith(
+        Number,
+      ),
       compras: sql<number>`count(*) filter (where ${lancamento.tipo} = 'despesa')`.mapWith(Number),
     })
     .from(lancamento)
@@ -54,7 +61,7 @@ export async function listarFaturas(
 
   const porFatura = new Map(linhas.map((l) => [l.fatura!, l]));
   const atual = faturaAtual(c.cartao, hoje);
-  if (!porFatura.has(atual)) porFatura.set(atual, { fatura: atual, total: 0, previsto: 0, pago: 0, compras: 0 });
+  if (!porFatura.has(atual)) porFatura.set(atual, { fatura: atual, total: 0, previsto: 0, pago: 0, devolvido: 0, compras: 0 });
 
   // O crédito de uma fatura abate a seguinte, como no banco. Por isso o período é filtrado
   // só no fim: o saldo de uma fatura depende de todas as anteriores.
@@ -64,7 +71,7 @@ export async function listarFaturas(
     .map((l, i) => {
       const datas = datasDaFatura(c.cartao, l.fatura!);
       const creditoAnterior = credito;
-      const devido = l.total - l.pago - creditoAnterior;
+      const devido = l.total - l.pago + l.devolvido - creditoAnterior;
       credito = devido < 0 && i < ordenadas.length - 1 ? -devido : 0;
       const saldo = credito > 0 ? 0 : devido;
       return { ...l, fatura: l.fatura!, ...datas, creditoAnterior, saldo, situacao: situacaoDaFatura(c.cartao, l.fatura!, saldo, hoje) };
@@ -142,6 +149,53 @@ export async function pagarFatura(
     efetivado: true,
     fatura: dados.fatura,
   });
+}
+
+/**
+ * Crédito que dá para devolver: o do cartão (a soma de todos os efetivados, parcelas futuras
+ * incluídas, como no arquivamento), limitado ao que chegou à fatura atual. O de um estorno
+ * numa fatura futura espera ela abrir; antes disso, a devolução deixaria a atual devida.
+ */
+export async function creditoParaDevolver(escopo: Escopo, cartaoId: string): Promise<number> {
+  const { tx, usuarioId } = escopo;
+  const [linha] = await tx
+    .select({ saldo: sql<number>`coalesce(sum(${lancamento.valor}) filter (where ${lancamento.efetivado}), 0)`.mapWith(Number) })
+    .from(lancamento)
+    .where(and(eq(lancamento.contaId, cartaoId), eq(lancamento.usuarioId, usuarioId)));
+  const atual = (await listarFaturas(escopo, cartaoId)).find((f) => f.situacao === 'aberta');
+  const naAtual = atual ? atual.pago - atual.devolvido + atual.creditoAnterior - atual.total : 0;
+  return Math.max(Math.min(linha?.saldo ?? 0, naAtual), 0);
+}
+
+/**
+ * O banco devolve para uma conta o crédito que sobrou no cartão (pagamento a mais ou estorno
+ * maior que a fatura), como ao cancelar o cartão. A perna do cartão entra na fatura atual: o
+ * crédito das anteriores passa adiante até ela, e a devolução, limitada a ele, o zera sem
+ * deixar a fatura devida.
+ */
+export async function devolverCredito(
+  escopo: Escopo,
+  dados: { cartaoId: string; contaId: string; valor: number; data: string },
+): Promise<string> {
+  const { tx, usuarioId, hoje } = escopo;
+  const c = await exigirCartao(escopo, dados.cartaoId);
+  const destino = await obterConta(escopo, dados.contaId);
+  exigirContaAtiva(c);
+  if (destino.cartao) throw new ErroDeNegocio('O crédito volta para uma conta, não para um cartão.');
+  exigirContaAtiva(destino);
+  if (dados.data > hoje) throw new ErroDeNegocio('A devolução registra um crédito que já voltou: a data não pode ser futura.');
+  if (!(dados.valor > 0)) throw new ErroDeNegocio('Informe um valor maior que zero.');
+  const credito = await creditoParaDevolver(escopo, c.id);
+  if (credito === 0) throw new ErroDeNegocio('Este cartão não tem crédito para devolver na fatura atual.');
+  if (dados.valor > credito) throw new ErroDeNegocio('A devolução não pode passar do crédito do cartão.');
+
+  const transferenciaId = crypto.randomUUID();
+  const base = { usuarioId, tipo: 'transferencia' as const, descricao: `Devolução de crédito do cartão ${c.nome}`, data: dados.data, efetivado: true, transferenciaId };
+  await tx.insert(lancamento).values([
+    { ...base, contaId: c.id, valor: -dados.valor, fatura: faturaAtual(c.cartao, hoje) },
+    { ...base, contaId: destino.id, valor: dados.valor },
+  ]);
+  return transferenciaId;
 }
 
 /**

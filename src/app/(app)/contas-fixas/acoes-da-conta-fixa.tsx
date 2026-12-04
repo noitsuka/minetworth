@@ -42,9 +42,6 @@ function MudarSituacao({ id, acao, rotulo, explicacao }: { id: string; acao: Aca
 }
 
 function Encerrar({ id, inicio, padrao, datas }: { id: string; inicio: string; padrao: string; datas: string }) {
-  const [estado, enviar, pendente] = useActionState(encerrarContaFixa, null);
-  const anterior = estado && !estado.ok ? estado : undefined;
-  const formulario = useFocoNoErro(estado, Boolean(anterior));
   return (
     <li>
       <p className={estilos.explicacao}>Define a data final. Os {datas} previstos depois dela saem da projeção.</p>
@@ -53,23 +50,31 @@ function Encerrar({ id, inicio, padrao, datas }: { id: string; inicio: string; p
         titulo="Encerrar conta fixa"
         descricao={`Os ${datas} previstos depois da data final saem da projeção. Uma conta fixa encerrada não pode ser retomada.`}
       >
-        {(fechar) => (
-          <form ref={formulario} action={enviar} className={estilos.formularioDoDialogo} noValidate>
-            <Erro estado={estado} />
-            <input type="hidden" name="id" value={id} />
-            <CampoTexto rotulo="Data final" name="fim" type="date" min={inicio} defaultValue={anterior?.valores?.fim ?? padrao} erro={anterior?.campos?.fim} />
-            <div className={estilosDoDialogo.acoes}>
-              <Botao variante="secundario" onClick={fechar}>
-                Cancelar
-              </Botao>
-              <Botao type="submit" disabled={pendente}>
-                {pendente ? 'Encerrando…' : 'Encerrar'}
-              </Botao>
-            </div>
-          </form>
-        )}
+        {(fechar) => <FormularioDeEncerramento id={id} inicio={inicio} padrao={padrao} aoCancelar={fechar} />}
       </Dialogo>
     </li>
+  );
+}
+
+/** Dentro do diálogo, e não em Encerrar, para o erro do último envio sair junto com o conteúdo descartado ao fechar. */
+function FormularioDeEncerramento({ id, inicio, padrao, aoCancelar }: { id: string; inicio: string; padrao: string; aoCancelar: () => void }) {
+  const [estado, enviar, pendente] = useActionState(encerrarContaFixa, null);
+  const anterior = estado && !estado.ok ? estado : undefined;
+  const formulario = useFocoNoErro(estado, Boolean(anterior));
+  return (
+    <form ref={formulario} action={enviar} className={estilos.formularioDoDialogo} noValidate>
+      <Erro estado={estado} />
+      <input type="hidden" name="id" value={id} />
+      <CampoTexto rotulo="Data final" name="fim" type="date" min={inicio} defaultValue={anterior?.valores?.fim ?? padrao} erro={anterior?.campos?.fim} />
+      <div className={estilosDoDialogo.acoes}>
+        <Botao variante="secundario" onClick={aoCancelar}>
+          Cancelar
+        </Botao>
+        <Botao type="submit" disabled={pendente}>
+          {pendente ? 'Encerrando…' : 'Encerrar'}
+        </Botao>
+      </div>
+    </form>
   );
 }
 

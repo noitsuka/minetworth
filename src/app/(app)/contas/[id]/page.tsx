@@ -22,8 +22,14 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 function detalhesDoLancamento(l: LancamentoDetalhado, hoje: string): string[] {
   const partes = [formatarDataCurta(l.data, hoje)];
   if (l.tipo === 'transferencia' && l.contraparte) {
+    // Do cartão para a conta só entra a devolução do crédito.
+    const cartao = l.contraparte.tipo === 'cartao_credito';
     partes.push(
-      l.contraparte.tipo === 'cartao_credito' ? `pagamento da fatura do ${l.contraparte.nome}` : `${l.valor < 0 ? 'para' : 'de'} ${l.contraparte.nome}`,
+      cartao && l.valor > 0
+        ? `devolução de crédito do ${l.contraparte.nome}`
+        : cartao
+          ? `pagamento da fatura do ${l.contraparte.nome}`
+          : `${l.valor < 0 ? 'para' : 'de'} ${l.contraparte.nome}`,
     );
   }
   if (l.tipo === 'ajuste') partes.push('ajuste de saldo');

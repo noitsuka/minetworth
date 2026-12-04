@@ -36,6 +36,7 @@ export const AVISOS = {
   'estorno-registrado': 'Estorno registrado.',
   'parcelas-canceladas': 'Parcelas futuras canceladas.',
   'saldo-levado': 'Saldo levado para a próxima fatura.',
+  'credito-devolvido': 'Crédito devolvido para a conta.',
   'serie-pausada': 'Conta fixa pausada.',
   'serie-retomada': 'Conta fixa retomada.',
   'serie-encerrada': 'Conta fixa encerrada.',

@@ -17,7 +17,7 @@ export type Lancamento = typeof lancamento.$inferSelect;
 /** Maior número de parcelas aceito num lançamento (carnês e financiamentos longos). */
 export const MAXIMO_DE_PARCELAS = 480;
 
-function exigirContaAtiva(c: Conta): void {
+export function exigirContaAtiva(c: Conta): void {
   if (c.arquivada) throw new ErroDeNegocio(`A conta ${c.nome} está arquivada. Reative-a para lançar nela.`);
 }
 
@@ -285,7 +285,20 @@ export async function editarLancamento(escopo: Escopo, id: string, dados: Edicao
     if (valor > -compra.valor - (await totalEstornado(escopo, compra.id, atual.id))) {
       throw new ErroDeNegocio('O estorno não pode passar do valor da compra que ainda não foi estornado.');
     }
+    if (!compra.parcelamentoId && dados.data < compra.data) throw new ErroDeNegocio('A data do estorno não pode ser anterior à da compra.');
   } else if (atual.tipo === 'despesa') {
+    // Como em estornarLancamento: o estorno de uma compra que ainda não aconteceu criaria dinheiro.
+    if (!atual.parcelamentoId && dados.data !== atual.data) {
+      const [primeiro] = await tx
+        .select({ data: lancamento.data })
+        .from(lancamento)
+        .where(and(eq(lancamento.estornoDeId, id), eq(lancamento.usuarioId, usuarioId)))
+        .orderBy(lancamento.data)
+        .limit(1);
+      if (primeiro && (dados.data > hoje || dados.data > primeiro.data)) {
+        throw new ErroDeNegocio('Esta compra tem estorno: ela não pode ficar depois de hoje nem depois do estorno. Para mudar a data, exclua o estorno antes.');
+      }
+    }
     const compras = proximas
       ? (
           await tx
@@ -365,8 +378,13 @@ export async function definirEfetivado(
   if (c.cartao) throw new ErroDeNegocio('Compras no cartão são pagas pela fatura.');
   if (atual.efetivado && !efetivado) await exigirSemEstorno(escopo, id);
   // Pendente, o pagamento devolveria a dívida ao cartão com a fatura ainda paga, e a rotina diária o efetivaria de novo.
-  if (atual.transferenciaId && !efetivado && (await pernasDaTransferencia(escopo, atual.transferenciaId)).entrada.fatura) {
+  const pernas = atual.transferenciaId && !efetivado ? await pernasDaTransferencia(escopo, atual.transferenciaId) : null;
+  if (pernas?.entrada.fatura) {
     throw new ErroDeNegocio('Pagamento de fatura não fica pendente: a data diz se ele já foi feito. Para agendar, mude a data; se não houve pagamento, exclua.');
+  }
+  // A perna da conta numa devolução de crédito não é do cartão, mas mudaria as duas.
+  if (pernas?.saida.fatura) {
+    throw new ErroDeNegocio('Devolução de crédito do cartão não fica pendente: a data diz quando o dinheiro voltou. Se não houve devolução, exclua.');
   }
 
   const alvo = atual.transferenciaId ? eq(lancamento.transferenciaId, atual.transferenciaId) : eq(lancamento.id, id);
@@ -495,6 +513,10 @@ export async function pernasDaTransferencia(
 async function editarTransferencia(escopo: Escopo, perna: Lancamento, dados: EdicaoDeLancamento): Promise<void> {
   const { tx, hoje } = escopo;
   const { saida, entrada } = await pernasDaTransferencia(escopo, perna.transferenciaId!);
+  // O formulário só oferece contas como origem: salvar tiraria a perna do cartão.
+  if ((await obterConta(escopo, saida.contaId)).cartao) {
+    throw new ErroDeNegocio('Devolução de crédito do cartão não é editada. Para corrigir, exclua e registre de novo pela página do cartão.');
+  }
   const origem = await obterConta(escopo, dados.origemId ?? saida.contaId);
   const destino = await obterConta(escopo, dados.destinoId ?? entrada.contaId);
   if (origem.id === destino.id) throw new ErroDeNegocio('Escolha contas diferentes para origem e destino.');
@@ -576,19 +598,23 @@ export async function estornarLancamento(
   id: string,
   dados: { valor: number; data: string; fatura: string | null },
 ): Promise<string> {
-  const { tx, usuarioId } = escopo;
+  const { tx, usuarioId, hoje } = escopo;
   const original = await obterLancamento(escopo, id);
   if (original.tipo !== 'despesa' || original.valor >= 0) throw new ErroDeNegocio('Só despesas podem ser estornadas.');
 
   const c = await obterConta(escopo, original.contaId);
   // O estorno vale na hora: o de uma despesa que ainda não saiu da conta, ou de uma compra no
-  // cartão com data futura, criaria dinheiro. Parcela futura de compra já feita está efetivada.
-  if (!original.efetivado) {
+  // cartão com data futura, criaria dinheiro. Parcela futura de compra já feita está efetivada
+  // e pode ser estornada; fora do parcelamento, a compra editada para o futuro continua efetivada.
+  if (!original.efetivado || (!original.parcelamentoId && original.data > hoje)) {
     throw new ErroDeNegocio(
       c.cartao
         ? 'Essa compra ainda não aconteceu. Para um desconto, corrija o valor; se foi cancelada, exclua.'
         : 'Essa despesa ainda não foi paga. Para um desconto, corrija o valor; se foi cancelada, exclua.',
     );
+  }
+  if (!original.parcelamentoId && dados.data < original.data) {
+    throw new ErroDeNegocio('A data do estorno não pode ser anterior à da compra.');
   }
   if (dados.valor > -original.valor - (await totalEstornado(escopo, id))) {
     throw new ErroDeNegocio('O estorno não pode passar do valor da compra que ainda não foi estornado.');

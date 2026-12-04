@@ -23,7 +23,7 @@ Preview nunca recebe a URL de produção. A integração Vercel–Neon sem branc
    DATABASE_URL_MIGRACAO="postgres://dono:...@ep-...sa-east-1.aws.neon.tech/neondb?sslmode=require" npm run db:migrar
    ```
 
-   Num banco que já exista, rode `npm run db:migrar` antes de publicar uma versão que traga migração nova, porque o código já lê as colunas novas. As duas últimas são a 0003 (conta onde o dinheiro da meta fica guardado, `meta.conta_id`) e a 0004 (dia preferido da série, `recorrencia.dia_preferido`). Use só `db:migrar`, nunca `drizzle-kit push`: a 0003 foi ajustada à mão para `ON DELETE SET NULL ("conta_id")`, e o `push` gera a chave estrangeira a partir do esquema, sem a lista de colunas, de modo que excluir uma conta ligada a uma meta tentaria anular `usuario_id` e falharia.
+   Num banco que já exista, rode `npm run db:migrar` antes de publicar uma versão que traga migração nova, porque o código já lê as colunas novas. As últimas são a 0003 (conta onde o dinheiro da meta fica guardado, `meta.conta_id`), a 0004 (dia preferido da série, `recorrencia.dia_preferido`) e a 0005 (data e valor de cada transação como vieram no arquivo importado, `lancamento.importado_data` e `lancamento.importado_valor`). Use só `db:migrar`, nunca `drizzle-kit push`: a 0003 foi ajustada à mão para `ON DELETE SET NULL ("conta_id")`, e o `push` gera a chave estrangeira a partir do esquema, sem a lista de colunas, de modo que excluir uma conta ligada a uma meta tentaria anular `usuario_id` e falharia.
 
 4. Crie o papel de login da aplicação, com senha gerada, e dê a ele só o necessário:
 

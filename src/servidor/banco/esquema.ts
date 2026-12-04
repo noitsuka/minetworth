@@ -322,6 +322,9 @@ export const lancamento = pgTable(
     etiquetas: text().array().notNull().default(sql`'{}'::text[]`),
     idExterno: text(),
     loteDeImportacao: uuid(),
+    /** Data e valor da transação no arquivo importado, que a pessoa não edita: reconhecem a mesma transação ao reimportar. */
+    importadoData: dataCivil(),
+    importadoValor: centavos(),
     criadoEm: quando(),
     atualizadoEm: quando(),
   },
@@ -349,6 +352,7 @@ export const lancamento = pgTable(
     check('lancamento_fatura_no_dia_1', sql`${t.fatura} is null or extract(day from ${t.fatura}) = 1`),
     check('lancamento_descricao_tamanho', sql`char_length(${t.descricao}) between 1 and 120`),
     check('lancamento_etiquetas', sql`cardinality(${t.etiquetas}) <= 10`),
+    check('lancamento_importado', sql`(${t.importadoData} is null) = (${t.importadoValor} is null)`),
     unique('lancamento_ocorrencia_unica').on(t.recorrenciaId, t.dataPrevista),
     uniqueIndex('lancamento_id_externo_unico').on(t.contaId, t.idExterno).where(sql`${t.idExterno} is not null`),
     index('lancamento_usuario_data').on(t.usuarioId, t.data),

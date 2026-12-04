@@ -40,6 +40,9 @@ function Captura({
   return (
     <figure className={estilos.captura}>
       <picture>
+        {/* Até 480 px a captura ocupa no máximo uns 440 px: o arquivo de 800 basta mesmo em tela de densidade 3 e chega na metade do tempo. */}
+        <source srcSet={`/capturas/${nome}-escuro-800.webp`} media="(max-width: 480px) and (prefers-color-scheme: dark)" />
+        <source srcSet={`/capturas/${nome}-claro-800.webp`} media="(max-width: 480px)" />
         <source srcSet={arquivos('escuro')} sizes={tamanhos} media="(prefers-color-scheme: dark)" />
         <img
           src={`/capturas/${nome}-claro.webp`}

@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode, useActionState } from 'react';
+import { type ReactNode, useActionState, useState } from 'react';
 import { Aviso } from '@/componentes/basicos';
 import { Botao } from '@/componentes/botao';
 import { CampoSelecao, CampoTexto } from '@/componentes/campos';
@@ -123,89 +123,109 @@ export function FormularioDeSenha() {
   );
 }
 
-export function AtivarDoisFatores() {
-  const [inicio, iniciar, iniciando] = useActionState<EstadoDoDoisFatores, FormData>(iniciarDoisFatores, null);
-  const [erroDaConfirmacao, confirmar, confirmando] = useActionState<string | null, FormData>(confirmarDoisFatores, null);
-  const formularioDoInicio = useFocoNoErro(inicio, inicio?.etapa === 'erro');
-  // O erro é texto: o mesmo código errado duas vezes devolve a mesma string. O fim do envio é o que muda a cada tentativa.
-  const formularioDaConfirmacao = useFocoNoErro(confirmando, !confirmando && Boolean(erroDaConfirmacao));
-  const atual = inicio;
+type Ativacao = Extract<EstadoDoDoisFatores, { etapa: 'confirmar' }>;
 
+export function AtivarDoisFatores() {
+  // Fora do diálogo para sobreviver ao fechar: pedir de novo gera outro segredo e outros códigos, e o que o app já leu deixa de valer.
+  const [ativacao, setAtivacao] = useState<Ativacao | null>(null);
   return (
     <Dialogo rotuloDoBotao="Ativar" varianteDoBotao="primario" titulo="Verificação em duas etapas">
       {(fechar) =>
-        atual?.etapa === 'confirmar' ? (
-          <form ref={formularioDaConfirmacao} action={confirmar} className={estilos.formulario}>
-            <p>Abra um app autenticador (Google Authenticator, Microsoft Authenticator, 1Password, Aegis) e leia o código abaixo.</p>
-            <svg className={estilos.qr} viewBox={`0 0 ${atual.qr.tamanho} ${atual.qr.tamanho}`} role="img" aria-label="Código QR para o app autenticador" shapeRendering="crispEdges">
-              <rect width={atual.qr.tamanho} height={atual.qr.tamanho} fill="#fff" />
-              <path d={atual.qr.caminho} fill="#000" />
-            </svg>
-            <p className={estilos.nota}>
-              Sem câmera? Digite esta chave no app: <code className={estilos.segredo}>{atual.segredo}</code>
-            </p>
-            <details className={estilos.codigos}>
-              <summary>Códigos de recuperação (guarde agora)</summary>
-              <p className={estilos.nota}>Cada código entra uma vez, se você perder o celular. Eles não serão mostrados de novo.</p>
-              <ul>
-                {atual.codigosDeRecuperacao.map((c) => (
-                  <li key={c}>
-                    <code>{c}</code>
-                  </li>
-                ))}
-              </ul>
-            </details>
-            {erroDaConfirmacao && <Aviso tom="alerta" papel="alert">{erroDaConfirmacao}</Aviso>}
-            <CampoTexto rotulo="Código de 6 números" name="codigo" inputMode="numeric" autoComplete="one-time-code" maxLength={6} />
-            <div className={estilosDoDialogo.acoes}>
-              <Botao variante="secundario" onClick={fechar}>
-                Cancelar
-              </Botao>
-              <Botao type="submit" disabled={confirmando}>
-                {confirmando ? 'Confirmando…' : 'Confirmar e ativar'}
-              </Botao>
-            </div>
-          </form>
-        ) : (
-          <form ref={formularioDoInicio} action={iniciar} className={estilos.formulario}>
-            <p>Além da senha, o acesso vai pedir um código do app autenticador no celular.</p>
-            {atual?.etapa === 'erro' && <Aviso tom="alerta" papel="alert">{atual.erro}</Aviso>}
-            <CampoTexto rotulo="Sua senha" name="senha" type="password" autoComplete="current-password" />
-            <div className={estilosDoDialogo.acoes}>
-              <Botao variante="secundario" onClick={fechar}>
-                Cancelar
-              </Botao>
-              <Botao type="submit" disabled={iniciando}>
-                {iniciando ? 'Gerando…' : 'Continuar'}
-              </Botao>
-            </div>
-          </form>
-        )
+        ativacao ? <ConfirmacaoDaAtivacao ativacao={ativacao} fechar={fechar} /> : <InicioDaAtivacao aoGerar={setAtivacao} fechar={fechar} />
       }
     </Dialogo>
   );
 }
 
+/** Os dois passos ficam dentro do diálogo, e não em AtivarDoisFatores, para o erro do último envio sair junto com o conteúdo descartado ao fechar. */
+function ConfirmacaoDaAtivacao({ ativacao, fechar }: { ativacao: Ativacao; fechar: () => void }) {
+  const [erroDaConfirmacao, confirmar, confirmando] = useActionState<string | null, FormData>(confirmarDoisFatores, null);
+  // O erro é texto: o mesmo código errado duas vezes devolve a mesma string. O fim do envio é o que muda a cada tentativa.
+  const formulario = useFocoNoErro(confirmando, !confirmando && Boolean(erroDaConfirmacao));
+  return (
+    <form ref={formulario} action={confirmar} className={estilos.formulario}>
+      <p>Abra um app autenticador (Google Authenticator, Microsoft Authenticator, 1Password, Aegis) e leia o código abaixo.</p>
+      <svg className={estilos.qr} viewBox={`0 0 ${ativacao.qr.tamanho} ${ativacao.qr.tamanho}`} role="img" aria-label="Código QR para o app autenticador" shapeRendering="crispEdges">
+        <rect width={ativacao.qr.tamanho} height={ativacao.qr.tamanho} fill="#fff" />
+        <path d={ativacao.qr.caminho} fill="#000" />
+      </svg>
+      <p className={estilos.nota}>
+        Sem câmera? Digite esta chave no app: <code className={estilos.segredo}>{ativacao.segredo}</code>
+      </p>
+      <details className={estilos.codigos}>
+        <summary>Códigos de recuperação (guarde agora)</summary>
+        <p className={estilos.nota}>Cada código entra uma vez, se você perder o celular. Eles não serão mostrados de novo.</p>
+        <ul>
+          {ativacao.codigosDeRecuperacao.map((c) => (
+            <li key={c}>
+              <code>{c}</code>
+            </li>
+          ))}
+        </ul>
+      </details>
+      {erroDaConfirmacao && <Aviso tom="alerta" papel="alert">{erroDaConfirmacao}</Aviso>}
+      <CampoTexto rotulo="Código de 6 números" name="codigo" inputMode="numeric" autoComplete="one-time-code" maxLength={6} />
+      <div className={estilosDoDialogo.acoes}>
+        <Botao variante="secundario" onClick={fechar}>
+          Cancelar
+        </Botao>
+        <Botao type="submit" disabled={confirmando}>
+          {confirmando ? 'Confirmando…' : 'Confirmar e ativar'}
+        </Botao>
+      </div>
+    </form>
+  );
+}
+
+function InicioDaAtivacao({ aoGerar, fechar }: { aoGerar: (ativacao: Ativacao) => void; fechar: () => void }) {
+  const [inicio, iniciar, iniciando] = useActionState<EstadoDoDoisFatores, FormData>(async (anterior, dados) => {
+    const resultado = await iniciarDoisFatores(anterior, dados);
+    if (resultado?.etapa === 'confirmar') aoGerar(resultado);
+    return resultado;
+  }, null);
+  const formulario = useFocoNoErro(inicio, inicio?.etapa === 'erro');
+  return (
+    <form ref={formulario} action={iniciar} className={estilos.formulario}>
+      <p>Além da senha, o acesso vai pedir um código do app autenticador no celular.</p>
+      {inicio?.etapa === 'erro' && <Aviso tom="alerta" papel="alert">{inicio.erro}</Aviso>}
+      <CampoTexto rotulo="Sua senha" name="senha" type="password" autoComplete="current-password" />
+      <div className={estilosDoDialogo.acoes}>
+        <Botao variante="secundario" onClick={fechar}>
+          Cancelar
+        </Botao>
+        <Botao type="submit" disabled={iniciando}>
+          {iniciando ? 'Gerando…' : 'Continuar'}
+        </Botao>
+      </div>
+    </form>
+  );
+}
+
 export function DesativarDoisFatores() {
+  return (
+    <Dialogo rotuloDoBotao="Desativar" varianteDoBotao="secundario" titulo="Desativar verificação em duas etapas" descricao="O acesso volta a pedir só a senha.">
+      {(fechar) => <FormularioDeDesativacao aoCancelar={fechar} />}
+    </Dialogo>
+  );
+}
+
+/** Dentro do diálogo, e não em DesativarDoisFatores, para o erro do último envio sair junto com o conteúdo descartado ao fechar. */
+function FormularioDeDesativacao({ aoCancelar }: { aoCancelar: () => void }) {
   const [estado, acao, pendente] = useActionState(desativarDoisFatores, null);
   const formulario = useFocoNoErro(estado, recusado(estado));
   return (
-    <Dialogo rotuloDoBotao="Desativar" varianteDoBotao="secundario" titulo="Desativar verificação em duas etapas" descricao="O acesso volta a pedir só a senha.">
-      {(fechar) => (
-        <form ref={formulario} action={acao} className={estilos.formulario}>
-          <Retorno estado={estado} />
-          <CampoTexto rotulo="Sua senha" name="senha" type="password" autoComplete="current-password" erro={erroDe(estado, 'senha')} />
-          <div className={estilosDoDialogo.acoes}>
-            <Botao variante="secundario" onClick={fechar}>
-              Cancelar
-            </Botao>
-            <Botao type="submit" disabled={pendente}>
-              {pendente ? 'Desativando…' : 'Desativar'}
-            </Botao>
-          </div>
-        </form>
-      )}
-    </Dialogo>
+    <form ref={formulario} action={acao} className={estilos.formulario}>
+      <Retorno estado={estado} />
+      <CampoTexto rotulo="Sua senha" name="senha" type="password" autoComplete="current-password" erro={erroDe(estado, 'senha')} />
+      <div className={estilosDoDialogo.acoes}>
+        <Botao variante="secundario" onClick={aoCancelar}>
+          Cancelar
+        </Botao>
+        <Botao type="submit" disabled={pendente}>
+          {pendente ? 'Desativando…' : 'Desativar'}
+        </Botao>
+      </div>
+    </form>
   );
 }
 
@@ -225,8 +245,6 @@ export function EncerrarSessao({ id, children }: { id?: string; children: ReactN
 }
 
 export function ExcluirConta() {
-  const [estado, acao, pendente] = useActionState(excluirConta, null);
-  const formulario = useFocoNoErro(estado, recusado(estado));
   return (
     <Dialogo
       rotuloDoBotao="Excluir minha conta"
@@ -234,21 +252,28 @@ export function ExcluirConta() {
       titulo="Excluir a conta"
       descricao="Contas, lançamentos, cartões, metas e todo o resto são apagados na hora. Isso não pode ser desfeito. Se quiser guardar uma cópia, exporte seus dados antes."
     >
-      {(fechar) => (
-        <form ref={formulario} action={acao} className={estilos.formulario}>
-          <Retorno estado={estado} />
-          <CampoTexto rotulo="Sua senha" name="senha" type="password" autoComplete="current-password" erro={erroDe(estado, 'senha')} />
-          <CampoTexto rotulo="Digite EXCLUIR para confirmar" name="confirmacao" autoComplete="off" erro={erroDe(estado, 'confirmacao')} />
-          <div className={estilosDoDialogo.acoes}>
-            <Botao variante="secundario" onClick={fechar}>
-              Cancelar
-            </Botao>
-            <Botao type="submit" variante="perigo" disabled={pendente}>
-              {pendente ? 'Excluindo…' : 'Excluir definitivamente'}
-            </Botao>
-          </div>
-        </form>
-      )}
+      {(fechar) => <FormularioDeExclusao aoCancelar={fechar} />}
     </Dialogo>
+  );
+}
+
+/** Dentro do diálogo, e não em ExcluirConta, para o erro do último envio sair junto com o conteúdo descartado ao fechar. */
+function FormularioDeExclusao({ aoCancelar }: { aoCancelar: () => void }) {
+  const [estado, acao, pendente] = useActionState(excluirConta, null);
+  const formulario = useFocoNoErro(estado, recusado(estado));
+  return (
+    <form ref={formulario} action={acao} className={estilos.formulario}>
+      <Retorno estado={estado} />
+      <CampoTexto rotulo="Sua senha" name="senha" type="password" autoComplete="current-password" erro={erroDe(estado, 'senha')} />
+      <CampoTexto rotulo="Digite EXCLUIR para confirmar" name="confirmacao" autoComplete="off" erro={erroDe(estado, 'confirmacao')} />
+      <div className={estilosDoDialogo.acoes}>
+        <Botao variante="secundario" onClick={aoCancelar}>
+          Cancelar
+        </Botao>
+        <Botao type="submit" variante="perigo" disabled={pendente}>
+          {pendente ? 'Excluindo…' : 'Excluir definitivamente'}
+        </Botao>
+      </div>
+    </form>
   );
 }

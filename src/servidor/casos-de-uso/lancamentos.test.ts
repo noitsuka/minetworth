@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { comoUsuario, criarBancoDeTeste, criarUsuarioDeTeste } from '../banco/banco-de-teste';
 import { lancamento } from '../banco/esquema';
 import type { Banco } from '../banco/transacao';
+import { devolverCredito } from './cartoes';
 import { categoriaPeloNome } from './categorias';
 import { criarCartao, criarConta, listarContas } from './contas';
 import {
@@ -134,6 +135,41 @@ describe('estornos', () => {
     expect(cartao?.saldo).toBe(0);
   });
 
+  it('compra no cartão movida para data futura continua efetivada, mas não recebe estorno antes da data', async () => {
+    const { como, lancar, editar, cartaoId } = await cenario('estorno-compra-movida');
+    const [compra] = await lancar('2026-12-02', { valor: 10000 });
+    await editar('2026-12-02', compra!, { data: '2026-12-20' });
+
+    await expect(
+      como('2026-12-02', (e) => estornarLancamento(e, compra!, { valor: 4000, data: '2026-12-02', fatura: null })),
+    ).rejects.toThrow(/ainda não aconteceu/i);
+    const cartao = (await como('2026-12-02', (e) => listarContas(e))).find((c) => c.id === cartaoId);
+    expect(cartao?.saldo).toBe(0);
+  });
+
+  it('estorno com data anterior à da compra é recusado', async () => {
+    const { como, lancar } = await cenario('estorno-antes-da-compra');
+    const [compra] = await lancar('2026-12-05', { valor: 10000 });
+
+    await expect(
+      como('2026-12-05', (e) => estornarLancamento(e, compra!, { valor: 4000, data: '2026-12-02', fatura: null })),
+    ).rejects.toThrow(/anterior à da compra/i);
+    await como('2026-12-05', (e) => estornarLancamento(e, compra!, { valor: 4000, data: '2026-12-05', fatura: null }));
+  });
+
+  it('compra estornada não vai para depois de hoje nem do estorno, e o estorno não vai para antes da compra', async () => {
+    const { como, lancar, editar, cartaoId } = await cenario('estorno-e-depois-data-da-compra');
+    const [compra] = await lancar('2026-12-04', { valor: 10000 });
+    const estorno = await como('2026-12-04', (e) => estornarLancamento(e, compra!, { valor: 10000, data: '2026-12-04', fatura: null }));
+
+    await expect(editar('2026-12-04', compra!, { data: '2026-12-20' })).rejects.toThrow(/exclua o estorno/i);
+    await expect(editar('2026-12-06', compra!, { data: '2026-12-05' })).rejects.toThrow(/exclua o estorno/i);
+    await expect(editar('2026-12-04', estorno, { data: '2026-12-03' })).rejects.toThrow(/anterior à da compra/i);
+    const cartao = (await como('2026-12-04', (e) => listarContas(e))).find((c) => c.id === cartaoId);
+    expect(cartao?.saldo).toBe(0);
+    await editar('2026-12-04', compra!, { data: '2026-12-02' });
+  });
+
   it('parcela de fatura futura de uma compra já feita aceita estorno, que entra como crédito na fatura', async () => {
     const { como, lancar, ler } = await cenario('estorno-parcela-futura');
     const [, , terceira] = await lancar('2026-12-02', { valor: 30000, parcelas: 3 });
@@ -217,6 +253,25 @@ describe('edição de transferência', () => {
     );
     const [saidaComum] = await pernas(comumId);
     await expect(editar('2026-12-05', saidaComum!.id, { origemId: contaId, destinoId: cartaoId })).rejects.toThrow(/cartão/i);
+  });
+
+  it('devolução de crédito do cartão não é editada: a perna do cartão iria para a conta escolhida', async () => {
+    const { como, contaId, cartaoId, editar } = await cenario('devolucao-editada');
+    const reserva = await como('2026-12-01', (e) => criarConta(e, { nome: 'Reserva', tipo: 'poupanca', cor: 'jade', saldoInicial: 0 }));
+    await como('2026-12-05', (e) =>
+      registrarTransferencia(e, { origemId: contaId, destinoId: cartaoId, valor: 10000, data: '2026-12-05', descricao: 'Pagamento', efetivado: true, fatura: '2027-01-01' }),
+    );
+    const devolucaoId = await como('2026-12-05', (e) => devolverCredito(e, { cartaoId, contaId, valor: 10000, data: '2026-12-05' }));
+    const pernas = () =>
+      como('2026-12-05', (e) => e.tx.select().from(lancamento).where(eq(lancamento.transferenciaId, devolucaoId)).orderBy(lancamento.valor));
+    const [noCartao, naConta] = await pernas();
+
+    await expect(editar('2026-12-05', noCartao!.id, { origemId: reserva, destinoId: contaId })).rejects.toThrow(/exclua/i);
+    await expect(editar('2026-12-05', naConta!.id, { valor: 5000 })).rejects.toThrow(/exclua/i);
+    expect((await pernas()).map((p) => [p.contaId, p.valor])).toEqual([
+      [cartaoId, -10000],
+      [contaId, 10000],
+    ]);
   });
 });
 

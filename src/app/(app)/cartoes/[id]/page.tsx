@@ -7,7 +7,14 @@ import { classesDeBotao } from '@/componentes/botao';
 import { textoDoValor, Valor } from '@/componentes/valor';
 import { faturaAtual } from '@/dominio/cartao';
 import { adicionarMeses, formatarDataCurta, formatarMes, mesDaData } from '@/dominio/datas';
-import { faturaParaPagar, type ItemDaFatura, itensDaFatura, listarFaturas, type ResumoDeFatura } from '@/servidor/casos-de-uso/cartoes';
+import {
+  creditoParaDevolver,
+  faturaParaPagar,
+  type ItemDaFatura,
+  itensDaFatura,
+  listarFaturas,
+  type ResumoDeFatura,
+} from '@/servidor/casos-de-uso/cartoes';
 import { estornadoPorCompra } from '@/servidor/casos-de-uso/lancamentos';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { ArquivarOuExcluir } from '../../contas/arquivar-ou-excluir';
@@ -19,6 +26,7 @@ import estilos from '../cartoes.module.css';
 import { contasParaPagar, EtiquetaDaFatura, nomeDaFatura } from '../fatura';
 import { EditarCartao } from '../formulario-de-cartao';
 import { AcoesDaCompra } from './acoes-da-compra';
+import { DevolverCredito } from './devolver-credito';
 import { PagarFatura } from './pagar-fatura';
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -30,7 +38,8 @@ const FATURAS_FUTURAS_NA_LISTA = 2;
 
 function detalhesDoItem(item: ItemDaFatura, hoje: string): string[] {
   const partes = [formatarDataCurta(item.data, hoje)];
-  if (item.tipo === 'transferencia') partes.push('pagamento');
+  // A transferência que sai do cartão é a devolução do crédito para uma conta.
+  if (item.tipo === 'transferencia') partes.push(item.valor < 0 ? 'devolução de crédito' : 'pagamento');
   if (item.tipo === 'ajuste') partes.push('ajuste');
   if (item.categoria) partes.push(item.categoria.nome);
   if (item.totalDeParcelas) partes.push(`parcela ${item.parcela}/${item.totalDeParcelas}`);
@@ -54,14 +63,14 @@ export default async function PaginaDoCartao({
   const { cartao } = conta;
   if (!cartao) redirect(`/contas/${id}` as never);
 
-  const { faturas, escolhida, itens, estornado } = await noEscopoDoUsuario(async (escopo) => {
+  const { faturas, escolhida, itens, estornado, credito } = await noEscopoDoUsuario(async (escopo) => {
     const faturas = await listarFaturas(escopo, id);
     // Sem fatura válida na URL, abre na que falta pagar; se não houver, na atual.
     const alvo = faturas.some((f) => f.fatura === pedida) ? pedida : (await faturaParaPagar(escopo, id))?.fatura;
     const escolhida = faturas.find((f) => f.fatura === alvo) ?? faturas.at(-1);
     const itens = escolhida ? await itensDaFatura(escopo, id, escolhida.fatura) : [];
     const compras = itens.filter((i) => i.tipo === 'despesa' && i.valor < 0).map((i) => i.id);
-    return { faturas, escolhida, itens, estornado: await estornadoPorCompra(escopo, compras) };
+    return { faturas, escolhida, itens, estornado: await estornadoPorCompra(escopo, compras), credito: await creditoParaDevolver(escopo, id) };
   });
   // A lista sempre traz ao menos a fatura atual; sem ela, algo saiu do lugar.
   if (!escolhida) notFound();
@@ -73,7 +82,7 @@ export default async function PaginaDoCartao({
   const podeLevar = podePagar && (escolhida.situacao === 'fechada' || escolhida.situacao === 'vencida');
   const seguinte = formatarMes(mesDaData(adicionarMeses(escolhida.fatura, 1)), 'nomeDoMes');
   // Crédito que passou desta fatura para a seguinte (pagamento a mais ou estorno maior que a fatura).
-  const abatidoNaSeguinte = escolhida.saldo === 0 ? escolhida.pago + escolhida.creditoAnterior - escolhida.total : 0;
+  const abatidoNaSeguinte = escolhida.saldo === 0 ? escolhida.pago - escolhida.devolvido + escolhida.creditoAnterior - escolhida.total : 0;
   const voltar = encodeURIComponent(`/cartoes/${id}?fatura=${escolhida.fatura}`);
   const disponivel = cartao.limite - conta.limiteUtilizado;
   const ultimaDaLista = adicionarMeses(faturaAtual(cartao, hoje), FATURAS_FUTURAS_NA_LISTA);
@@ -103,7 +112,22 @@ export default async function PaginaDoCartao({
           </h1>
         }
         descricao={`Melhor dia de compra: dia ${cartao.diaFechamento}. Vencimento: dia ${cartao.diaVencimento}.`}
-        acoes={<EditarCartao cartao={{ id, nome: conta.nome, cor: conta.cor, ...cartao }} hoje={hoje} />}
+        acoes={
+          <>
+            {ativo && credito > 0 && (
+              // A chave muda a cada devolução, também com os valores ocultos: remonta o diálogo, fechado.
+              <DevolverCredito
+                key={`${oculto}:${credito}`}
+                cartaoId={id}
+                cartaoNome={conta.nome}
+                credito={oculto ? null : credito}
+                contas={contasParaPagar(contas)}
+                hoje={hoje}
+              />
+            )}
+            <EditarCartao cartao={{ id, nome: conta.nome, cor: conta.cor, ...cartao }} hoje={hoje} />
+          </>
+        }
       />
       {conta.arquivada && (
         <div className={c.avisoDeArquivada}>
@@ -156,6 +180,14 @@ export default async function PaginaDoCartao({
                 <Valor centavos={escolhida.pago} oculto={oculto} />
               </dd>
             </div>
+            {escolhida.devolvido > 0 && (
+              <div>
+                <dt>Crédito devolvido</dt>
+                <dd>
+                  <Valor centavos={escolhida.devolvido} oculto={oculto} />
+                </dd>
+              </div>
+            )}
           </dl>
           {escolhida.previsto > 0 && (
             <p className={estilos.nota}>
@@ -211,7 +243,8 @@ export default async function PaginaDoCartao({
             <ul className={c.linhas}>
               {itens.map((item) => {
                 const editar = `/lancamentos/${item.id}?voltar=${voltar}`;
-                const aEstornar = -item.valor - (estornado.get(item.id) ?? 0);
+                // Fora do parcelamento, a compra com data futura ainda não aconteceu: não há o que estornar.
+                const aEstornar = item.parcelamentoId !== null || item.data <= hoje ? -item.valor - (estornado.get(item.id) ?? 0) : 0;
                 return (
                   <li key={item.id} className={`${c.linha} ${estilos.comMenu}`}>
                     <PontoDeCor cor={item.categoria?.cor ?? 'ardosia'} />

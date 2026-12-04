@@ -85,4 +85,48 @@ describe('definirArquivamento', () => {
     expect(recusa).toMatch(/crédito/);
     expect(recusa).not.toMatch(/R\$/);
   });
+
+  it('no cartão, as recusas dizem o que dá para fazer: devolver o crédito, esperar a data, excluir ou mudar a data', async () => {
+    const id = await criarUsuarioDeTeste(banco, 'recusas-do-cartao');
+    const como = comoUsuario(banco, id);
+    await como('2026-12-03', (e) => garantirDadosIniciais(e.tx, id));
+    const compras = await como('2026-12-03', (e) => categoriaPeloNome(e, 'Compras', 'despesa'));
+    const corrente = await como('2026-12-03', (e) => criarConta(e, { nome: 'Corrente', tipo: 'corrente', cor: 'azul', saldoInicial: 100000 }));
+    const [comCredito, comCompraFutura] = await como('2026-12-03', async (e) => [
+      await criarCartao(e, { nome: 'Com crédito', cor: 'violeta', limite: 500000, diaFechamento: 3, diaVencimento: 10 }),
+      await criarCartao(e, { nome: 'Com compra futura', cor: 'ambar', limite: 500000, diaFechamento: 3, diaVencimento: 10 }),
+    ]);
+    await como('2026-12-04', (e) => pagarFatura(e, { cartaoId: comCredito, fatura: '2027-01-01', contaId: corrente, valor: 5000, data: '2026-12-04' }));
+    await como('2026-12-04', (e) =>
+      registrarLancamento(e, {
+        tipo: 'despesa',
+        descricao: 'Passagem',
+        valor: 30000,
+        data: '2026-12-20',
+        contaId: comCompraFutura,
+        categoriaId: compras!,
+        efetivado: true,
+        formaDePagamento: null,
+        parcelas: 1,
+        fatura: null,
+        observacoes: null,
+        etiquetas: [],
+      }),
+    );
+    const recusa = (cartaoId: string) =>
+      como('2026-12-04', (e) => definirArquivamento(e, cartaoId, true)).then(
+        () => 'arquivou',
+        (erro: Error) => erro.message,
+      );
+
+    const credito = await recusa(comCredito);
+    expect(credito).toMatch(/estorno/);
+    expect(credito).toMatch(/devolv/);
+    expect(credito).not.toMatch(/R\$/);
+    // Compra no cartão não é marcada como paga: quem paga é a fatura.
+    const futura = await recusa(comCompraFutura);
+    expect(futura).toMatch(/data/);
+    expect(futura).not.toMatch(/pag[oa]s/);
+    expect(futura).not.toMatch(/R\$/);
+  });
 });
