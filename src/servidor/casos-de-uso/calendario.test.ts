@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { comoUsuario, criarBancoDeTeste, criarUsuarioDeTeste } from '../banco/banco-de-teste';
 import type { Banco } from '../banco/transacao';
 import { eventosDoMes } from './calendario';
-import { pagarFatura } from './cartoes';
+import { devolverCredito, pagarFatura } from './cartoes';
 import { categoriaPeloNome } from './categorias';
 import { criarCartao, criarConta } from './contas';
 import { type NovoLancamento, registrarLancamento, registrarTransferencia } from './lancamentos';
@@ -161,6 +161,23 @@ describe('calendário do mês', () => {
     // Só o pagamento feito pela corrente; o que saiu do Tesouro abate a fatura, que segue no vencimento.
     expect(eventos.filter((e) => e.descricao === 'Pagamento da fatura de dezembro').map((e) => e.valor)).toEqual([-20000]);
     expect(eventos.find((e) => e.tipo === 'fatura')).toMatchObject({ valor: -(30000 + 12000 - 20000 - 2000) });
+  });
+
+  it('fatura sem compras que ficou devida depois de uma devolução de crédito aparece no vencimento', async () => {
+    const u = await novoUsuario('devolucao');
+    const compras = await u.categoria('Compras');
+    const corrente = await u.como('2026-11-01', (e) => criarConta(e, { nome: 'Corrente', tipo: 'corrente', cor: 'azul', saldoInicial: 100000 }));
+    const cartaoId = await u.como('2026-11-01', (e) =>
+      criarCartao(e, { nome: 'Cartão', cor: 'violeta', limite: 500000, diaFechamento: 3, diaVencimento: 10 }),
+    );
+    await u.lancar('2026-12-05', { descricao: 'Mercado', valor: 10000, data: '2026-11-20', contaId: cartaoId, categoriaId: compras });
+    await u.como('2026-12-05', (e) => pagarFatura(e, { cartaoId, fatura: '2026-12-01', contaId: corrente, valor: 15000, data: '2026-12-05' }));
+    // A devolução entra na fatura de janeiro, a atual; uma compra esquecida de novembro, lançada depois, tira R$ 30,00 do crédito.
+    await u.como('2026-12-05', (e) => devolverCredito(e, { cartaoId, contaId: corrente, valor: 5000, data: '2026-12-05' }));
+    await u.lancar('2026-12-05', { descricao: 'Esquecida', valor: 3000, data: '2026-11-25', contaId: cartaoId, categoriaId: compras });
+
+    const eventos = await u.como('2026-12-20', (e) => eventosDoMes(e, '2027-01'));
+    expect(eventos.find((e) => e.tipo === 'fatura')).toMatchObject({ data: '2027-01-10', valor: -3000, efetivado: false });
   });
 
   it('mês sem nada e lançamentos de outro usuário não aparecem', async () => {

@@ -57,6 +57,8 @@ const PARECE_TRANSFERENCIA =
   /\b(pix|ted|doc|transf|transferencia|pagamento|pagto|pgto|pag(?! ?\*)|fatura|boleto|aplic|aplicacao|resgate|saque|deposito)\b/;
 // O pagamento de fatura só casa com linha que fale dela: um PIX de compra do mesmo valor no mesmo dia não o leva.
 const PARECE_FATURA = /\b(fatura|fat|cartao)\b/;
+// No cartão, a única transferência que sai é a devolução de crédito, que o banco descreve como devolução ou saldo credor.
+const PARECE_DEVOLUCAO = /\b(devol\w*|credor)\b/;
 
 interface Existente {
   id: string;
@@ -152,7 +154,7 @@ async function marcar({ tx, usuarioId }: Escopo, c: Conta, transacoes: Transacao
   });
   const transferencia = (t: TransacaoImportada) => {
     const descricao = normalizar(t.descricao);
-    if (!PARECE_TRANSFERENCIA.test(descricao)) return undefined;
+    if (!PARECE_TRANSFERENCIA.test(descricao) && !(c.cartao && PARECE_DEVOLUCAO.test(descricao))) return undefined;
     const lista = livres.get(chaveDeTransferencia(t)) ?? [];
     const achado =
       (PARECE_FATURA.test(descricao) ? lista.find((e) => e.pagamentoDeFatura) : undefined) ??

@@ -55,15 +55,17 @@ npm run test:e2e       # ponta a ponta (instale antes: npx playwright install ch
 
 Atualizados a cada rodada; veja a última entrada em `docs/CONTINUIDADE.md`.
 
-Em 04/12/2026, `npx vitest run` passou com 36 arquivos e 304 testes. O Playwright lista 34 execuções E2E em 4 arquivos: 21 testes, parte deles repetida nos projetos de tema escuro e de celular. As telas do app ainda estavam sendo revisadas, então esses números mudam.
+Em 04/12/2026, depois da última rodada de correções (commit b699e9c): `npx vitest run` passou com 38 arquivos e 334 testes; `npx tsc --noEmit` e `npx eslint .` sem erros nem avisos; `npm run test:e2e` passou com 34 execuções em 4 arquivos (21 testes, parte deles repetida nos projetos desktop-escuro, celular e celular-escuro), com o build de produção. Nenhum arquivo servido ao navegador (`.next/static`) contém `DATABASE_URL`, `BETTER_AUTH_SECRET`, `RESEND_API_KEY`, endereço `postgres://` ou o valor do segredo local.
 
 ### Desempenho
 
-Medição de laboratório, sem dados de campo, feita antes das últimas correções: build de produção, tela de celular com 390 px de largura, rede 4G lenta e CPU 4x mais lenta.
+Medição de laboratório, sem dados de campo, em 04/12/2026: build de produção servido por `next start` na própria máquina (HTTP/1.1, sem CDN), cache desligado, rede 4G lenta do Chrome e CPU 4x mais lenta. O painel foi medido com a conta de exemplo.
 
-| Métrica | Resultado |
-| --- | --- |
-| LCP da landing | 2,1 s |
-| LCP do painel | 2,0 s |
-| CLS | 0 |
-| INP do simulador com 12 meses | cerca de 95 ms |
+| Métrica | Celular 412 px, densidade 1,75 (o do Lighthouse) | Celular 390 px, densidade 3 |
+| --- | --- | --- |
+| LCP da landing | 2,16 s | 2,30 s |
+| LCP do painel | 2,15 s | não medido |
+| CLS (landing e painel) | 0 | 0 |
+| INP do simulador com 12 meses | cerca de 95 ms (medição anterior) | não medido |
+
+Na tela de densidade 3, a landing baixava a captura de 1.200 px e o LCP ficava em 2,7 s; até 480 px de largura ela agora usa a de 800 px. Parte do tempo é fila de conexão do HTTP/1.1 local (até 600 ms antes de a imagem começar a baixar); em produção, com HTTP/2 e CDN, a medição precisa ser refeita.

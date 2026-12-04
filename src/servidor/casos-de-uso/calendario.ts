@@ -88,7 +88,8 @@ export async function eventosDoMes(escopo: Escopo, mes: string): Promise<EventoD
     .where(and(eq(conta.usuarioId, usuarioId), eq(conta.tipo, 'cartao_credito')));
   for (const cartao of cartoes) {
     const [f] = await listarFaturas(escopo, cartao.id, { desde: inicio, ate: inicio });
-    if (!f || (f.total === 0 && f.pago === 0)) continue;
+    // Fatura sem compras nem pagamento ainda pode estar devida: uma devolução de crédito maior que o crédito que sobrou.
+    if (!f || (f.total === 0 && f.pago === 0 && f.saldo <= 0)) continue;
     eventos.push({
       data: f.vencimento,
       tipo: 'fatura',

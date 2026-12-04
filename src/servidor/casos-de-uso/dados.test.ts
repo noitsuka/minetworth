@@ -281,6 +281,13 @@ describe('importação', () => {
     expect((await u.importar(extrato)).importadas).toBe(0);
     const contas = await u.como(HOJE, (e) => listarContas(e));
     expect(contas.find((c) => c.id === u.contaId)?.saldo).toBe(0);
+
+    // No extrato do cartão, a mesma devolução não volta como compra; uma compra comum do mesmo valor continua entrando.
+    const doCartao = [t('2026-12-03', -50000, 'DEVOLUCAO SALDO CREDOR'), t('2026-12-03', -50000, 'LOJA DO BAIRRO')];
+    expect((await u.previa(doCartao, cartaoId)).map((p) => p.situacao)).toEqual(['duplicada', 'nova']);
+    expect((await u.importar(doCartao, cartaoId)).importadas).toBe(1);
+    const depois = await u.como(HOJE, (e) => listarContas(e));
+    expect(depois.find((c) => c.id === cartaoId)?.saldo).toBe(-50000);
   });
 
   it('transação importada e depois corrigida na data ou no valor continua duplicada ao reimportar o arquivo', async () => {

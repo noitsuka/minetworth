@@ -32,14 +32,14 @@ const zFiltros = z.object({
 function detalhesDaLinha(l: LancamentoDetalhado): string[] {
   const partes: string[] = [];
   if (l.tipo === 'transferencia' && l.contraparte) {
-    // Com o filtro de uma conta, a perna que entra vinda do cartão é a devolução do crédito.
-    const cartao = l.contraparte.tipo === 'cartao_credito';
+    // A linha mostra uma das pernas, a da conta filtrada; a direção vem do sinal dela.
+    const [de, para] = l.valor < 0 ? [l.conta, l.contraparte] : [l.contraparte, l.conta];
     partes.push(
-      cartao && l.valor > 0
-        ? `${l.contraparte.nome} → ${l.conta.nome}, devolução de crédito`
-        : cartao
-          ? `${l.conta.nome} → fatura do ${l.contraparte.nome}`
-          : `${l.conta.nome} → ${l.contraparte.nome}`,
+      para.tipo === 'cartao_credito'
+        ? `${de.nome} → fatura do ${para.nome}`
+        : de.tipo === 'cartao_credito'
+          ? `${de.nome} → ${para.nome}, devolução de crédito`
+          : `${de.nome} → ${para.nome}`,
     );
   } else {
     partes.push(l.conta.nome);
