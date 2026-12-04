@@ -23,6 +23,8 @@ Preview nunca recebe a URL de produção. A integração Vercel–Neon sem branc
    DATABASE_URL_MIGRACAO="postgres://dono:...@ep-...sa-east-1.aws.neon.tech/neondb?sslmode=require" npm run db:migrar
    ```
 
+   Num banco que já exista, rode `npm run db:migrar` antes de publicar uma versão que traga migração nova, porque o código já lê as colunas novas. As duas últimas são a 0003 (conta onde o dinheiro da meta fica guardado, `meta.conta_id`) e a 0004 (dia preferido da série, `recorrencia.dia_preferido`). Use só `db:migrar`, nunca `drizzle-kit push`: a 0003 foi ajustada à mão para `ON DELETE SET NULL ("conta_id")`, e o `push` gera a chave estrangeira a partir do esquema, sem a lista de colunas, de modo que excluir uma conta ligada a uma meta tentaria anular `usuario_id` e falharia.
+
 4. Crie o papel de login da aplicação, com senha gerada, e dê a ele só o necessário:
 
    ```sql
@@ -45,7 +47,9 @@ Preview nunca recebe a URL de produção. A integração Vercel–Neon sem branc
 2. Crie uma chave de envio restrita a esse domínio.
 3. `EMAIL_REMETENTE` no formato `MiNetworth <nao-responda@seu-dominio>`.
 
-Sem `RESEND_API_KEY`, o cadastro falha em produção de propósito: confirmar o e-mail é obrigatório.
+`RESEND_API_KEY` é obrigatória em produção. Os e-mails saem em segundo plano, depois da resposta, então sem a chave o cadastro pareceria funcionar e nenhum e-mail sairia. Por isso a validação do ambiente (`servidor/ambiente.ts`) recusa a configuração sem ela: o ambiente é validado na primeira leitura, e daí em diante toda página ou ação que usa o banco ou a autenticação falha, com "RESEND_API_KEY é obrigatória em produção" no log do servidor.
+
+Para rodar o build de produção na sua máquina sem a Resend (`npm run build` e `npx next start`), defina `EMAIL_EM_ARQUIVO_SO_PARA_TESTES=sim`: os e-mails vão para `.dados/emails`, como nos testes E2E. Nunca defina essa variável na Vercel.
 
 O nome e o e-mail do titular saem do Brasil para a Resend (EUA). A política de privacidade apoia essa transferência no art. 33, IX da LGPD, o que é uma interpretação; adotar as cláusulas-padrão contratuais da ANPD (Resolução CD/ANPD nº 19/2024) com o provedor é o caminho mais seguro, e cabe ao responsável decidir antes de publicar.
 
@@ -59,15 +63,16 @@ O nome e o e-mail do titular saem do Brasil para a Resend (EUA). A política de 
    | `DATABASE_URL` | pooled, papel `minetworth_web`, projeto de produção | pooled, projeto de testes | não usar (local usa `.env.local`) |
    | `BETTER_AUTH_SECRET` | 32 bytes aleatórios | outro valor | outro valor |
    | `BETTER_AUTH_URL` | domínio de produção | URL fixa do preview, se houver | — |
-   | `RESEND_API_KEY` | chave de produção | chave de teste ou vazia | — |
+   | `RESEND_API_KEY` | chave de produção | chave de teste (obrigatória: o Preview também roda com `NODE_ENV=production`) | — |
    | `EMAIL_REMETENTE` | remetente do domínio | idem | — |
    | `RESPONSAVEL_PELOS_DADOS` | nome do controlador | idem | — |
    | `EMAIL_DE_PRIVACIDADE` | contato para titulares | idem | — |
 
    Gere segredos com `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. Nenhuma variável usa o prefixo `NEXT_PUBLIC_`.
-3. **Deployment Protection**: ative a proteção (Vercel Authentication) para os Preview Deployments.
-4. **PRs de forks**: mantenha ativa a exigência de autorização para deploys de forks (Git Fork Protection). Previews de forks nunca recebem variáveis de produção.
+3. Ative a Deployment Protection (Vercel Authentication) para os Preview Deployments.
+4. Em PRs de forks, mantenha ativa a exigência de autorização para deploys (Git Fork Protection). Previews de forks nunca recebem variáveis de produção.
 5. Não use `vercel env pull` com variáveis de produção numa máquina compartilhada.
+6. O `.npmrc` do repositório (`ignore-scripts=true`) vale também na instalação de dependências da Vercel: nenhum pacote roda script de instalação no build. O build não depende desses scripts, porque o esbuild acha o binário pelo pacote opcional da plataforma.
 
 ## 4. GitHub
 
@@ -83,13 +88,13 @@ O nome e o e-mail do titular saem do Brasil para a Resend (EUA). A política de 
 - [ ] Nenhum `.env*` versionado além de `.env.exemplo`; nenhum dump de banco, captura com dados reais ou log.
 - [ ] Se qualquer credencial já tiver sido commitada, troque-a no provedor. Reescrever o histórico não torna uma credencial exposta segura de novo.
 - [ ] Revisar `docs/` e o README em busca de caminhos locais, nomes e e-mails pessoais.
-- [ ] Next.js na versão de segurança mais recente da linha 16.5 (havia uma release programada para 15/12/2026).
+- [ ] Next.js na versão de segurança mais recente da linha 16.5 (a próxima release de segurança sairá em 15/12/2026, anunciada pelo programa de releases de segurança do Next.js; fonte em `docs/PESQUISA-TECNICA.md`).
 - [ ] `npm audit` sem vulnerabilidades altas ou críticas.
 
 ## 6. Checklist de publicação
 
 1. Código e histórico revisados (item 5).
-2. Migrações aplicadas no banco de produção pelo papel dono.
+2. Migrações aplicadas no banco de produção pelo papel dono, até a última de `drizzle/`, antes do deploy.
 3. Papel `minetworth_web` sem `BYPASSRLS` e membro de `minetworth_app`.
 4. Variáveis de produção conferidas; Preview apontando para o projeto de testes.
 5. Domínio com HTTPS e DNS do e-mail validados.

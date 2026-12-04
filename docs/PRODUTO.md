@@ -13,7 +13,7 @@ Todos os módulos abaixo estão na primeira versão. A prioridade definiu a prof
 | Transferências | P0 | Nunca contam como receita ou despesa. |
 | Cartões e faturas | P0 | Melhor dia de compra, fatura pelo mês do vencimento, pagamento como transferência, pagamento parcial e saldo levado à fatura seguinte. Nenhum concorrente internacional estudado modela a fatura brasileira. |
 | Parcelamentos | P0 | Sobra de centavos na primeira parcela; cancelar parcelas futuras; estorno ligado à compra. |
-| Painel e projeção | P0 | "Livre para gastar" pelo dia mais apertado do mês. A projeção diária com cenários é uma lacuna entre os apps brasileiros estudados (as projeções deles param no fim do mês). |
+| Painel e projeção | P0 | "Livre para gastar" pelo dia mais apertado do mês. A projeção diária com cenários é uma lacuna entre os apps brasileiros estudados (Organizze e Minhas Economias mostram a previsão do mês corrente; em Mobills e Meu Dinheiro a pesquisa não registrou o horizonte). |
 | Contas fixas e assinaturas | P0 | Ocorrências pendentes até 12 meses à frente; assinatura no cartão cobrada sozinha. |
 | Simulador "E se…?" | P1 | Calculado no navegador com as funções do domínio; nada é salvo. |
 | Orçamentos | P1 | Vale do mês em diante; "só este mês" opcional; ritmo de gasto. |
@@ -27,7 +27,7 @@ Todos os módulos abaixo estão na primeira versão. A prioridade definiu a prof
 
 ## Fora da primeira versão
 
-- Open Finance e conexão automática com bancos: custo, certificação e risco de credenciais; a pesquisa mostrou que é a maior fonte de reclamações dos concorrentes.
+- Open Finance e conexão automática com bancos: custo e regulação; a pesquisa mostrou que é a principal fonte de reclamações dos concorrentes.
 - Várias moedas com conversão: a moeda é só de exibição.
 - Contas compartilhadas entre pessoas.
 - Juros calculados de dívidas e do rotativo: o app registra o que o banco cobra.

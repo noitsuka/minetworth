@@ -13,7 +13,7 @@ Código: `src/dominio/dinheiro.ts`.
 ## Datas
 
 - Vencimentos, faturas e séries usam datas civis (`AAAA-MM-DD`), sem hora nem fuso. O servidor roda em UTC; "hoje" é calculado no fuso do usuário (padrão America/Sao_Paulo), para uma conta não virar "vencida" às 21h por causa do UTC.
-- Somar meses mantém o dia e usa o último dia do mês quando ele não existe (31/01 + 1 mês = 28/02 ou 29/02). Séries guardam o dia âncora: uma conta do dia 31 volta ao 31 em março.
+- Somar meses mantém o dia e usa o último dia do mês quando ele não existe (31/01 + 1 mês = 28/02 ou 29/02). Séries calculam cada data a partir do início e do dia da série, nunca da ocorrência anterior: uma conta do dia 31 cai em 28/02 e volta ao 31 em março.
 
 Código: `src/dominio/datas.ts`, testado com anos bissextos, viradas de ano e propriedades (somar e subtrair dias são inversas; somar n meses avança exatamente n meses).
 
@@ -37,36 +37,72 @@ Invariantes garantidas no banco (CHECK e gatilho), além da validação na aplic
 5. Uma ocorrência de série existe uma vez por data prevista (`UNIQUE (recorrencia_id, data_prevista)`).
 6. Nenhum lançamento aponta para conta, categoria, série ou dívida de outro usuário (chaves estrangeiras compostas com `usuario_id`).
 
-**Ajuste** existe para duas situações: o saldo inicial de uma conta e acertar o saldo com o extrato. Nenhum dos dois é receita ou despesa.
+O ajuste mexe no saldo sem ser receita nem despesa. Serve para o saldo inicial de uma conta, o valor que já estava na fatura ao cadastrar um cartão, o acerto com o extrato e o saldo levado de uma fatura para a seguinte.
 
-**Efetivado** separa o que já aconteceu do que está previsto. Só efetivados entram no saldo; pendentes entram na projeção.
+Efetivado separa o que já aconteceu do que está previsto. Só efetivados com data até hoje entram no saldo; pendentes entram na projeção. Na lista de lançamentos, pendente é o que não foi efetivado e não está numa fatura: compra no cartão é paga pela fatura, não uma a uma.
+
+## Arquivar e excluir contas
+
+- Arquivada, a conta sai da projeção, do painel e dos formulários, e não recebe lançamentos novos. Por isso só se arquiva conta com saldo zero, cartão sem nada a pagar (parcelas futuras incluídas), sem conta fixa ativa e sem lançamento pendente. A recusa diz qual dessas condições falta.
+- Excluir apaga a conta e todos os lançamentos dela, com os estornos. Transferências com outras contas impedem a exclusão, porque apagar uma perna mudaria o saldo da outra conta; nesse caso, o caminho é arquivar. Um estorno de compra desta conta lançado em outra conta também impede.
+- As contas fixas da conta excluída saem junto. Se uma delas mudou de conta antes, as ocorrências que ficaram na conta anterior continuam lá, desligadas da série.
+
+Código: `src/servidor/casos-de-uso/contas.ts`.
 
 ## Cartão de crédito
 
-- O cartão é uma conta. Compra é despesa nessa conta; o saldo negativo do cartão é a dívida com o emissor.
+- O cartão é uma conta. Compra é despesa nessa conta; o saldo negativo do cartão é a dívida com o emissor. Receita não entra no cartão: crédito na fatura é estorno de uma compra.
 - Cada compra no cartão é marcada com a **fatura**, identificada pelo mês do vencimento (guardado como o dia 1 desse mês).
 - O cartão guarda o **melhor dia de compra** (o dia mostrado no app do banco) e o dia do vencimento. Compra feita no melhor dia de compra ou depois entra na fatura seguinte. Quando o mês não tem o dia (31 em abril), vale o último dia do mês. Entre fechamento e vencimento é preciso haver ao menos 4 dias, para as datas nunca coincidirem em fevereiro.
-- A pessoa pode mover uma compra para a fatura anterior ou para as duas seguintes, como o banco às vezes faz.
-- **Parcelas** caem em faturas seguidas, calculadas a partir da fatura da primeira parcela (e não da data de cada parcela), para o ajuste de dia em meses curtos não pular uma fatura. Todas ocupam o limite desde a compra.
-- **Pagar a fatura** é uma transferência da conta para o cartão. Por isso o gasto não conta duas vezes: a despesa é a compra (pela data da compra); o pagamento só move dinheiro.
-- **Pagamento parcial** deixa saldo na fatura, que fica "vencida" depois do vencimento. "Levar o saldo para a próxima fatura" cria dois ajustes que se anulam na dívida total. Juros e encargos o usuário lança como despesa, com o valor que o banco cobrou; o app não inventa juros.
-- **Estorno** é uma despesa positiva na mesma categoria, ligada à compra original, que continua no histórico. A soma dos estornos não passa do valor da compra.
-- **Cancelar parcelas futuras** remove só as parcelas de faturas ainda abertas; as de faturas fechadas pedem estorno.
-- Limite usado = dívida total efetivada (inclui parcelas futuras de compras já feitas). Limite disponível = limite − usado.
+- A pessoa pode mover uma compra para a fatura anterior ou para as duas seguintes, como o banco às vezes faz. A fatura escolhida vale enquanto a data e o cartão da compra ficam os mesmos: mudar um dos dois recalcula a fatura pela nova data, mesmo que o formulário reenvie a antiga. Compra parcelada não muda de cartão.
+- Parcelas caem em faturas seguidas, calculadas a partir da fatura da primeira parcela (e não da data de cada parcela), para o ajuste de dia em meses curtos não pular uma fatura. Todas ocupam o limite desde a compra: nascem efetivadas, cada uma com a data do seu mês. Compra com data futura nasce pendente, e a rotina diária a efetiva, com todas as parcelas, quando a data chega.
+- O valor informado ao cadastrar o cartão entra como ajuste (são compras antigas, não gasto do mês) na fatura que a pessoa ainda vai pagar: entre o fechamento e o vencimento, a fechada; fora desse intervalo, a atual.
+- Pagar a fatura é uma transferência da conta para o cartão. Por isso o gasto não conta duas vezes: a despesa é a compra (pela data da compra); o pagamento só move dinheiro. Pagamento com data futura fica agendado e é efetivado quando a data chega. Transferir para um cartão pelo formulário de lançamento paga a fatura mais antiga que já fechou e tem saldo (fechada ou vencida) ou, se não houver, a atual.
+- Só a fatura atual (a que recebe as compras de hoje) e as anteriores com saldo podem ser pagas. As seguintes ficam como futuras, sem "Pagar fatura" nem "Levar saldo"; quem quer adiantar paga a mais na atual, e o crédito passa adiante.
+- O crédito de uma fatura (pagamento a mais ou estorno maior que o total) abate a fatura seguinte, como no banco. A fatura que passou o crédito fica com saldo zero; só a última fatura fica negativa, com o crédito que sobrou (a atual, se nenhuma fatura seguinte tem lançamentos).
+- Pagamento parcial deixa saldo na fatura, que fica "vencida" depois do vencimento. "Levar o saldo para a próxima fatura", só em fatura fechada ou vencida, cria dois ajustes que se anulam na dívida total. Juros e encargos o usuário lança como despesa, com o valor que o banco cobrou; o app não inventa juros.
+- Estorno de compra no cartão entra na fatura da data do estorno. As regras gerais estão em [Estorno](#estorno).
+- Cancelar parcelas futuras remove as parcelas da fatura atual e das futuras; as de faturas já fechadas ficam e pedem estorno. Num parcelamento em conta, saem as parcelas pendentes de hoje em diante.
+- Limite usado = dívida total efetivada (inclui parcelas futuras de compras já feitas). Limite disponível = limite − usado. O limite usado é também o "Total a pagar" do cartão na tela de contas. Com limite usado zero e saldo positivo, a tela de contas mostra o crédito no cartão.
 
-Situação da fatura: aberta (antes do fechamento), fechada (depois do fechamento, com saldo, antes do vencimento), vencida (depois do vencimento, com saldo) ou paga (saldo zero ou negativo).
+Situação da fatura: futura (depois da atual), aberta (a atual), fechada (anterior à atual, com saldo, antes do vencimento), vencida (anterior, com saldo, depois do vencimento) ou paga (anterior, com saldo zero ou negativo).
 
 Código: `src/dominio/cartao.ts` (propriedade testada: toda compra fica entre o fechamento anterior e o fechamento da sua fatura) e `src/servidor/casos-de-uso/cartoes.ts`.
+
+## Estorno
+
+- Estorno é uma despesa com valor positivo, na mesma categoria e na mesma conta da compra, ligada a ela. A compra continua no histórico; relatórios e orçamentos mostram o gasto líquido.
+- Só recebe estorno despesa já paga ou compra no cartão, inclusive de fatura futura. Despesa em conta ainda pendente não recebe: o estorno entraria no saldo na hora e criaria dinheiro que não existe. Nesse caso, corrige-se o valor ou exclui-se a despesa.
+- A soma dos estornos não passa do valor da compra. Editar um estorno respeita esse teto, e editar a compra não deixa o valor dela abaixo dos estornos já lançados (com "esta e as próximas", vale para cada parcela).
+- Despesa paga com estorno não volta a pendente, porque o estorno continuaria no saldo. É preciso excluir o estorno antes.
+- Compra com estorno não muda de conta, e o estorno também não: separados, o crédito ficaria onde a compra não está.
+- Excluir a compra exclui os estornos dela.
+- Estorno não pode ser duplicado: a cópia seria uma despesa negativa solta. Para outro estorno, usa-se "Estornar" na compra.
+
+## Edição de lançamentos
+
+- A data muda só a linha editada. Em compra parcelada, "esta e as próximas" leva descrição, categoria, valor, observações e etiquetas às parcelas seguintes; as anteriores ficam como estavam. Parcelas não mudam de conta.
+- Na transferência, as duas pernas mudam juntas. Origem e destino podem mudar, desde que sejam contas diferentes, a origem não seja cartão e a conta nova esteja ativa.
+- No pagamento de fatura, o cartão e a fatura ficam. Mudam a conta de origem, o valor, a data e a descrição; a data decide se o pagamento já foi feito ou está agendado.
+- Uma transferência comum não vira pagamento de fatura pela edição: o destino não pode passar a ser um cartão. Para isso, exclui-se a transferência e registra-se o pagamento.
+
+Código: `src/servidor/casos-de-uso/lancamentos.ts`.
 
 ## Séries recorrentes (contas fixas)
 
 - A regra fica na tabela `recorrencia`; as ocorrências existem como lançamentos pendentes até 12 meses à frente.
-- Na criação, só nascem ocorrências do mês atual em diante: o passado vem dos lançamentos reais.
-- Uma rotina diária (no primeiro acesso de cada dia) estende o horizonte, efetiva cobranças de cartão cuja data chegou (assinaturas) e débitos automáticos vencidos. É idempotente.
+- O dia das séries mensais e maiores é o do início. Quando o início cai num mês curto, a série guarda o dia preferido: um salário do dia 31 que começa em 30/04 cai em 31/05, 30/06 e 31/07, em vez de ficar preso no dia 30. As boas-vindas guardam o dia digitado; nos outros formulários, vale o dia do início. A edição mantém o dia guardado enquanto o início não muda.
+- Na criação, só nascem ocorrências do mês atual em diante: o passado vem dos lançamentos reais. "Repetir" no formulário de lançamento cria a série a partir do lançamento; com data de mês anterior, o lançamento informado é gravado à parte, já ligado à série, para não sumir do saldo e do histórico.
+- Uma rotina diária (no primeiro acesso de cada dia) estende as séries ativas até o horizonte; efetiva os pagamentos de fatura agendados cuja data chegou, nas duas pernas (efetivar só a do cartão quitaria a dívida sem tirar o dinheiro da conta); efetiva as cobranças no cartão cuja data chegou (assinaturas e compras com data futura); e efetiva os débitos automáticos vencidos. É idempotente.
 - `gerada_ate` marca até onde a série foi gerada: excluir uma ocorrência ("pular este mês") não faz ela voltar.
-- Editar a série vale de hoje em diante. Pagos não mudam. Mudança de regra (frequência, início, fim, conta) recria as pendentes futuras; mudança de valor ou descrição as atualiza no lugar.
-- Pausar remove as pendentes futuras (as atrasadas continuam devidas); encerrar define a data final; excluir mantém o que foi pago, desligado da série.
+- As próximas datas que a tela da conta fixa mostra vêm das ocorrências pendentes reais, mesmo movidas ou puladas; só depois de `gerada_ate` entram as datas da regra.
+- Editar a série vale de hoje em diante, e o que foi pago não muda. Mudar valor, descrição, categoria, forma de pagamento ou observações atualiza no lugar as pendentes de hoje em diante. Mudar a regra (frequência, início, fim ou conta) recria as pendentes desde o início do mês atual: a cobrança do mês continua devida (atrasada, se a nova data já passou), e o mês que já tem ocorrência paga não ganha outra. Numa série pausada ou encerrada, a mudança de regra só remove as pendentes de hoje em diante, sem gerar outras. Nas séries semanais e quinzenais, o que conta é o intervalo que começa na ocorrência paga.
+- Pausar remove as pendentes de hoje em diante (as atrasadas continuam devidas); retomar volta a gerar a partir de hoje.
+- Encerrar define a data final e remove o que estava previsto depois dela. Com data final antes de hoje, a série fica encerrada; de hoje em diante, mantém a situação até essa data (ativa, a rotina diária segue gerando as ocorrências que faltam; pausada, continua pausada). Encerrar não estende uma data final já definida; a edição da série faz isso.
+- Excluir mantém o que foi pago, desligado da série.
 - Custo mensal e anual equivalentes: séries mensais e maiores são exatas; semanais e quinzenais usam ano de 365 dias e são marcadas como aproximadas.
+
+Código: `src/dominio/recorrencia.ts` e `src/servidor/casos-de-uso/recorrencias.ts`.
 
 ## Projeção e "livre para gastar"
 
@@ -81,7 +117,11 @@ Compras no cartão nunca entram uma a uma: chegam ao caixa pela fatura.
 
 O saldo considerado é o do **fim de cada dia**: salário e boleto no mesmo dia não geram alerta de saldo negativo.
 
-**Livre para gastar até o fim do mês** = menor saldo projetado entre hoje e o último dia do mês − valor reservado em metas. Um gasto de hoje baixa todos os saldos futuros pelo mesmo valor, então o limite é o dia mais apertado. Subtrair todas as contas do mês do saldo de hoje daria negativo todo início de mês, antes do salário, mesmo quando o salário cai antes dos vencimentos.
+Livre para gastar até o fim do mês = menor saldo projetado entre hoje e o último dia do mês − reservado em metas. Um gasto de hoje baixa todos os saldos futuros pelo mesmo valor, então o limite é o dia mais apertado. Subtrair todas as contas do mês do saldo de hoje daria negativo todo início de mês, antes do salário, mesmo quando o salário cai antes dos vencimentos.
+
+O reservado soma o que está guardado nas metas ativas sem conta ou guardadas numa conta do dia a dia. Meta guardada em investimento não entra: esse dinheiro já está fora do saldo projetado e seria descontado duas vezes.
+
+No painel do mês atual, "Gasto" soma as despesas efetivadas do dia 1º até hoje, pela data da compra, inclusive no cartão. O corte em hoje existe porque as parcelas do cartão já nascem efetivadas com a data de cada mês e contariam antes de acontecer. A comparação com o mês anterior usa o mesmo dia, e os gastos por categoria também param em hoje. "A pagar" soma as despesas pendentes do mês fora das faturas: compras e cobranças no cartão chegam pela fatura.
 
 Certeza de cada movimento: **confirmado** (já aconteceu ou já foi cobrado), **previsto** (cadastrado para o futuro) e **simulado** (hipótese do simulador). Uma fatura com assinaturas ainda não cobradas é marcada como prevista.
 
@@ -89,17 +129,47 @@ Código: `src/dominio/projecao.ts`, `src/servidor/casos-de-uso/projecao.ts` e `p
 
 ## Simulador "E se…?"
 
-Cada hipótese transforma a lista de movimentos e a projeção é refeita no navegador, com as mesmas funções do servidor. Nada é gravado. Hipóteses: gasto ou receita numa data; compra parcelada num cartão (cada parcela no vencimento da sua fatura); cancelar uma conta fixa (no cartão, o valor volta à fatura de cada mês); adiar um movimento previsto. O resultado compara saldo final, menor saldo e primeiro dia negativo. Para registrar de verdade, o simulador abre o formulário normal já preenchido.
+Cada hipótese transforma a lista de movimentos e a projeção é refeita no navegador, com as mesmas funções do servidor. Nada é gravado. Hipóteses: gasto ou receita numa data; compra parcelada num cartão (cada parcela no vencimento da sua fatura); cancelar uma conta fixa (no cartão, o valor é devolvido na fatura de cada mês); atrasar um recebimento previsto. O resultado compara saldo final, menor saldo e primeiro dia negativo. Para registrar de verdade, o simulador abre o formulário normal já preenchido.
 
 ## Metas, orçamentos e dívidas
 
-- **Metas** separam dinheiro sem tirá-lo das contas. Aporte e retirada não são receita nem despesa; o total reservado sai do "livre para gastar". Aporte mensal necessário = o que falta ÷ meses até a data-alvo, contando o atual.
-- **Orçamento** por categoria vale do mês de início em diante até outra definição; "só este mês" grava também o mês seguinte com o valor anterior. Gasto = despesas efetivadas da categoria no mês, em qualquer conta ou cartão, líquidas de estornos. Atenção a partir de 80%; ritmo projeta o gasto do mês corrente pela média diária.
-- **Dívidas** podem ter cronograma (parcelas como despesas pendentes ligadas à dívida) ou não. O saldo devedor mostra de onde veio: quitada, informado pelo credor (menos os pagamentos depois da informação), soma das parcelas em aberto, ou valor original menos pagamentos. Encargos são texto informado, sem cálculo de juros.
+- Metas separam dinheiro sem tirá-lo das contas. Aporte e retirada não são receita nem despesa; nenhum dos dois tem data futura, e a retirada não passa do que está guardado. O guardado em metas sem conta ou em conta do dia a dia sai do "livre para gastar". Aporte mensal necessário = o que falta ÷ meses até a data-alvo, contando o atual.
+- Orçamento por categoria vale do mês de início em diante até outra definição. Um valor permanente substitui as definições dos meses seguintes, inclusive a volta gravada por um "só este mês" anterior. "Só este mês" grava também o mês seguinte com o valor anterior, a não ser que ele já tenha definição própria.
+- Gasto do orçamento = despesas efetivadas da categoria no mês, em qualquer conta ou cartão, líquidas de estornos, inclusive as parcelas do cartão com data mais adiante no mês. Atenção a partir de 80%.
+- O ritmo projeta o fim do mês corrente pela média diária do que foi lançado até hoje e soma uma vez só o que já está lançado depois de hoje, como a parcela do cartão. Sem essa separação, R$ 300 de uma parcela do dia 20 virariam R$ 9.300 no dia 1º. O ritmo aparece a partir do dia 7: antes disso, uma compra isolada vira um múltiplo dela no fim do mês.
+- Dívidas podem ter cronograma (parcelas como despesas pendentes ligadas à dívida) ou não. O saldo devedor mostra de onde veio: quitada, informado pelo credor (menos os pagamentos depois da informação), soma das parcelas em aberto, ou valor original menos pagamentos. Encargos são texto informado, sem cálculo de juros. Quitar marca a data e apaga as parcelas pendentes; um pagamento final, se houver, substitui as que faltavam.
 
 ## Relatórios: competência e caixa
 
-- **Pela data da compra (competência):** despesas na data de cada lançamento, inclusive no cartão, cada parcela no seu mês, estornos abatendo na data deles.
-- **Pelo que saiu da conta (caixa):** o que deixou as contas do dia a dia, isto é, despesas pagas em conta e pagamentos de fatura.
+- Pela data da compra (competência): receitas e despesas na data de cada lançamento, inclusive no cartão, cada parcela no seu mês, estornos abatendo na data deles.
+- Pelo que saiu da conta (caixa): o que entrou e saiu das contas do dia a dia, isto é, receitas, despesas pagas em conta e pagamentos de fatura.
 
 Cada tela diz qual dos dois está mostrando. Os dois nunca são somados.
+
+Receitas e despesas, gastos por categoria e fixos × variáveis contam só o que foi efetivado até hoje. O mês atual para em hoje, porque a parcela do cartão com data futura já está efetivada mas ainda não aconteceu. A renda comprometida olha o mês atual inteiro, pago ou pendente, contra as receitas recebidas ou previstas. As faturas por mês de vencimento incluem as cobranças previstas.
+
+Patrimônio líquido = contas do dia a dia + investimentos − cartões − dívidas, no fim de cada mês, reconstruído do livro com o que foi efetivado até essa data (no mês atual, até hoje). Cada parcelamento no cartão conta inteiro desde a data da compra, como no limite usado. A dívida de cada mês segue o saldo devedor da tela de dívidas com o que se sabia naquele dia, a partir do cadastro; sem cronograma nem saldo informado, é o valor original menos o que foi pago.
+
+Código: `src/servidor/casos-de-uso/relatorios.ts`.
+
+## Calendário
+
+O calendário mostra o que acontece em cada dia do mês nas contas do dia a dia, pago ou pendente. Compras no cartão não aparecem uma a uma: a fatura aparece no vencimento, com o valor em aberto. Transferência sem perna numa conta do dia a dia (entre investimentos, ou de investimento para cartão) não aparece, como na projeção. Entre duas contas do dia a dia, a transferência aparece sem sinal e fica fora dos totais de entrada e saída do dia.
+
+Código: `src/servidor/casos-de-uso/calendario.ts`.
+
+## Importação e exportação
+
+- A importação de OFX ou CSV mostra uma prévia antes de gravar. Cada transação é comparada com os lançamentos da conta, e cada lançamento absorve no máximo uma transação: duas compras iguais no mesmo dia continuam sendo duas. Primeiro casa o FITID; depois data, valor e descrição. Transferência, como um pagamento de fatura já registrado, casa só por data e valor, porque a descrição gravada pelo app não bate com a do banco.
+- Transação que casa com um lançamento efetivado é duplicada e não entra. Se casa com um pendente (uma conta fixa, por exemplo), a importação efetiva o pendente, nas duas pernas se for transferência, em vez de criar outro lançamento.
+- FITID repetido dentro do arquivo é duplicada. FITID igual ao de um lançamento existente, mas com outra data ou outro valor, é outra transação (há banco que numera o FITID por arquivo) e entra sem o FITID.
+- No cartão, crédito (pagamento da fatura ou estorno) fica de fora: o pagamento se registra como transferência da conta que pagou, e o estorno pela própria compra. As compras importadas recebem a fatura pela data.
+- No CSV, a pessoa escolhe as colunas: valor com sinal, ou débito e crédito separados. A opção de inverter o sinal serve para arquivo que traz a saída positiva, como a fatura de cartão de alguns bancos.
+- As transações novas entram efetivadas e num mesmo lote. Desfazer a importação apaga o lote e os estornos ligados a ele; os pendentes que a importação efetivou continuam efetivados.
+- A exportação em JSON traz tudo o que a pessoa cadastrou, sem as tabelas de autenticação. O CSV usa ";" entre colunas, data dd/mm/aaaa e vírgula decimal, para abrir no Excel em português. Na coluna Situação, lançamento no cartão sai como "Fatura de <mês de ano>", já que quem paga é a fatura; os demais saem como pago, recebido, a pagar ou a receber.
+
+Código: `src/servidor/casos-de-uso/dados.ts` e `src/dominio/importacao/`.
+
+## Limites conhecidos
+
+- Quitar uma dívida com cronograma apaga as parcelas pendentes. O patrimônio dos meses anteriores à quitação reconstrói a dívida a partir dessas parcelas e, sem elas, em geral mostra uma dívida menor do que a da época.

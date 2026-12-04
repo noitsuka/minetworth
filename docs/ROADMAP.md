@@ -5,7 +5,7 @@
 1. Configurar Neon, Resend e Vercel conforme [IMPLANTACAO.md](IMPLANTACAO.md) e rodar o checklist de publicação.
 2. Atualizar o Next.js para a release de segurança anunciada para 15/12/2026.
 3. Preencher o responsável e o contato da política de privacidade.
-4. Teste de restauração de backup no Neon.
+4. Testar a restauração de backup no Neon.
 5. Medir Core Web Vitals em produção (LCP, INP e CLS no percentil 75) e registrar em TESTES.md.
 
 ## Depois
