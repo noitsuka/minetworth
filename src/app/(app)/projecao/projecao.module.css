@@ -1,46 +1,3 @@
-.horizontes {
-  margin: calc(var(--espaco-2) * -1) 0 var(--espaco-5);
-}
-
-.horizontes ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espaco-2);
-  padding: 0;
-  list-style: none;
-}
-
-.horizontes a {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--espaco-1);
-  min-height: var(--alvo-minimo);
-  padding: 0 var(--espaco-4);
-  border: 1px solid var(--borda-controle);
-  border-radius: var(--raio-pilula);
-  color: var(--texto-secundario);
-  font-size: var(--tamanho-pequeno);
-  font-weight: 600;
-  text-decoration: none;
-  transition: background-color var(--duracao-curta) var(--curva);
-}
-
-.horizontes a:hover {
-  background: var(--superficie-sutil);
-  color: var(--texto);
-}
-
-.horizontes a[aria-current='page'] {
-  border-color: var(--marca);
-  background: var(--marca-suave);
-  color: var(--texto);
-  font-weight: 750;
-}
-
-.horizontes a[aria-current='page'] .lucide {
-  color: var(--marca);
-}
-
 .grade {
   display: grid;
   gap: var(--espaco-4);
@@ -59,6 +16,10 @@
 
   .principal {
     grid-area: principal;
+  }
+
+  .principal.sozinho {
+    grid-column: 1 / -1;
   }
 
   .meses {
@@ -113,8 +74,9 @@
 
 .indicadores {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
-  gap: var(--espaco-4) var(--espaco-6);
+  /* 8rem põe Entra e Sai lado a lado no celular, e o gráfico sobe para a primeira tela. */
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--espaco-4);
   margin: var(--espaco-5) 0;
 }
 
@@ -180,10 +142,6 @@
 .legendaDaTabela {
   margin-top: var(--espaco-3);
   font-size: var(--tamanho-pequeno);
-  color: var(--texto-terciario);
-}
-
-.semDados {
   color: var(--texto-terciario);
 }
 
@@ -284,30 +242,4 @@
 
 .valores small {
   font-weight: 500;
-}
-
-/* Carregamento: os blocos só aparecem se a espera passar de um instante, para não piscar. */
-.esqueleto {
-  display: grid;
-  gap: var(--espaco-4);
-  animation: surgir var(--duracao-media) var(--curva) var(--duracao-longa) both;
-}
-
-.bloco {
-  border-radius: var(--raio-grande);
-  background: var(--superficie-sutil);
-}
-
-.blocoPrincipal {
-  height: 22rem;
-}
-
-.blocoSecundario {
-  height: 12rem;
-}
-
-@keyframes surgir {
-  from {
-    opacity: 0;
-  }
 }

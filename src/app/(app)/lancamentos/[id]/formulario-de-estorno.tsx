@@ -6,6 +6,7 @@ import { Aviso } from '@/componentes/basicos';
 import { Botao } from '@/componentes/botao';
 import { CampoTexto, CampoValor } from '@/componentes/campos';
 import { Dialogo } from '@/componentes/dialogo';
+import estilosDoDialogo from '@/componentes/dialogo.module.css';
 import { useFocoNoErro } from '@/componentes/foco-no-erro';
 import { textoDoValor } from '@/componentes/valor';
 import type { EstadoDoFormulario } from '../../resultado';
@@ -48,20 +49,27 @@ export function FormularioDeEstorno({
           : 'O valor volta para a conta e reduz o gasto da categoria. A despesa original continua no histórico.'
       }
     >
-      <form ref={formulario} action={acao} className={estilos.estorno} noValidate>
-        {recusado?.erro && (
-          <Aviso tom="alerta" papel="alert">
-            {recusado.erro}
-          </Aviso>
-        )}
-        <input type="hidden" name="id" value={id} />
-        {voltar && <input type="hidden" name="voltar" value={voltar} />}
-        <CampoValor rotulo="Valor estornado" name="valor" valorInicial={maximo} erro={recusado?.campos?.valor} ajuda={`Até ${textoDoValor(maximo)}.`} />
-        <CampoTexto rotulo="Data do estorno" name="data" type="date" defaultValue={recusado?.valores?.data || hoje} erro={recusado?.campos?.data} />
-        <Botao type="submit" disabled={pendente}>
-          {pendente ? 'Registrando…' : 'Registrar estorno'}
-        </Botao>
-      </form>
+      {(fechar) => (
+        <form ref={formulario} action={acao} className={estilos.estorno} noValidate>
+          {recusado?.erro && (
+            <Aviso tom="alerta" papel="alert">
+              {recusado.erro}
+            </Aviso>
+          )}
+          <input type="hidden" name="id" value={id} />
+          {voltar && <input type="hidden" name="voltar" value={voltar} />}
+          <CampoValor rotulo="Valor estornado" name="valor" valorInicial={maximo} erro={recusado?.campos?.valor} ajuda={`Até ${textoDoValor(maximo)}.`} />
+          <CampoTexto rotulo="Data do estorno" name="data" type="date" defaultValue={recusado?.valores?.data || hoje} erro={recusado?.campos?.data} />
+          <div className={estilosDoDialogo.acoes}>
+            <Botao variante="secundario" onClick={fechar}>
+              Cancelar
+            </Botao>
+            <Botao type="submit" disabled={pendente}>
+              {pendente ? 'Registrando…' : 'Registrar estorno'}
+            </Botao>
+          </div>
+        </form>
+      )}
     </Dialogo>
   );
 }

@@ -9,7 +9,8 @@ import { ehContaDoDiaADia, ROTULOS_DOS_TIPOS } from '@/dominio/contas';
 import { faturaParaPagar, listarFaturas, type ResumoDeFatura } from '@/servidor/casos-de-uso/cartoes';
 import { type ContaComSaldo, listarContas } from '@/servidor/casos-de-uso/contas';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
-import { EtiquetaDaFatura, nomeDaFatura, quandoDaFatura } from '../cartoes/fatura';
+import { PagarFatura } from '../cartoes/[id]/pagar-fatura';
+import { contasParaPagar, EtiquetaDaFatura, nomeDaFatura, quandoDaFatura } from '../cartoes/fatura';
 import estilos from './contas.module.css';
 
 export const metadata: Metadata = { title: 'Contas e cartões' };
@@ -37,6 +38,7 @@ export default async function PaginaDeContas() {
   const arquivadas = contas.filter((c) => c.arquivada);
   const soma = (lista: ContaComSaldo[]) => lista.reduce((total, c) => total + c.saldo, 0);
   const totalNasContas = soma(doDiaADia);
+  const paraPagar = contasParaPagar(contas);
 
   const acoes = (
     <>
@@ -77,9 +79,17 @@ export default async function PaginaDeContas() {
             <div className={estilos.coluna}>
               <Secao titulo="Contas do dia a dia" descricao="Saldo de hoje" rotuloId="contas-do-dia-a-dia">
                 {doDiaADia.length === 0 ? (
-                  <p className={estilos.semItens}>
-                    Nenhuma conta do dia a dia. <Link href="/contas/nova">Adicionar conta</Link>
-                  </p>
+                  <Vazio
+                    icone={Wallet}
+                    titulo="Nenhuma conta do dia a dia"
+                    acao={
+                      <LinkDeBotao href="/contas/nova" variante="secundario" pequeno>
+                        Nova conta
+                      </LinkDeBotao>
+                    }
+                  >
+                    É de onde sai o dinheiro do mês: conta corrente, poupança, carteira digital ou dinheiro.
+                  </Vazio>
                 ) : (
                   <>
                     <ul className={estilos.contas}>{doDiaADia.map(linhaDaConta)}</ul>
@@ -101,16 +111,25 @@ export default async function PaginaDeContas() {
               )}
             </div>
 
-            <Secao titulo="Cartões de crédito" descricao="Dívida, limite e faturas" rotuloId="cartoes">
+            <Secao titulo="Cartões de crédito" descricao="O total a pagar inclui as parcelas futuras" rotuloId="cartoes">
               {cartoes.length === 0 ? (
-                <p className={estilos.semItens}>
-                  Nenhum cartão cadastrado. <Link href="/cartoes/novo">Adicionar cartão</Link> para acompanhar faturas, parcelas e limite.
-                </p>
+                <Vazio
+                  icone={CreditCard}
+                  titulo="Nenhum cartão cadastrado"
+                  acao={
+                    <LinkDeBotao href="/cartoes/novo" variante="secundario" pequeno>
+                      Novo cartão
+                    </LinkDeBotao>
+                  }
+                >
+                  Com o cartão cadastrado, o app acompanha faturas, parcelas e limite.
+                </Vazio>
               ) : (
                 <ul className={estilos.cartoes}>
                   {cartoes.map((c) => {
                     const limite = c.cartao?.limite ?? 0;
                     const disponivel = limite - c.limiteUtilizado;
+                    const credito = c.limiteUtilizado === 0 && c.saldo > 0;
                     return (
                       <li key={c.id} className={estilos.cartao}>
                         <div className={estilos.topoDoCartao}>
@@ -118,9 +137,10 @@ export default async function PaginaDeContas() {
                           <h3>
                             <Link href={`/cartoes/${c.id}` as never}>{c.nome}</Link>
                           </h3>
+                          {/* O mesmo total do patrimônio nos relatórios: compras feitas, com as parcelas que ainda vão cair. */}
                           <p className={estilos.divida}>
-                            <small>{c.saldo > 0 ? 'Crédito no cartão' : 'Dívida'}</small>
-                            <Valor centavos={Math.abs(c.saldo)} oculto={oculto} />
+                            <small>{credito ? 'Crédito no cartão' : 'Total a pagar'}</small>
+                            <Valor centavos={credito ? c.saldo : c.limiteUtilizado} oculto={oculto} />
                           </p>
                         </div>
                         <BarraDeProgresso
@@ -130,7 +150,7 @@ export default async function PaginaDeContas() {
                         />
                         <p className={estilos.usoDoLimite}>
                           <span>
-                            Limite usado <Valor centavos={c.limiteUtilizado} oculto={oculto} />
+                            Limite de <Valor centavos={limite} oculto={oculto} />
                           </span>
                           <span className={disponivel < 0 ? estilos.negativo : undefined}>
                             Disponível <Valor centavos={disponivel} oculto={oculto} />
@@ -145,10 +165,23 @@ export default async function PaginaDeContas() {
                                 <span className={estilos.quando}>{quandoDaFatura(f, hoje)}</span>
                               </div>
                               <Valor centavos={f.saldo} oculto={oculto} />
-                              {f.situacao !== 'aberta' && f.saldo > 0 && (
-                                <Link className={estilos.pagar} href={`/cartoes/${c.id}?fatura=${f.fatura}` as never}>
-                                  Pagar<span className="so-leitor"> a {nomeDaFatura(f.fatura, 'nomeDoMes').toLowerCase()} do {c.nome}</span>
-                                </Link>
+                              {f.previsto > 0 && (
+                                <p className={estilos.previstoNaFatura}>
+                                  Inclui <Valor centavos={f.previsto} oculto={oculto} /> de cobranças previstas
+                                </p>
+                              )}
+                              {(f.situacao === 'fechada' || f.situacao === 'vencida') && f.saldo > 0 && (
+                                <div className={estilos.pagar}>
+                                  <PagarFatura
+                                    cartaoId={c.id}
+                                    cartaoNome={c.nome}
+                                    fatura={f.fatura}
+                                    vencimento={f.vencimento}
+                                    saldo={f.saldo}
+                                    contas={paraPagar}
+                                    hoje={hoje}
+                                  />
+                                </div>
                               )}
                             </li>
                           ))}

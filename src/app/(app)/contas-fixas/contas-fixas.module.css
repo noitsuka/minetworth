@@ -2,17 +2,34 @@
 
 .resumo {
   margin-bottom: var(--espaco-5);
+  /* As colunas seguem a largura do cartão, não a da janela: com a barra lateral, o cartão encolhe. */
+  container-type: inline-size;
 }
 
 .indicadores {
   display: grid;
   gap: var(--espaco-5) var(--espaco-8);
+  align-items: start;
 }
 
-@media (min-width: 720px) {
+@container (min-width: 32rem) {
+  .indicadores {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+
+  .indicadores > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* O número em destaque cresce com a janela; abaixo disto ele invade a coluna vizinha. */
+@container (min-width: 56rem) {
   .indicadores {
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.3fr);
-    align-items: start;
+  }
+
+  .indicadores > :last-child {
+    grid-column: auto;
   }
 }
 
@@ -59,51 +76,11 @@
   color: var(--texto-terciario);
 }
 
-/* Lista: filtro por situação */
-
-.filtro {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espaco-2);
-  margin-bottom: var(--espaco-4);
-}
-
-.opcaoDoFiltro {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--espaco-2);
-  min-height: var(--alvo-minimo);
-  padding: 0 var(--espaco-4);
-  border: 1px solid var(--borda-controle);
-  border-radius: var(--raio-pilula);
-  background: var(--superficie);
-  color: var(--texto-secundario);
-  font-size: var(--tamanho-pequeno);
-  font-weight: 650;
-  text-decoration: none;
-  transition: background-color var(--duracao-curta) var(--curva);
-}
-
-.opcaoDoFiltro:hover {
-  background: var(--superficie-sutil);
-  color: var(--texto);
-  text-decoration: none;
-}
-
-.opcaoDoFiltro[aria-current='page'] {
-  border-color: var(--marca);
-  background: var(--marca-suave);
-  color: var(--texto);
-}
-
-.opcaoDoFiltro .lucide {
-  width: 16px;
-  height: 16px;
-  color: var(--marca);
-}
+/* Lista: contagem no filtro por situação (texto secundário: o terciário não chega a 4,5:1 sobre a pílula marcada) */
 
 .contagem {
-  color: var(--texto-terciario);
+  margin-left: var(--espaco-1);
+  color: var(--texto-secundario);
   font-variant-numeric: tabular-nums;
 }
 
@@ -233,6 +210,19 @@
   min-width: 0;
 }
 
+@media (min-width: 1100px) {
+  .detalhes > .numerico {
+    padding-right: var(--espaco-4);
+    text-align: right;
+  }
+}
+
+@media (max-width: 719px) {
+  .redundante {
+    display: none;
+  }
+}
+
 .detalhes dt {
   font-size: var(--tamanho-legenda);
   font-weight: 650;
@@ -250,23 +240,13 @@
   color: var(--texto-secundario);
 }
 
-.semItens {
-  display: grid;
-  justify-items: start;
-  gap: var(--espaco-3);
-  color: var(--texto-terciario);
-}
-
 /* Nova e edição */
 
-.voltar {
-  margin: 0 0 var(--espaco-3) calc(var(--espaco-3) * -1);
-}
-
 .larguraDoFormulario {
-  max-width: 760px;
+  max-width: calc(var(--largura-do-formulario) + 2 * var(--espaco-6));
 }
 
+/* No celular, a situação vem antes do formulário; no desktop, fica ao lado, com as ações embaixo. */
 .grade {
   display: grid;
   gap: var(--espaco-4);
@@ -275,9 +255,58 @@
 @media (min-width: 1100px) {
   .grade {
     grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      'dados resumo'
+      'dados acoes';
     gap: var(--espaco-5);
     align-items: start;
   }
+
+  .resumoDaSerie {
+    grid-area: resumo;
+  }
+
+  .dadosDaSerie {
+    grid-area: dados;
+  }
+
+  .acoesDaSerie {
+    grid-area: acoes;
+  }
+}
+
+.numerosDaSerie {
+  display: grid;
+  gap: var(--espaco-4);
+}
+
+.numerosDaSerie dt {
+  font-size: var(--tamanho-legenda);
+  font-weight: 650;
+  color: var(--texto-terciario);
+}
+
+.numerosDaSerie dd {
+  font-size: var(--tamanho-pequeno);
+  font-weight: 600;
+}
+
+.proximas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-1) var(--espaco-3);
+  padding: 0;
+  list-style: none;
+}
+
+.linkDosLancamentos {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-minimo);
+  margin-top: var(--espaco-2);
+  font-size: var(--tamanho-pequeno);
+  font-weight: 650;
 }
 
 .formulario {
@@ -356,41 +385,4 @@
 .formularioDoDialogo {
   display: grid;
   gap: var(--espaco-4);
-}
-
-/* Carregamento */
-
-.esqueleto {
-  display: block;
-  border-radius: var(--raio-grande);
-  background: var(--superficie-sutil);
-  animation: pulsar 1.6s ease-in-out infinite;
-}
-
-.esqueletoDoTitulo {
-  width: min(16rem, 60%);
-  height: 2.25rem;
-  margin-bottom: var(--espaco-6);
-  border-radius: var(--raio-pequeno);
-}
-
-.esqueletoDoResumo {
-  height: 9rem;
-  margin-bottom: var(--espaco-5);
-}
-
-.esqueletoDaLista {
-  height: 20rem;
-}
-
-@keyframes pulsar {
-  50% {
-    opacity: 0.5;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .esqueleto {
-    animation: none;
-  }
 }

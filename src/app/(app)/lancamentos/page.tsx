@@ -2,7 +2,7 @@ import { ArrowLeftRight, Copy, Pencil, Plus } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { z } from 'zod';
-import { CabecalhoDaPagina, Etiqueta, NavegadorDeMes, PontoDeCor, Vazio } from '@/componentes/basicos';
+import { CabecalhoDaPagina, Etiqueta, NavegadorDeMes, PontoDeCor, Secao, Vazio } from '@/componentes/basicos';
 import { Botao, LinkDeBotao } from '@/componentes/botao';
 import { MenuDeAcoes } from '@/componentes/dialogo';
 import { Valor } from '@/componentes/valor';
@@ -12,8 +12,9 @@ import { listarCategorias } from '@/servidor/casos-de-uso/categorias';
 import { listarContas } from '@/servidor/casos-de-uso/contas';
 import { type LancamentoDetalhado, listarLancamentos } from '@/servidor/casos-de-uso/lancamentos';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
+import { AcaoComErro } from './acao-com-erro';
 import { duplicar } from './acoes';
-import { marcarComoEfetivado, marcarComoPendente } from './acoes-rapidas';
+import { alternarEfetivado } from './acoes-rapidas';
 import estilos from './lancamentos.module.css';
 
 export const metadata: Metadata = { title: 'Lançamentos' };
@@ -161,19 +162,21 @@ export default async function PaginaDeLancamentos({ searchParams }: { searchPara
       )}
 
       {lancamentos.length === 0 ? (
-        <Vazio
-          icone={ArrowLeftRight}
-          titulo={filtrando ? 'Nenhum lançamento com esses filtros' : `Nenhum lançamento em ${formatarMes(mes)}`}
-          acao={
-            filtrando ? (
-              <LinkDeBotao href={voltar as never} variante="secundario">Limpar filtros</LinkDeBotao>
-            ) : (
-              <LinkDeBotao href="/lancamentos/novo">Registrar um lançamento</LinkDeBotao>
-            )
-          }
-        >
-          {filtrando ? 'Tente outro termo ou tire algum filtro.' : 'Despesas, receitas e transferências deste mês aparecem aqui, agrupadas por dia.'}
-        </Vazio>
+        <Secao>
+          <Vazio
+            icone={ArrowLeftRight}
+            titulo={filtrando ? 'Nenhum lançamento com esses filtros' : `Nenhum lançamento em ${formatarMes(mes)}`}
+            acao={
+              filtrando ? (
+                <LinkDeBotao href={voltar as never} variante="secundario">Limpar filtros</LinkDeBotao>
+              ) : (
+                <LinkDeBotao href="/lancamentos/novo">Registrar um lançamento</LinkDeBotao>
+              )
+            }
+          >
+            {filtrando ? 'Tente outro termo ou tire algum filtro.' : 'Despesas, receitas e transferências deste mês aparecem aqui, agrupadas por dia.'}
+          </Vazio>
+        </Secao>
       ) : (
         <ol className={estilos.dias}>
           {[...porDia.entries()].map(([data, doDia]) => {
@@ -201,18 +204,16 @@ export default async function PaginaDeLancamentos({ searchParams }: { searchPara
                           <Pencil aria-hidden /> Editar ou excluir
                         </Link>
                         {!l.fatura && l.tipo !== 'ajuste' && (
-                          <form action={l.efetivado ? marcarComoPendente : marcarComoEfetivado}>
-                            <input type="hidden" name="id" value={l.id} />
+                          <AcaoComErro acao={alternarEfetivado} campos={{ id: l.id, efetivado: l.efetivado ? 'nao' : 'sim' }}>
                             <button type="submit">{l.efetivado ? 'Marcar como pendente' : l.valor > 0 ? 'Marcar como recebido' : 'Marcar como pago'}</button>
-                          </form>
+                          </AcaoComErro>
                         )}
                         {(l.tipo === 'receita' || l.tipo === 'despesa') && (
-                          <form action={duplicar}>
-                            <input type="hidden" name="id" value={l.id} />
+                          <AcaoComErro acao={duplicar} campos={{ id: l.id }}>
                             <button type="submit">
                               <Copy aria-hidden /> Duplicar para hoje
                             </button>
-                          </form>
+                          </AcaoComErro>
                         )}
                       </MenuDeAcoes>
                     </li>

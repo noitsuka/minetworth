@@ -29,6 +29,13 @@
       "when": 1796352214034,
       "tag": "0003_meta_guardada_em_conta",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796355036001,
+      "tag": "0004_dia_preferido_da_serie",
+      "breakpoints": true
     }
   ]
 }

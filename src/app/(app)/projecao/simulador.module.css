@@ -8,6 +8,62 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
+
+  /* O resultado acompanha a rolagem enquanto a pessoa edita a 3ª ou a 4ª hipótese. */
+  .colunas > :last-child {
+    position: sticky;
+    top: var(--espaco-4);
+  }
+}
+
+/* Abaixo de 900 px o resultado vem depois de todas as hipóteses: este resumo fica no topo da tela durante a edição. */
+.resumoFixo {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  justify-items: start;
+  gap: var(--espaco-1);
+  margin-top: var(--espaco-5);
+  padding-block: var(--espaco-3);
+  border-bottom: 1px solid var(--borda);
+  background: var(--superficie);
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-secundario);
+  font-variant-numeric: tabular-nums;
+}
+
+.resumoFixo strong {
+  color: var(--texto);
+  font-weight: 750;
+}
+
+.resumoFixo .negativo {
+  color: var(--alerta);
+}
+
+@media (min-width: 900px) {
+  .resumoFixo {
+    display: none;
+  }
+}
+
+/* Quem volta com Shift+Tab rola o campo para o topo da tela: o recuo o deixa abaixo do resumo.
+   Fica na página, e não no campo, porque o campo de data rola até o trecho focado (dia, mês, ano), que ignora a scroll-margin do campo. */
+@media (max-width: 899px) {
+  :global(html):has(.resumoFixo) {
+    scroll-padding-top: 8rem;
+  }
+}
+
+/* A linha do resumo já separa a primeira hipótese dos botões. */
+.resumoFixo + .lista > :first-child > .hipotese {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.incompletas {
+  margin-bottom: var(--espaco-3);
 }
 
 .subtitulo {
@@ -33,20 +89,19 @@
 
 .lista {
   display: grid;
-  gap: var(--espaco-3);
+  gap: var(--espaco-5);
   margin-top: var(--espaco-5);
   padding: 0;
   list-style: none;
 }
 
+/* Separadas por linhas, não por cartões: o simulador já é um cartão. */
 .hipotese {
   container-type: inline-size;
   display: grid;
   gap: var(--espaco-4);
-  padding: var(--espaco-3) var(--espaco-4) var(--espaco-4);
-  border: 1px solid var(--borda);
-  border-radius: var(--raio);
-  background: var(--superficie-sutil);
+  padding-top: var(--espaco-4);
+  border-top: 1px solid var(--borda);
   transition:
     opacity var(--duracao-media) var(--curva),
     translate var(--duracao-media) var(--curva);

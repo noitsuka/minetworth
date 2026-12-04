@@ -67,7 +67,7 @@ export async function listarFaturas(
       const devido = l.total - l.pago - creditoAnterior;
       credito = devido < 0 && i < ordenadas.length - 1 ? -devido : 0;
       const saldo = credito > 0 ? 0 : devido;
-      return { ...l, fatura: l.fatura!, ...datas, creditoAnterior, saldo, situacao: situacaoDaFatura(datas, saldo, hoje) };
+      return { ...l, fatura: l.fatura!, ...datas, creditoAnterior, saldo, situacao: situacaoDaFatura(c.cartao, l.fatura!, saldo, hoje) };
     })
     .filter((f) => (!periodo.desde || f.fatura >= periodo.desde) && (!periodo.ate || f.fatura <= periodo.ate));
 }
@@ -172,7 +172,9 @@ export async function levarSaldoParaProximaFatura(escopo: Escopo, cartaoId: stri
   const { tx, usuarioId, hoje } = escopo;
   const [resumo] = await listarFaturas(escopo, cartaoId, { desde: fatura, ate: fatura });
   if (!resumo || resumo.saldo <= 0) throw new ErroDeNegocio('Essa fatura não tem saldo em aberto.');
-  if (resumo.situacao === 'aberta') throw new ErroDeNegocio('A fatura ainda está aberta; o saldo já vai para o pagamento dela.');
+  if (resumo.situacao === 'aberta' || resumo.situacao === 'futura') {
+    throw new ErroDeNegocio('A fatura ainda não fechou; o saldo já vai para o pagamento dela.');
+  }
 
   const proxima = adicionarMeses(fatura, 1);
   const nome = (f: string) => formatarMes(mesDaData(f), 'nomeDoMes');

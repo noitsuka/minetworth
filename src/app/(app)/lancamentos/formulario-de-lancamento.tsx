@@ -43,6 +43,8 @@ export interface LancamentoEmEdicao {
   parcela: number | null;
   totalDeParcelas: number | null;
   ehEstorno: boolean;
+  /** As contas dos dois lados; com fatura, é o pagamento dela, e o cartão não muda. */
+  transferencia: { origemId: string; destinoId: string; fatura: string | null } | null;
 }
 
 type Tipo = 'despesa' | 'receita' | 'transferencia';
@@ -95,6 +97,8 @@ export function FormularioDeLancamento({
   const ehCartao = Boolean(conta?.ciclo);
   const ehAjuste = edicao?.tipo === 'ajuste';
   const ehTransferencia = tipo === 'transferencia';
+  // No pagamento de fatura, a data decide se já foi feito, e o cartão fica: só a origem muda.
+  const pagamentoEmEdicao = edicao?.transferencia?.fatura ? edicao.transferencia : null;
   const categoriasDoTipo = categorias.filter((c) => c.tipo === (tipo === 'receita' ? 'receita' : 'despesa'));
   const faturaCalculada = conta?.ciclo ? faturaDaCompra(conta.ciclo, data) : null;
   const opcoesDeFatura = faturaCalculada ? [-1, 0, 1, 2].map((d) => adicionarMeses(faturaCalculada, d)) : [];
@@ -104,6 +108,11 @@ export function FormularioDeLancamento({
   const origemPadrao = contas.find((c) => !c.ciclo)?.id;
   const efetivadoPadrao = (padrao: boolean) => (anterior && anterior.data === data ? anterior.efetivado === 'on' : padrao);
   const valorDasParcelas = valorDigitado && parcelas > 1 ? distribuirParcelas(valorDigitado, parcelas) : null;
+  // "10 de jan", e com o ano só quando não é o corrente.
+  const vencimento = (fatura: string) => {
+    const dia = datasDaFatura(conta!.ciclo!, fatura).vencimento;
+    return `${formatarData(dia, 'diaMes')}${dia.slice(0, 4) === hoje.slice(0, 4) ? '' : ` de ${dia.slice(0, 4)}`}`;
+  };
 
   const rotuloDoBotao = edicao
     ? 'Salvar alterações'
@@ -126,6 +135,7 @@ export function FormularioDeLancamento({
         </Aviso>
       )}
       {edicao && <input type="hidden" name="id" value={edicao.id} />}
+      {edicao && (ehTransferencia || ehAjuste || edicao.ehEstorno) && <input type="hidden" name="contaId" value={edicao.contaId} />}
       {ehAjuste && <input type="hidden" name="ajuste" value="on" />}
       {voltar && <input type="hidden" name="voltar" value={voltar} />}
       <input type="hidden" name="tipo" value={tipo} />
@@ -177,10 +187,15 @@ export function FormularioDeLancamento({
           </div>
         </div>
 
-        {edicao && (ehTransferencia || ehAjuste) ? (
-          <input type="hidden" name="contaId" value={edicao.contaId} />
-        ) : ehTransferencia ? (
-          <CampoSelecao key={chave('origemId')} rotulo="De" name="origemId" defaultValue={anterior?.origemId ?? origemPadrao} erro={erro('origemId')}>
+        {/* O estorno fica na conta da compra. */}
+        {ehAjuste || edicao?.ehEstorno ? null : ehTransferencia ? (
+          <CampoSelecao
+            key={chave('origemId')}
+            rotulo="De"
+            name="origemId"
+            defaultValue={anterior?.origemId ?? edicao?.transferencia?.origemId ?? origemPadrao}
+            erro={erro('origemId')}
+          >
             {contas.filter((c) => !c.ciclo).map(opcao)}
           </CampoSelecao>
         ) : (
@@ -198,10 +213,10 @@ export function FormularioDeLancamento({
         )}
       </div>
 
-      {ehTransferencia && edicao ? (
+      {pagamentoEmEdicao ? (
         <>
-          <p className={estilos.nota}>Para trocar as contas de uma transferência, exclua e registre de novo.</p>
-          <CaixaDeMarcacao name="efetivado" rotulo="Já foi feita" defaultChecked={efetivadoPadrao(edicao.efetivado)} />
+          <input type="hidden" name="destinoId" value={pagamentoEmEdicao.destinoId} />
+          <p className={estilos.nota}>O cartão e a fatura deste pagamento não mudam. Para pagar outro cartão, exclua e registre de novo.</p>
         </>
       ) : ehTransferencia ? (
         <>
@@ -209,18 +224,24 @@ export function FormularioDeLancamento({
             key={chave('destinoId')}
             rotulo="Para"
             name="destinoId"
-            defaultValue={anterior?.destinoId ?? contas.find((c) => c.id !== origemPadrao)?.id}
+            defaultValue={anterior?.destinoId ?? edicao?.transferencia?.destinoId ?? contas.find((c) => c.id !== origemPadrao)?.id}
             erro={erro('destinoId')}
-            ajuda="Escolher um cartão registra o pagamento da fatura em aberto mais antiga."
+            ajuda={edicao ? undefined : 'Escolher um cartão registra o pagamento da fatura em aberto mais antiga.'}
           >
-            {contas.map((c) => (
+            {/* Na edição, transferência comum não vira pagamento de fatura. */}
+            {(edicao ? contas.filter((c) => !c.ciclo) : contas).map((c) => (
               <option key={c.id} value={c.id}>
                 {c.nome}
                 {c.ciclo ? ' (pagar fatura)' : ''}
               </option>
             ))}
           </CampoSelecao>
-          <CaixaDeMarcacao name="efetivado" rotulo="Já foi feita" defaultChecked={efetivadoPadrao(data <= hoje)} key={`transferencia-${data <= hoje}`} />
+          <CaixaDeMarcacao
+            name="efetivado"
+            rotulo="Já foi feita"
+            defaultChecked={efetivadoPadrao(edicao ? edicao.efetivado : data <= hoje)}
+            key={`transferencia-${data <= hoje}`}
+          />
         </>
       ) : (
         !ehAjuste && (
@@ -247,11 +268,11 @@ export function FormularioDeLancamento({
                 name="fatura"
                 defaultValue={faturaPadrao ?? undefined}
                 erro={erro('fatura')}
-                ajuda={`Pela data, a compra entra na fatura de ${nomeDoMes(faturaCalculada)}, que vence em ${formatarData(datasDaFatura(conta!.ciclo!, faturaCalculada).vencimento)}.`}
+                ajuda={`Pela data, a compra entra na fatura de ${nomeDoMes(faturaCalculada)}, que vence em ${vencimento(faturaCalculada)}.`}
               >
                 {opcoesDeFatura.map((f) => (
                   <option key={f} value={f}>
-                    Fatura de {nomeDoMes(f)} (vence {formatarData(datasDaFatura(conta!.ciclo!, f).vencimento, 'diaMes')})
+                    Fatura de {nomeDoMes(f)} (vence {vencimento(f)})
                   </option>
                 ))}
               </CampoSelecao>

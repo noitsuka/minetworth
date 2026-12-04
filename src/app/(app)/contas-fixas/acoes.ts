@@ -15,7 +15,8 @@ import {
   pausarRecorrencia,
   retomarRecorrencia,
 } from '@/servidor/casos-de-uso/recorrencias';
-import { noEscopoDoUsuario } from '@/servidor/sessao';
+import { limitarEscritas } from '@/servidor/limite-de-taxa';
+import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { lerFormulario, zData, zId, zMarcado, zTexto, zTextoOpcional, zValor } from '@/servidor/validacao';
 import { type EstadoDoFormulario, falha } from '../resultado';
 
@@ -39,6 +40,7 @@ const zContaFixa = z.object({
 export async function criarContaFixa(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
   const campos = lerFormulario(dados);
   try {
+    await limitarEscritas((await obterContexto()).usuarioId);
     const { jaPaguei, ...serie } = zContaFixa.extend({ jaPaguei: zMarcado }).parse(campos);
     await noEscopoDoUsuario((escopo) => criarRecorrencia(escopo, { ...serie, primeiraJaEfetivada: jaPaguei }));
   } catch (erro) {
@@ -51,6 +53,7 @@ export async function criarContaFixa(_: EstadoDoFormulario, dados: FormData): Pr
 export async function salvarContaFixa(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
   const campos = lerFormulario(dados);
   try {
+    await limitarEscritas((await obterContexto()).usuarioId);
     const { id, ...serie } = zContaFixa.extend({ id: zId }).parse(campos);
     await noEscopoDoUsuario((escopo) => editarRecorrencia(escopo, id, serie));
   } catch (erro) {
@@ -63,6 +66,7 @@ export async function salvarContaFixa(_: EstadoDoFormulario, dados: FormData): P
 /** Ações de um botão só: o formulário manda o id, e o caso de uso confere que a série é do usuário da sessão. */
 async function aplicar(dados: FormData, operacao: (escopo: Escopo, id: string) => Promise<void>, destino: Route): Promise<EstadoDoFormulario> {
   try {
+    await limitarEscritas((await obterContexto()).usuarioId);
     const id = zId.parse(dados.get('id'));
     await noEscopoDoUsuario((escopo) => operacao(escopo, id));
   } catch (erro) {
@@ -86,12 +90,18 @@ export async function excluirContaFixa(_: EstadoDoFormulario, dados: FormData): 
 
 export async function encerrarContaFixa(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
   const campos = lerFormulario(dados);
+  let encerrada: boolean;
   try {
+    await limitarEscritas((await obterContexto()).usuarioId);
     const { id, fim } = z.object({ id: zId, fim: zData }).parse(campos);
-    await noEscopoDoUsuario((escopo) => encerrarRecorrencia(escopo, id, fim));
+    encerrada = await noEscopoDoUsuario(async (escopo) => {
+      await encerrarRecorrencia(escopo, id, fim);
+      return fim < escopo.hoje;
+    });
   } catch (erro) {
     return falha(erro, campos);
   }
   revalidatePath('/', 'layout');
-  redirect('/contas-fixas?aviso=serie-encerrada');
+  // Com data final de hoje em diante, a série não muda de situação até lá (ativa ou pausada).
+  redirect(`/contas-fixas?aviso=${encerrada ? 'serie-encerrada' : 'serie-com-data-final'}`);
 }

@@ -101,21 +101,25 @@ export async function registrar(_: EstadoDoFormulario, dados: FormData): Promise
   redirect(para as never);
 }
 
-const zEdicao = z.object({
-  id: zId,
-  valor: z.string(),
-  descricao: zTexto(120),
-  data: zData,
-  contaId: zId,
-  categoriaId: opcional(zId),
-  efetivado: zMarcado,
-  formaDePagamento: opcional(z.enum(FORMAS_DE_PAGAMENTO)),
-  fatura: opcional(zFatura),
-  observacoes: zTextoOpcional(500),
-  etiquetas: zEtiquetas,
-  aplicarAsProximas: zMarcado,
-  ajuste: zMarcado,
-});
+const zEdicao = z
+  .object({
+    id: zId,
+    valor: z.string(),
+    descricao: zTexto(120),
+    data: zData,
+    contaId: zId,
+    categoriaId: opcional(zId),
+    efetivado: zMarcado,
+    formaDePagamento: opcional(z.enum(FORMAS_DE_PAGAMENTO)),
+    fatura: opcional(zFatura),
+    observacoes: zTextoOpcional(500),
+    etiquetas: zEtiquetas,
+    aplicarAsProximas: zMarcado,
+    ajuste: zMarcado,
+    origemId: opcional(zId),
+    destinoId: opcional(zId),
+  })
+  .refine((e) => !e.origemId || e.origemId !== e.destinoId, { message: 'Escolha uma conta diferente da origem.', path: ['destinoId'] });
 
 export async function salvar(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
   const campos = lerFormulario(dados);
@@ -136,20 +140,31 @@ export async function salvar(_: EstadoDoFormulario, dados: FormData): Promise<Es
   redirect(para as never);
 }
 
-export async function excluir(dados: FormData): Promise<void> {
-  const { id, alcance, voltar } = z
-    .object({ id: zId, alcance: z.enum(['este', 'parcelamento']).default('este'), voltar: z.string().optional() })
-    .parse(lerFormulario(dados));
-  await limitarEscritas((await obterContexto()).usuarioId);
-  await noEscopoDoUsuario((escopo) => excluirLancamento(escopo, id, alcance));
+export async function excluir(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  let para: string;
+  try {
+    const { id, alcance, voltar } = z
+      .object({ id: zId, alcance: z.enum(['este', 'parcelamento']).default('este'), voltar: z.string().optional() })
+      .parse(lerFormulario(dados));
+    await limitarEscritas((await obterContexto()).usuarioId);
+    await noEscopoDoUsuario((escopo) => excluirLancamento(escopo, id, alcance));
+    para = destino(voltar, '/lancamentos', 'lancamento-excluido');
+  } catch (erro) {
+    return falha(erro);
+  }
   revalidatePath('/', 'layout');
-  redirect(destino(voltar, '/lancamentos', 'lancamento-excluido') as never);
+  redirect(para as never);
 }
 
-export async function duplicar(dados: FormData): Promise<void> {
-  const id = zId.parse(dados.get('id'));
-  await limitarEscritas((await obterContexto()).usuarioId);
-  const novo = await noEscopoDoUsuario((escopo) => duplicarLancamento(escopo, id));
+export async function duplicar(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  let novo: string;
+  try {
+    const id = zId.parse(dados.get('id'));
+    await limitarEscritas((await obterContexto()).usuarioId);
+    novo = await noEscopoDoUsuario((escopo) => duplicarLancamento(escopo, id));
+  } catch (erro) {
+    return falha(erro);
+  }
   revalidatePath('/', 'layout');
   redirect(`/lancamentos/${novo}?aviso=lancamento-salvo` as never);
 }

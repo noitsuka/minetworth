@@ -22,7 +22,7 @@ import {
 } from './esquemas';
 
 /*
- * As ações de formulário devolvem o erro ao próprio formulário; no sucesso, todas
+ * Todas as ações devolvem o erro ao próprio formulário ou diálogo; no sucesso, todas
  * redirecionam com um aviso. A revalidação é do app inteiro: metas mudam o livre para
  * gastar do painel, e dívidas criam e apagam lançamentos. Toda gravação passa antes pelo
  * limite por usuário, fora da transação.
@@ -51,10 +51,16 @@ export async function salvarOrcamento(_: EstadoDoFormulario, dados: FormData): P
   redirect(`/planejamento?mes=${mes}&aviso=orcamento-salvo`);
 }
 
-export async function removerOrcamento(dados: FormData): Promise<void> {
-  const { categoriaId, mes } = esquemaDaRemocaoDoOrcamento.parse(lerFormulario(dados));
-  await limitar();
-  await noEscopoDoUsuario((escopo) => orcamentos.removerOrcamento(escopo, categoriaId, mes));
+export async function removerOrcamento(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  let mes: string;
+  try {
+    const entrada = esquemaDaRemocaoDoOrcamento.parse(lerFormulario(dados));
+    mes = entrada.mes;
+    await limitar();
+    await noEscopoDoUsuario((escopo) => orcamentos.removerOrcamento(escopo, entrada.categoriaId, entrada.mes));
+  } catch (erro) {
+    return falha(erro);
+  }
   revalidatePath('/', 'layout');
   redirect(`/planejamento?mes=${mes}&aviso=orcamento-removido`);
 }
@@ -96,19 +102,27 @@ export async function movimentarMeta(_: EstadoDoFormulario, dados: FormData): Pr
 }
 
 /** Concluir, arquivar e reativar. Só metas ativas contam como dinheiro reservado. */
-export async function alterarSituacaoDaMeta(dados: FormData): Promise<void> {
-  const { metaId, situacao } = esquemaDaSituacao.parse(lerFormulario(dados));
-  await limitar();
-  const alterar = { ativa: metas.reativarMeta, concluida: metas.concluirMeta, arquivada: metas.arquivarMeta }[situacao];
-  await noEscopoDoUsuario((escopo) => alterar(escopo, metaId));
+export async function alterarSituacaoDaMeta(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  try {
+    const { metaId, situacao } = esquemaDaSituacao.parse(lerFormulario(dados));
+    await limitar();
+    const alterar = { ativa: metas.reativarMeta, concluida: metas.concluirMeta, arquivada: metas.arquivarMeta }[situacao];
+    await noEscopoDoUsuario((escopo) => alterar(escopo, metaId));
+  } catch (erro) {
+    return falha(erro);
+  }
   revalidatePath('/', 'layout');
   redirect('/planejamento/metas?aviso=meta-salva');
 }
 
-export async function excluirMeta(dados: FormData): Promise<void> {
-  const metaId = zId.parse(dados.get('metaId'));
-  await limitar();
-  await noEscopoDoUsuario((escopo) => metas.excluirMeta(escopo, metaId));
+export async function excluirMeta(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  try {
+    const metaId = zId.parse(dados.get('metaId'));
+    await limitar();
+    await noEscopoDoUsuario((escopo) => metas.excluirMeta(escopo, metaId));
+  } catch (erro) {
+    return falha(erro);
+  }
   revalidatePath('/', 'layout');
   redirect('/planejamento/metas?aviso=meta-excluida');
 }
@@ -169,10 +183,14 @@ export async function quitarDivida(_: EstadoDoFormulario, dados: FormData): Prom
   redirect('/planejamento/dividas?aviso=divida-quitada');
 }
 
-export async function excluirDivida(dados: FormData): Promise<void> {
-  const dividaId = zId.parse(dados.get('dividaId'));
-  await limitar();
-  await noEscopoDoUsuario((escopo) => dividas.excluirDivida(escopo, dividaId));
+export async function excluirDivida(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  try {
+    const dividaId = zId.parse(dados.get('dividaId'));
+    await limitar();
+    await noEscopoDoUsuario((escopo) => dividas.excluirDivida(escopo, dividaId));
+  } catch (erro) {
+    return falha(erro);
+  }
   revalidatePath('/', 'layout');
   redirect('/planejamento/dividas?aviso=divida-excluida');
 }

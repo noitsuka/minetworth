@@ -1,12 +1,10 @@
 .formulario {
   display: grid;
   gap: var(--espaco-4);
-  max-width: 640px;
 }
 
-/* O cartão acompanha a coluna de 640 px do formulário, com o respiro interno da seção. */
 .cartaoDoFormulario {
-  max-width: calc(640px + 2 * var(--espaco-6));
+  max-width: calc(var(--largura-do-formulario) + 2 * var(--espaco-6));
 }
 
 .duplo {
@@ -271,4 +269,20 @@
 .estorno {
   display: grid;
   gap: var(--espaco-4);
+}
+
+.erroDaAcao {
+  display: flex;
+  gap: var(--espaco-2);
+  align-items: flex-start;
+  max-width: 18rem;
+  padding: var(--espaco-2) var(--espaco-3);
+  color: var(--alerta);
+  font-size: var(--tamanho-pequeno);
+  font-weight: 600;
+}
+
+.erroDaAcao svg {
+  flex: none;
+  margin-top: 2px;
 }

@@ -10,6 +10,7 @@ import estilosDoDialogo from '@/componentes/dialogo.module.css';
 import { useFocoNoErro } from '@/componentes/foco-no-erro';
 import { CORES, type Cor, ROTULOS_DAS_CORES } from '@/dominio/categorias';
 import { lerRetorno } from '../../contas/formulario-de-conta';
+import type { CodigoDeAviso } from '../../aviso-da-acao';
 import type { EstadoDoFormulario } from '../../resultado';
 import estilos from '../configuracoes.module.css';
 import { alternarArquivamento, criar, excluir, salvar } from './acoes';
@@ -53,6 +54,15 @@ export function NovaCategoria() {
   );
 }
 
+/**
+ * Sem redirecionar, a tela não remonta e a folha pode fechar sozinha; o aviso vai para a URL,
+ * onde AvisoDaAcao o mostra como depois de um redirecionamento.
+ */
+function avisar(codigo: CodigoDeAviso) {
+  const url = new URL(window.location.href);
+  url.searchParams.set('aviso', codigo);
+  window.history.replaceState(null, '', url);
+}
 
 /** Menu de uma categoria: editar, arquivar ou reativar e, se nada a usa, excluir. */
 export function AcoesDaCategoria({
@@ -64,13 +74,12 @@ export function AcoesDaCategoria({
 }) {
   const [aberta, setAberta] = useState<'edicao' | 'exclusao' | null>(null);
   const botaoDoMenu = useRef<HTMLButtonElement>(null);
-  const [estadoDaEdicao, salvarEdicao, salvando] = useActionState(salvar, null);
-  const [estadoDaExclusao, confirmarExclusao, excluindo] = useActionState(excluir, null);
-  const edicao = lerRetorno(estadoDaEdicao);
-  const exclusao = lerRetorno(estadoDaExclusao);
-  const formularioDaEdicao = useFocoNoErro(estadoDaEdicao, recusado(estadoDaEdicao));
-  const formularioDaExclusao = useFocoNoErro(estadoDaExclusao, recusado(estadoDaExclusao));
-  const corDaEdicao = (edicao.anterior('cor') as Cor | undefined) ?? cor;
+  const [estadoDoArquivamento, arquivar] = useActionState(async (anterior: EstadoDoFormulario, dados: FormData) => {
+    const resultado = await alternarArquivamento(anterior, dados);
+    if (resultado?.ok) avisar('categoria-salva');
+    return resultado;
+  }, null);
+  const recusaDoArquivamento = lerRetorno(estadoDoArquivamento).erroGeral;
   // O item que abriu o diálogo ficou no menu já fechado: o foco volta para o botão do menu.
   const aoFechar = () => {
     setAberta(null);
@@ -84,7 +93,7 @@ export function AcoesDaCategoria({
           <Pencil aria-hidden />
           Editar
         </button>
-        <form action={alternarArquivamento}>
+        <form action={arquivar}>
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="arquivada" value={arquivada ? 'nao' : 'sim'} />
           <button type="submit">
@@ -98,47 +107,70 @@ export function AcoesDaCategoria({
             Excluir
           </button>
         )}
+        {recusaDoArquivamento && <div className={estilos.recusaNoMenu}>{recusaDoArquivamento}</div>}
       </MenuDeAcoes>
 
+      {/* Cada formulário vive dentro da folha: ao reabrir, começa sem o erro e os valores do envio anterior. */}
       {aberta === 'edicao' && (
         <Folha titulo={`Editar ${nome}`} aoFechar={aoFechar}>
-          {(fechar) => (
-            <form ref={formularioDaEdicao} action={salvarEdicao} className={estilos.formulario}>
-              {edicao.erroGeral}
-              <input type="hidden" name="id" value={id} />
-              <CampoTexto rotulo="Nome" name="nome" defaultValue={edicao.anterior('nome') ?? nome} maxLength={40} erro={edicao.erro('nome')} />
-              <GrupoDeOpcoes<Cor> key={`cor:${corDaEdicao}`} legenda="Cor" name="cor" valor={corDaEdicao} opcoes={OPCOES_DE_COR} />
-              <div className={estilosDoDialogo.acoes}>
-                <Botao variante="secundario" onClick={fechar}>
-                  Cancelar
-                </Botao>
-                <Botao type="submit" disabled={salvando}>
-                  {salvando ? 'Salvando…' : 'Salvar'}
-                </Botao>
-              </div>
-            </form>
-          )}
+          {(fechar) => <EdicaoDaCategoria id={id} nome={nome} cor={cor} fechar={fechar} />}
         </Folha>
       )}
 
       {aberta === 'exclusao' && (
         <Folha titulo={`Excluir ${nome}?`} descricao="Nenhum lançamento ou conta fixa usa esta categoria. Se ela tiver orçamento, ele também sai." aoFechar={aoFechar}>
-          {(fechar) => (
-            <form ref={formularioDaExclusao} action={confirmarExclusao} className={estilos.formulario}>
-              {exclusao.erroGeral}
-              <input type="hidden" name="id" value={id} />
-              <div className={estilosDoDialogo.acoes}>
-                <Botao variante="secundario" onClick={fechar}>
-                  Cancelar
-                </Botao>
-                <Botao type="submit" variante="perigo" disabled={excluindo}>
-                  {excluindo ? 'Excluindo…' : 'Excluir'}
-                </Botao>
-              </div>
-            </form>
-          )}
+          {(fechar) => <ExclusaoDaCategoria id={id} fechar={fechar} />}
         </Folha>
       )}
     </>
+  );
+}
+
+function EdicaoDaCategoria({ id, nome, cor, fechar }: { id: string; nome: string; cor: Cor; fechar: () => void }) {
+  const [estado, acao, salvando] = useActionState(async (anterior: EstadoDoFormulario, dados: FormData) => {
+    const resultado = await salvar(anterior, dados);
+    if (resultado?.ok) {
+      avisar('categoria-salva');
+      fechar();
+    }
+    return resultado;
+  }, null);
+  const { erroGeral, erro, anterior } = lerRetorno(estado);
+  const formulario = useFocoNoErro(estado, recusado(estado));
+  const corEscolhida = (anterior('cor') as Cor | undefined) ?? cor;
+  return (
+    <form ref={formulario} action={acao} className={estilos.formulario}>
+      {erroGeral}
+      <input type="hidden" name="id" value={id} />
+      <CampoTexto rotulo="Nome" name="nome" defaultValue={anterior('nome') ?? nome} maxLength={40} erro={erro('nome')} />
+      <GrupoDeOpcoes<Cor> key={`cor:${corEscolhida}`} legenda="Cor" name="cor" valor={corEscolhida} opcoes={OPCOES_DE_COR} />
+      <div className={estilosDoDialogo.acoes}>
+        <Botao variante="secundario" onClick={fechar}>
+          Cancelar
+        </Botao>
+        <Botao type="submit" disabled={salvando}>
+          {salvando ? 'Salvando…' : 'Salvar'}
+        </Botao>
+      </div>
+    </form>
+  );
+}
+
+function ExclusaoDaCategoria({ id, fechar }: { id: string; fechar: () => void }) {
+  const [estado, acao, excluindo] = useActionState(excluir, null);
+  const formulario = useFocoNoErro(estado, recusado(estado));
+  return (
+    <form ref={formulario} action={acao} className={estilos.formulario}>
+      {lerRetorno(estado).erroGeral}
+      <input type="hidden" name="id" value={id} />
+      <div className={estilosDoDialogo.acoes}>
+        <Botao variante="secundario" onClick={fechar}>
+          Cancelar
+        </Botao>
+        <Botao type="submit" variante="perigo" disabled={excluindo}>
+          {excluindo ? 'Excluindo…' : 'Excluir'}
+        </Botao>
+      </div>
+    </form>
   );
 }

@@ -79,8 +79,17 @@ export type Montagem = { ok: true; hipotese: Hipotese } | { ok: false; campo: Ca
 
 const falha = (campo: Campo, mensagem: string): Montagem => ({ ok: false, campo, mensagem });
 
+/** "6 de dez" no ano de hoje e "10 de jan de 2027" fora dele: o formato das datas na projeção. */
+export function dataCurta(data: string, hoje: string): string {
+  const texto = formatarData(data, 'diaMes');
+  return data.slice(0, 4) === hoje.slice(0, 4) ? texto : `${texto} de ${data.slice(0, 4)}`;
+}
+
+/** "hoje" ou "em 6 de dez". */
+export const emQuando = (data: string, hoje: string) => (data === hoje ? 'hoje' : `em ${dataCurta(data, hoje)}`);
+
 const noPeriodo = (data: string, { hoje, ate }: DadosDoSimulador) => ehDataValida(data) && data >= hoje && data <= ate;
-const mensagemDoPeriodo = (ate: string) => `Escolha uma data entre hoje e ${formatarData(ate, 'diaMes')}.`;
+const mensagemDoPeriodo = ({ hoje, ate }: DadosDoSimulador) => `Escolha uma data entre hoje e ${dataCurta(ate, hoje)}.`;
 
 function valorPositivo(valor: number | null): number | Montagem {
   if (valor === null) return falha('valor', 'Informe o valor.');
@@ -89,13 +98,13 @@ function valorPositivo(valor: number | null): number | Montagem {
 
 /** Converte o rascunho na hipótese do domínio ou diz o que falta para ela entrar na simulação. */
 export function montarHipotese(r: Rascunho, dados: DadosDoSimulador): Montagem {
-  const { hoje, ate } = dados;
+  const { hoje } = dados;
   switch (r.tipo) {
     case 'gasto':
     case 'receita': {
       const valor = valorPositivo(r.valor);
       if (typeof valor !== 'number') return valor;
-      if (!noPeriodo(r.data, dados)) return falha('data', mensagemDoPeriodo(ate));
+      if (!noPeriodo(r.data, dados)) return falha('data', mensagemDoPeriodo(dados));
       return { ok: true, hipotese: { tipo: r.tipo, descricao: r.descricao.trim() || TITULOS[r.tipo], valor, data: r.data } };
     }
     case 'compra-parcelada': {
@@ -107,14 +116,14 @@ export function montarHipotese(r: Rascunho, dados: DadosDoSimulador): Montagem {
       if (valor < r.parcelas) return falha('valor', 'Cada parcela precisa de pelo menos R$ 0,01.');
       const cartao = dados.cartoes.find((c) => c.id === r.cartaoId);
       if (!cartao) return falha('cartaoId', 'Escolha um cartão.');
-      if (!noPeriodo(r.data, dados)) return falha('data', mensagemDoPeriodo(ate));
+      if (!noPeriodo(r.data, dados)) return falha('data', mensagemDoPeriodo(dados));
       const descricao = r.descricao.trim() || TITULOS[r.tipo];
       return { ok: true, hipotese: { tipo: r.tipo, descricao, valor, parcelas: r.parcelas, data: r.data, cartao } };
     }
     case 'cancelar-recorrencia': {
       const recorrencia = dados.recorrencias.find((s) => s.id === r.recorrenciaId);
       if (!recorrencia) return falha('recorrenciaId', 'Escolha uma conta fixa.');
-      if (!noPeriodo(r.aPartirDe, dados)) return falha('aPartirDe', mensagemDoPeriodo(ate));
+      if (!noPeriodo(r.aPartirDe, dados)) return falha('aPartirDe', mensagemDoPeriodo(dados));
       return { ok: true, hipotese: { tipo: r.tipo, recorrencia, aPartirDe: r.aPartirDe } };
     }
     case 'adiar': {
@@ -122,7 +131,7 @@ export function montarHipotese(r: Rascunho, dados: DadosDoSimulador): Montagem {
       if (!movimento) return falha('movimentoId', 'Escolha um recebimento.');
       const minimo = primeiraDataParaAdiar(movimento, hoje);
       if (!ehDataValida(r.novaData) || r.novaData < minimo) {
-        return falha('novaData', `Escolha uma data a partir de ${formatarData(minimo)}.`);
+        return falha('novaData', `Escolha uma data a partir de ${dataCurta(minimo, hoje)}.`);
       }
       return { ok: true, hipotese: { tipo: r.tipo, movimentoId: movimento.id, novaData: r.novaData } };
     }
@@ -153,18 +162,23 @@ export function textoDasParcelas(valor: number, parcelas: number): string {
   return `1x de ${textoDoValor(primeira)} e ${parcelas - 1}x de ${textoDoValor(outra)}`;
 }
 
+export const textoDasIncompletas = (quantidade: number) =>
+  quantidade === 1 ? '1 hipótese incompleta fica fora da conta' : `${quantidade} hipóteses incompletas ficam fora da conta`;
+
 /** Frase do resultado para leitores de tela, sem valores quando a pessoa escolheu ocultá-los. */
-export function resumoDoResultado({ base, cenario, diferenca }: ResultadoDaSimulacao, oculto: boolean): string {
-  const dia = (data: string) => formatarData(data, 'diaMes');
-  const quando = dia(cenario.ate);
+export function resumoDoResultado({ base, cenario, diferenca }: ResultadoDaSimulacao, oculto: boolean, incompletas: number): string {
+  const { hoje } = base;
+  const fim = dataCurta(cenario.ate, hoje);
   const frases = oculto
-    ? [`Com as hipóteses, o saldo em ${quando} fica ${diferenca === 0 ? 'igual' : diferenca > 0 ? 'maior' : 'menor'}.`]
+    ? [`Com as hipóteses, o saldo em ${fim} fica ${diferenca === 0 ? 'igual' : diferenca > 0 ? 'maior' : 'menor'}.`]
     : [
-        `Com as hipóteses, o saldo em ${quando} fica em ${textoDoValor(cenario.saldoFinal)}, ${
+        `Com as hipóteses, o saldo em ${fim} fica em ${textoDoValor(cenario.saldoFinal)}, ${
           diferenca === 0 ? 'igual à projeção' : `${textoDoValor(Math.abs(diferenca))} ${diferenca > 0 ? 'a mais' : 'a menos'}`
         }.`,
-        `Menor saldo: ${textoDoValor(cenario.menorSaldo.saldo)} em ${dia(cenario.menorSaldo.data)}; antes, ${textoDoValor(base.menorSaldo.saldo)} em ${dia(base.menorSaldo.data)}.`,
+        `Menor saldo: ${textoDoValor(cenario.menorSaldo.saldo)} ${emQuando(cenario.menorSaldo.data, hoje)}.`,
+        `Na projeção, ${textoDoValor(base.menorSaldo.saldo)} ${emQuando(base.menorSaldo.data, hoje)}.`,
       ];
-  frases.push(cenario.primeiroDiaNegativo ? `Fica negativo em ${dia(cenario.primeiroDiaNegativo)}.` : `Não fica negativo até ${quando}.`);
+  if (incompletas > 0) frases.unshift(`${textoDasIncompletas(incompletas)}.`);
+  frases.push(cenario.primeiroDiaNegativo ? `Fica negativo pela primeira vez ${emQuando(cenario.primeiroDiaNegativo, hoje)}.` : `Não fica negativo até ${fim}.`);
   return frases.join(' ');
 }

@@ -4,6 +4,7 @@ import { useActionState, useState } from 'react';
 import { Aviso } from '@/componentes/basicos';
 import { Botao } from '@/componentes/botao';
 import { CaixaDeMarcacao, CampoAreaDeTexto, CampoSelecao, CampoTexto, CampoValor, GrupoDeOpcoes } from '@/componentes/campos';
+import { useFocoNoErro } from '@/componentes/foco-no-erro';
 import { FORMAS_DE_PAGAMENTO, ROTULOS_DAS_FORMAS } from '@/dominio/contas';
 import { ehDataValida } from '@/dominio/datas';
 import { FREQUENCIAS, type Frequencia, LISTA_DE_FREQUENCIAS } from '@/dominio/recorrencia';
@@ -42,6 +43,9 @@ export interface ContaFixaEmEdicao {
   observacoes: string | null;
 }
 
+// Cartão de débito e débito automático são formas de pagar, não de receber.
+const ehFormaDeReceber = (forma: string) => forma !== 'debito' && forma !== 'debito_automatico';
+
 const opcao = (item: { id: string; nome: string; arquivada: boolean }) => (
   <option key={item.id} value={item.id}>
     {item.arquivada ? `${item.nome} (arquivada)` : item.nome}
@@ -63,6 +67,7 @@ export function FormularioDeContaFixa({
 }) {
   const [estado, acao, pendente] = useActionState<EstadoDoFormulario, FormData>(edicao ? salvarContaFixa : criarContaFixa, null);
   const anterior = estado && !estado.ok ? estado.valores : undefined;
+  const formulario = useFocoNoErro(estado, Boolean(estado && !estado.ok));
   const erro = (campo: string) => (estado && !estado.ok ? estado.campos?.[campo] : undefined);
   // O React limpa o formulário depois de cada envio, e um select volta ao valor com que foi montado.
   // A chave com o valor enviado faz o select remontar já com ele quando o servidor devolve um erro.
@@ -82,7 +87,7 @@ export function FormularioDeContaFixa({
   const mostrarJaPaguei = !edicao && !conta?.ehCartao && venceuNesteMes({ inicio, frequencia, fim: ehDataValida(fim) ? fim : null }, hoje);
 
   return (
-    <form action={acao} className={estilos.formulario} noValidate>
+    <form ref={formulario} action={acao} className={estilos.formulario} noValidate>
       {estado && !estado.ok && (
         <Aviso tom="alerta" papel="alert">
           {estado.erro ?? estado.campos?.formulario ?? 'Corrija os campos indicados abaixo.'}
@@ -139,6 +144,11 @@ export function FormularioDeContaFixa({
           defaultValue={frequencia}
           onChange={(e) => setFrequencia(e.target.value as Frequencia)}
           erro={erro('frequencia')}
+          ajuda={
+            frequencia === 'quinzenal'
+              ? 'Soma 15 dias à data anterior, então o dia muda de um mês para outro. Para dois dias fixos no mês, como 5 e 20, crie duas contas fixas mensais.'
+              : undefined
+          }
         >
           {LISTA_DE_FREQUENCIAS.map((f) => (
             <option key={f} value={f}>
@@ -163,7 +173,7 @@ export function FormularioDeContaFixa({
         </CampoSelecao>
         {conta && !conta.ehCartao && (
           <CampoSelecao
-            key={chave('formaDePagamento')}
+            key={`${chave('formaDePagamento')}:${tipo}`}
             rotulo={despesa ? 'Forma de pagamento' : 'Forma de recebimento'}
             name="formaDePagamento"
             opcional
@@ -172,7 +182,8 @@ export function FormularioDeContaFixa({
             ajuda={despesa ? 'Em débito automático, a conta é marcada como paga sozinha no dia do vencimento.' : undefined}
           >
             <option value="">Não informar</option>
-            {FORMAS_DE_PAGAMENTO.map((f) => (
+            {/* Receita gravada antes com uma forma de pagar não a perde calada ao ser editada. */}
+            {FORMAS_DE_PAGAMENTO.filter((f) => despesa || ehFormaDeReceber(f) || f === edicao?.formaDePagamento).map((f) => (
               <option key={f} value={f}>
                 {ROTULOS_DAS_FORMAS[f]}
               </option>

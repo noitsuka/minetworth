@@ -1,31 +1,34 @@
-import { ChevronLeft, ChevronRight, Forward, type LucideIcon, Pencil } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Forward, type LucideIcon, ReceiptText } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { Aviso, BarraDeProgresso, CabecalhoDaPagina, Etiqueta, PontoDeCor, Secao } from '@/componentes/basicos';
+import { Aviso, BarraDeProgresso, CabecalhoDaPagina, Etiqueta, LinkDeVolta, PontoDeCor, Secao, Vazio } from '@/componentes/basicos';
 import { classesDeBotao } from '@/componentes/botao';
-import { Dialogo } from '@/componentes/dialogo';
 import { textoDoValor, Valor } from '@/componentes/valor';
-import { ehContaDoDiaADia } from '@/dominio/contas';
-import { adicionarMeses, formatarData, formatarMes, mesDaData } from '@/dominio/datas';
+import { faturaAtual } from '@/dominio/cartao';
+import { adicionarMeses, formatarMes, mesDaData } from '@/dominio/datas';
 import { faturaParaPagar, type ItemDaFatura, itensDaFatura, listarFaturas, type ResumoDeFatura } from '@/servidor/casos-de-uso/cartoes';
-import { listarContas } from '@/servidor/casos-de-uso/contas';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { ArquivarOuExcluir } from '../../contas/arquivar-ou-excluir';
 import { ConfirmacaoComErro } from '../../contas/confirmacao-com-erro';
+import { contasDoUsuario, tituloDaConta } from '../../contas/contas-do-usuario';
 import c from '../../contas/contas.module.css';
-import { VoltarParaContas } from '../../contas/voltar';
 import { levarSaldo } from '../acoes';
 import estilos from '../cartoes.module.css';
-import { EtiquetaDaFatura, nomeDaFatura } from '../fatura';
-import { FormularioDeCartao } from '../formulario-de-cartao';
+import { contasParaPagar, diaEMes, EtiquetaDaFatura, nomeDaFatura } from '../fatura';
+import { EditarCartao } from '../formulario-de-cartao';
 import { AcoesDaCompra } from './acoes-da-compra';
 import { PagarFatura } from './pagar-fatura';
 
-export const metadata: Metadata = { title: 'Cartão de crédito' };
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  return tituloDaConta(params);
+}
 
-function detalhesDoItem(item: ItemDaFatura): string[] {
-  const partes = [formatarData(item.data, 'diaMes')];
+/** Faturas futuras na lista lateral, além da atual. As demais continuam a uma seta de distância. */
+const FATURAS_FUTURAS_NA_LISTA = 2;
+
+function detalhesDoItem(item: ItemDaFatura, hoje: string): string[] {
+  const partes = [diaEMes(item.data, hoje)];
   if (item.tipo === 'transferencia') partes.push('pagamento');
   if (item.tipo === 'ajuste') partes.push('ajuste');
   if (item.categoria) partes.push(item.categoria.nome);
@@ -44,35 +47,34 @@ export default async function PaginaDoCartao({
   const pedida = (await searchParams).fatura;
   const { hoje, ocultarValores: oculto } = await obterContexto();
 
-  const { contas, faturas, escolhida, itens } = await noEscopoDoUsuario(async (escopo) => {
-    const contas = await listarContas(escopo, { incluirArquivadas: true });
-    if (!contas.some((conta) => conta.id === id && conta.cartao)) {
-      return { contas, faturas: [] as ResumoDeFatura[], escolhida: undefined, itens: [] as ItemDaFatura[] };
-    }
-    const faturas = await listarFaturas(escopo, id);
-    // Sem fatura válida na URL, abre na que falta pagar; se não houver, na atual.
-    const alvo = faturas.some((f) => f.fatura === pedida) ? pedida : (await faturaParaPagar(escopo, id))?.fatura;
-    const escolhida = faturas.find((f) => f.fatura === alvo) ?? faturas.at(-1);
-    return { contas, faturas, escolhida, itens: escolhida ? await itensDaFatura(escopo, id, escolhida.fatura) : [] };
-  });
+  const contas = await contasDoUsuario();
   const conta = contas.find((x) => x.id === id);
   if (!conta) notFound();
   const { cartao } = conta;
   if (!cartao) redirect(`/contas/${id}` as never);
+
+  const { faturas, escolhida, itens } = await noEscopoDoUsuario(async (escopo) => {
+    const faturas = await listarFaturas(escopo, id);
+    // Sem fatura válida na URL, abre na que falta pagar; se não houver, na atual.
+    const alvo = faturas.some((f) => f.fatura === pedida) ? pedida : (await faturaParaPagar(escopo, id))?.fatura;
+    const escolhida = faturas.find((f) => f.fatura === alvo) ?? faturas.at(-1);
+    return { faturas, escolhida, itens: escolhida ? await itensDaFatura(escopo, id, escolhida.fatura) : [] };
+  });
   // A lista sempre traz ao menos a fatura atual; sem ela, algo saiu do lugar.
   if (!escolhida) notFound();
 
   const ativo = !conta.arquivada;
   const posicao = faturas.indexOf(escolhida);
-  const podePagar = ativo && escolhida.saldo > 0;
+  // A futura só é cobrada depois da atual; quem quer adiantar paga a mais na atual, e o crédito passa adiante.
+  const podePagar = ativo && escolhida.saldo > 0 && escolhida.situacao !== 'futura';
   const podeLevar = podePagar && (escolhida.situacao === 'fechada' || escolhida.situacao === 'vencida');
   const seguinte = formatarMes(mesDaData(adicionarMeses(escolhida.fatura, 1)), 'nomeDoMes');
+  // Crédito que passou desta fatura para a seguinte (pagamento a mais ou estorno maior que a fatura).
+  const abatidoNaSeguinte = escolhida.saldo === 0 ? escolhida.pago + escolhida.creditoAnterior - escolhida.total : 0;
   const voltar = encodeURIComponent(`/cartoes/${id}?fatura=${escolhida.fatura}`);
   const disponivel = cartao.limite - conta.limiteUtilizado;
-  const contasParaPagar = contas
-    .filter((x) => !x.cartao && !x.arquivada)
-    .sort((a, b) => Number(!ehContaDoDiaADia(a.tipo)) - Number(!ehContaDoDiaADia(b.tipo)))
-    .map((x) => ({ id: x.id, nome: x.nome }));
+  const ultimaDaLista = adicionarMeses(faturaAtual(cartao, hoje), FATURAS_FUTURAS_NA_LISTA);
+  const faturasDaLista = faturas.filter((f) => f.fatura <= ultimaDaLista || f === escolhida).toReversed();
 
   const seta = (f: ResumoDeFatura | undefined, rotulo: string, Icone: LucideIcon) =>
     f ? (
@@ -89,7 +91,7 @@ export default async function PaginaDoCartao({
 
   return (
     <>
-      <VoltarParaContas />
+      <LinkDeVolta href="/contas">Contas e cartões</LinkDeVolta>
       <CabecalhoDaPagina
         titulo={
           <h1 className={c.titulo}>
@@ -98,19 +100,7 @@ export default async function PaginaDoCartao({
           </h1>
         }
         descricao={`Melhor dia de compra: dia ${cartao.diaFechamento}. Vencimento: dia ${cartao.diaVencimento}.`}
-        acoes={
-          <Dialogo
-            rotuloDoBotao={
-              <>
-                <Pencil aria-hidden />
-                Editar
-              </>
-            }
-            titulo="Editar cartão"
-          >
-            <FormularioDeCartao cartao={{ id, nome: conta.nome, cor: conta.cor, ...cartao }} />
-          </Dialogo>
-        }
+        acoes={<EditarCartao cartao={{ id, nome: conta.nome, cor: conta.cor, ...cartao }} hoje={hoje} />}
       />
       {conta.arquivada && (
         <div className={c.avisoDeArquivada}>
@@ -131,9 +121,9 @@ export default async function PaginaDoCartao({
             <EtiquetaDaFatura situacao={escolhida.situacao} />
           </div>
           <p className={estilos.datas}>
-            {hoje < escolhida.fechamento ? 'Fecha' : 'Fechou'} em <time dateTime={escolhida.fechamento}>{formatarData(escolhida.fechamento, 'diaMes')}</time>
+            {hoje < escolhida.fechamento ? 'Fecha' : 'Fechou'} em <time dateTime={escolhida.fechamento}>{diaEMes(escolhida.fechamento, hoje)}</time>
             {' · '}
-            {hoje > escolhida.vencimento ? 'Venceu' : 'Vence'} em <time dateTime={escolhida.vencimento}>{formatarData(escolhida.vencimento, 'diaMes')}</time>
+            {hoje > escolhida.vencimento ? 'Venceu' : 'Vence'} em <time dateTime={escolhida.vencimento}>{diaEMes(escolhida.vencimento, hoje)}</time>
           </p>
 
           <dl className={estilos.resumo}>
@@ -149,6 +139,14 @@ export default async function PaginaDoCartao({
                 <Valor centavos={escolhida.total} oculto={oculto} />
               </dd>
             </div>
+            {escolhida.creditoAnterior > 0 && (
+              <div>
+                <dt>Crédito da fatura anterior</dt>
+                <dd>
+                  <Valor centavos={escolhida.creditoAnterior} oculto={oculto} />
+                </dd>
+              </div>
+            )}
             <div>
               <dt>Pago</dt>
               <dd>
@@ -161,16 +159,21 @@ export default async function PaginaDoCartao({
               O total inclui <Valor centavos={escolhida.previsto} oculto={oculto} /> de cobranças previstas, como assinaturas que ainda não foram cobradas.
             </p>
           )}
+          {abatidoNaSeguinte > 0 && (
+            <p className={estilos.nota}>
+              <Valor centavos={abatidoNaSeguinte} oculto={oculto} /> de crédito abatidos na fatura de {seguinte}.
+            </p>
+          )}
 
           {podePagar && (
             <div className={estilos.acoesDaFatura}>
               <PagarFatura
                 cartaoId={id}
+                cartaoNome={conta.nome}
                 fatura={escolhida.fatura}
-                titulo={`Pagar a ${nomeDaFatura(escolhida.fatura, 'nomeDoMes').toLowerCase()}`}
-                descricao={`${conta.nome}, ${hoje > escolhida.vencimento ? 'venceu' : 'vence'} em ${formatarData(escolhida.vencimento, 'diaMes')}.`}
+                vencimento={escolhida.vencimento}
                 saldo={escolhida.saldo}
-                contas={contasParaPagar}
+                contas={contasParaPagar(contas)}
                 hoje={hoje}
               />
               {podeLevar && (
@@ -187,6 +190,7 @@ export default async function PaginaDoCartao({
                   descricao={`${oculto ? 'O saldo restante' : `O saldo de ${textoDoValor(escolhida.saldo)}`} sai desta fatura e entra na de ${seguinte}; a dívida total não muda. Os juros que o banco cobrar, lance como despesa no cartão.`}
                   confirmar="Levar saldo"
                   varianteDoBotao="secundario"
+                  varianteDoConfirmar="primario"
                 />
               )}
             </div>
@@ -194,7 +198,10 @@ export default async function PaginaDoCartao({
 
           <h3 className={estilos.tituloDosItens}>Lançamentos da fatura</h3>
           {itens.length === 0 ? (
-            <p className={c.semLancamentos}>Nenhum lançamento nesta fatura.</p>
+            // Só a fatura atual aparece sem lançamentos: as outras existem por causa deles.
+            <Vazio icone={ReceiptText} titulo="Nenhum lançamento nesta fatura">
+              As compras feitas antes de {diaEMes(escolhida.fechamento, hoje)} entram nela.
+            </Vazio>
           ) : (
             <ul className={c.linhas}>
               {itens.map((item) => {
@@ -205,7 +212,7 @@ export default async function PaginaDoCartao({
                     <div className={c.descricao}>
                       <Link href={editar as never}>{item.descricao}</Link>
                       <div className={c.detalhes}>
-                        {detalhesDoItem(item).map((d) => (
+                        {detalhesDoItem(item, hoje).map((d) => (
                           <span key={d}>{d}</span>
                         ))}
                       </div>
@@ -252,7 +259,7 @@ export default async function PaginaDoCartao({
 
           <Secao titulo="Faturas" rotuloId="faturas">
             <ul className={estilos.faturas}>
-              {faturas.toReversed().map((f) => (
+              {faturasDaLista.map((f) => (
                 <li key={f.fatura} className={`${estilos.itemDaLista} ${f === escolhida ? estilos.escolhida : ''}`}>
                   <div className={estilos.cabecaDoItem}>
                     <Link href={`/cartoes/${id}?fatura=${f.fatura}` as never} aria-current={f === escolhida ? 'page' : undefined}>
@@ -261,7 +268,7 @@ export default async function PaginaDoCartao({
                     <EtiquetaDaFatura situacao={f.situacao} />
                   </div>
                   <p className={estilos.datasDoItem}>
-                    fecha {formatarData(f.fechamento, 'diaMes')} · vence {formatarData(f.vencimento, 'diaMes')}
+                    fecha {diaEMes(f.fechamento, hoje)} · vence {diaEMes(f.vencimento, hoje)}
                   </p>
                   <dl className={estilos.valoresDoItem}>
                     <div>

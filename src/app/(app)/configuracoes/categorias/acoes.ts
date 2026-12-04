@@ -39,15 +39,20 @@ export async function salvar(_: EstadoDoFormulario, dados: FormData): Promise<Es
     return falha(erro, campos);
   }
   revalidatePath('/', 'layout');
-  redirect(`${CAMINHO}?aviso=categoria-salva` as never);
+  // Sem redirecionar: na mesma rota a tela não remonta, e quem fecha a folha é o formulário.
+  return { ok: true };
 }
 
-export async function alternarArquivamento(dados: FormData): Promise<void> {
-  const { id, arquivada } = z.object({ id: zId, arquivada: z.enum(['sim', 'nao']) }).parse(lerFormulario(dados));
-  await limitarEscritas((await obterContexto()).usuarioId);
-  await noEscopoDoUsuario((escopo) => definirArquivamentoDaCategoria(escopo, id, arquivada === 'sim'));
+export async function alternarArquivamento(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  try {
+    const { id, arquivada } = z.object({ id: zId, arquivada: z.enum(['sim', 'nao']) }).parse(lerFormulario(dados));
+    await limitarEscritas((await obterContexto()).usuarioId);
+    await noEscopoDoUsuario((escopo) => definirArquivamentoDaCategoria(escopo, id, arquivada === 'sim'));
+  } catch (erro) {
+    return falha(erro);
+  }
   revalidatePath('/', 'layout');
-  redirect(`${CAMINHO}?aviso=categoria-salva` as never);
+  return { ok: true };
 }
 
 export async function excluir(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {

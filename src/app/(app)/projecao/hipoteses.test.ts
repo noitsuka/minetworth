@@ -3,12 +3,14 @@ import type { Movimento } from '@/dominio/projecao';
 import { type CartaoSimulado, type RecorrenciaSimulada, simular } from '@/dominio/simulacao';
 import {
   type DadosDoSimulador,
+  dataCurta,
   linkParaRegistrar,
   montarHipotese,
   novoRascunho,
   type Rascunho,
   recebimentosPrevistos,
   resumoDoResultado,
+  textoDasIncompletas,
   textoDasParcelas,
 } from './hipoteses';
 
@@ -50,7 +52,7 @@ describe('montarHipotese', () => {
   it('gasto e receita precisam de uma data entre hoje e o fim do período', () => {
     const gasto = { chave: 1, tipo: 'gasto', valor: 5000, data: hoje, descricao: '' } satisfies Rascunho;
     for (const data of ['2026-12-02', '2027-03-01', '2027-02-31']) {
-      expect(montarHipotese({ ...gasto, data }, dados)).toEqual({ ok: false, campo: 'data', mensagem: 'Escolha uma data entre hoje e 28 de fev.' });
+      expect(montarHipotese({ ...gasto, data }, dados)).toEqual({ ok: false, campo: 'data', mensagem: 'Escolha uma data entre hoje e 28 de fev de 2027.' });
     }
     expect(montarHipotese({ ...gasto, descricao: '  Celular ' }, dados)).toEqual({
       ok: true,
@@ -74,7 +76,7 @@ describe('montarHipotese', () => {
 
   it('atrasar pede uma data depois da prevista, ou depois de hoje se já atrasou', () => {
     const adiar = { chave: 3, tipo: 'adiar', movimentoId: 'salario', novaData: '2026-12-05' } satisfies Rascunho;
-    expect(montarHipotese(adiar, dados)).toEqual({ ok: false, campo: 'novaData', mensagem: 'Escolha uma data a partir de 06/12/2026.' });
+    expect(montarHipotese(adiar, dados)).toEqual({ ok: false, campo: 'novaData', mensagem: 'Escolha uma data a partir de 6 de dez.' });
     expect(montarHipotese({ ...adiar, novaData: '2026-12-06' }, dados)).toMatchObject({ ok: true });
     expect(montarHipotese({ ...adiar, movimentoId: 'reembolso', novaData: hoje }, dados)).toMatchObject({ ok: false, campo: 'novaData' });
     expect(montarHipotese({ ...adiar, movimentoId: 'agendado', novaData: '2027-01-10' }, dados)).toMatchObject({ ok: false, campo: 'movimentoId' });
@@ -110,11 +112,24 @@ describe('simulação montada a partir do formulário', () => {
   });
 
   it('resume o resultado em uma frase, sem valores quando estão ocultos', () => {
-    expect(espacos(resumoDoResultado(resultado, false))).toBe(
-      'Com as hipóteses, o saldo em 28 de fev fica em R$ 2.110,00, R$ 600,00 a menos. ' +
-        'Menor saldo: −R$ 900,00 em 6 de dez; antes, R$ 1.200,00 em 3 de dez. Fica negativo em 6 de dez.',
+    expect(espacos(resumoDoResultado(resultado, false, 0))).toBe(
+      'Com as hipóteses, o saldo em 28 de fev de 2027 fica em R$ 2.110,00, R$ 600,00 a menos. ' +
+        'Menor saldo: −R$ 900,00 em 6 de dez. Na projeção, R$ 1.200,00 hoje. Fica negativo pela primeira vez em 6 de dez.',
     );
-    expect(resumoDoResultado(resultado, true)).toBe('Com as hipóteses, o saldo em 28 de fev fica menor. Fica negativo em 6 de dez.');
+    expect(resumoDoResultado(resultado, true, 0)).toBe('Com as hipóteses, o saldo em 28 de fev de 2027 fica menor. Fica negativo pela primeira vez em 6 de dez.');
+  });
+
+  it('avisa quantas hipóteses incompletas ficaram fora da conta', () => {
+    expect(resumoDoResultado(resultado, true, 1)).toMatch(/^1 hipótese incompleta fica fora da conta\. Com as hipóteses/);
+    expect(textoDasIncompletas(2)).toBe('2 hipóteses incompletas ficam fora da conta');
+  });
+});
+
+describe('dataCurta', () => {
+  it('omite o ano de hoje e mostra os outros', () => {
+    expect(dataCurta('2026-12-06', hoje)).toBe('6 de dez');
+    expect(dataCurta('2027-01-10', hoje)).toBe('10 de jan de 2027');
+    expect(dataCurta('2025-12-30', hoje)).toBe('30 de dez de 2025');
   });
 });
 

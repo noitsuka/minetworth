@@ -1,6 +1,6 @@
-import { ChevronLeft, Download, FileJson, FileSpreadsheet, Wallet } from 'lucide-react';
+import { Download, FileJson, FileSpreadsheet, Wallet } from 'lucide-react';
 import type { Metadata } from 'next';
-import { Aviso, CabecalhoDaPagina, Secao, Vazio } from '@/componentes/basicos';
+import { Aviso, CabecalhoDaPagina, LinkDeVolta, Secao, Vazio } from '@/componentes/basicos';
 import { Botao, LinkDeBotao, classesDeBotao } from '@/componentes/botao';
 import { CampoTexto } from '@/componentes/campos';
 import { listarCategorias } from '@/servidor/casos-de-uso/categorias';
@@ -21,10 +21,7 @@ export default async function PaginaDeDados() {
 
   return (
     <>
-      <LinkDeBotao href={'/configuracoes' as never} variante="fantasma" pequeno className={estilosDasConfiguracoes.voltar}>
-        <ChevronLeft aria-hidden />
-        Configurações
-      </LinkDeBotao>
+      <LinkDeVolta href="/configuracoes">Configurações</LinkDeVolta>
       <CabecalhoDaPagina titulo="Seus dados" descricao="Baixe uma cópia do que você registrou ou traga o extrato do seu banco." />
       <div className={estilosDasConfiguracoes.grade}>
         <Secao

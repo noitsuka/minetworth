@@ -2,17 +2,19 @@ import { Archive, ArchiveRestore, CircleCheck, Minus, Plus, Target, Trash2, Tria
 import type { Metadata } from 'next';
 import { BarraDeProgresso, Etiqueta, PontoDeCor, Secao, Vazio } from '@/componentes/basicos';
 import { Botao } from '@/componentes/botao';
-import { ConfirmarAcao, MenuDeAcoes } from '@/componentes/dialogo';
+import { MenuDeAcoes } from '@/componentes/dialogo';
 import { Valor } from '@/componentes/valor';
 import { ehContaDoDiaADia } from '@/dominio/contas';
-import { formatarData, formatarMes, mesDaData } from '@/dominio/datas';
+import { formatarMes, mesDaData } from '@/dominio/datas';
 import { formatarPercentual } from '@/dominio/dinheiro';
 import { percentualParaBaixo } from '@/dominio/planejamento';
 import { type ContaComSaldo, listarContas } from '@/servidor/casos-de-uso/contas';
 import { type MetaResumida, listarMetas } from '@/servidor/casos-de-uso/metas';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
-import { alterarSituacaoDaMeta, excluirMeta } from '../acoes';
-import { DialogoDeMeta, DialogoDeMovimento } from '../formularios';
+import { ConfirmacaoComErro } from '../../contas/confirmacao-com-erro';
+import { excluirMeta } from '../acoes';
+import { dataNoAno } from '../datas';
+import { DialogoDeMeta, DialogoDeMovimento, SituacaoDaMeta } from '../formularios';
 import estilos from '../planejamento.module.css';
 
 export const metadata: Metadata = { title: 'Metas' };
@@ -44,6 +46,7 @@ export default async function PaginaDeMetas() {
       hoje={hoje}
       contas={opcoes}
       variante="primario"
+      pequeno={false}
       rotulo={
         <>
           <Plus aria-hidden />
@@ -160,14 +163,15 @@ function CartaoDeMeta({
         </span>
         <span>{percentual(m.avaliacao.progresso)}</span>
       </p>
-      <BarraDeProgresso proporcao={m.avaliacao.progresso} rotulo={`Progresso de ${m.nome}`} cor={`var(--cat-${m.cor})`} />
+      {/* A cor da barra é estado, como nos orçamentos; a cor escolhida fica no ponto ao lado do nome. */}
+      <BarraDeProgresso proporcao={m.avaliacao.progresso} rotulo={`Progresso de ${m.nome}`} cor={vencida ? 'var(--atencao)' : 'var(--marca)'} />
       {guardadaEm && (
         <p className={estilos.detalhe}>
           Guardada em {guardadaEm.nome}
           {investida ? ', fora do livre para gastar.' : '.'}
         </p>
       )}
-      {ativa && <Andamento meta={m} vencida={vencida} oculto={oculto} />}
+      {ativa && <Andamento meta={m} vencida={vencida} hoje={hoje} oculto={oculto} />}
       <div className={estilos.acoesDoCartao}>
         {ativa ? (
           <>
@@ -209,30 +213,16 @@ function CartaoDeMeta({
                 </>
               }
             />
-            <MenuDeAcoes rotulo={`Mais ações de ${m.nome}`}>
-              <form action={alterarSituacaoDaMeta}>
-                <input type="hidden" name="metaId" value={m.id} />
-                <button type="submit" name="situacao" value="concluida">
-                  <CircleCheck aria-hidden />
-                  Marcar como concluída
-                </button>
-                <button type="submit" name="situacao" value="arquivada">
-                  <Archive aria-hidden />
-                  Arquivar
-                </button>
-              </form>
-            </MenuDeAcoes>
           </>
         ) : (
-          <form action={alterarSituacaoDaMeta}>
-            <input type="hidden" name="metaId" value={m.id} />
+          <SituacaoDaMeta metaId={m.id}>
             <Botao type="submit" name="situacao" value="ativa" variante="secundario" pequeno>
               <ArchiveRestore aria-hidden />
               Reativar<span className="so-leitor"> {m.nome}</span>
             </Botao>
-          </form>
+          </SituacaoDaMeta>
         )}
-        <ConfirmarAcao
+        <ConfirmacaoComErro
           acao={excluirMeta}
           campos={{ metaId: m.id }}
           rotulo={
@@ -245,24 +235,37 @@ function CartaoDeMeta({
           descricao="Os aportes e retiradas registrados saem junto. O dinheiro nas contas não muda."
           confirmar="Excluir meta"
         />
+        {ativa && (
+          <MenuDeAcoes rotulo={`Mais ações de ${m.nome}`}>
+            <SituacaoDaMeta metaId={m.id}>
+              <button type="submit" name="situacao" value="concluida">
+                <CircleCheck aria-hidden />
+                Marcar como concluída
+              </button>
+              <button type="submit" name="situacao" value="arquivada">
+                <Archive aria-hidden />
+                Arquivar
+              </button>
+            </SituacaoDaMeta>
+          </MenuDeAcoes>
+        )}
       </div>
     </li>
   );
 }
 
-function Andamento({ meta: m, vencida, oculto }: { meta: MetaResumida; vencida: boolean; oculto: boolean }) {
+function Andamento({ meta: m, vencida, hoje, oculto }: { meta: MetaResumida; vencida: boolean; hoje: string; oculto: boolean }) {
   const a = m.avaliacao;
   if (a.concluida) {
     return (
       <div className={estilos.linhas}>
         <p className={estilos.detalhe}>Você chegou ao valor da meta. Ao concluir, o valor guardado deixa de contar como reservado.</p>
-        <form action={alterarSituacaoDaMeta}>
-          <input type="hidden" name="metaId" value={m.id} />
+        <SituacaoDaMeta metaId={m.id}>
           <Botao type="submit" name="situacao" value="concluida" variante="secundario" pequeno>
             <CircleCheck aria-hidden />
             Marcar como concluída
           </Botao>
-        </form>
+        </SituacaoDaMeta>
       </div>
     );
   }
@@ -271,7 +274,7 @@ function Andamento({ meta: m, vencida, oculto }: { meta: MetaResumida; vencida: 
     <div className={estilos.linhas}>
       <p className={estilos.detalhe}>
         Faltam <Valor centavos={a.faltam} oculto={oculto} />
-        {m.dataAlvo && (vencida ? `. A data-alvo era ${formatarData(m.dataAlvo, 'extensa')}; edite a meta para escolher outra.` : ` até ${formatarData(m.dataAlvo, 'extensa')}.`)}
+        {m.dataAlvo && (vencida ? `. A data-alvo era ${dataNoAno(m.dataAlvo, hoje)}; edite a meta para escolher outra.` : ` até ${dataNoAno(m.dataAlvo, hoje)}.`)}
         {!m.dataAlvo && '.'}
       </p>
       {a.aporteMensalNecessario !== null && a.mesesRestantes !== null && (

@@ -14,7 +14,7 @@ function oQueE({ tipo, interna, compras, parcela, totalDeParcelas, recorrenciaId
   if (tipo === 'fatura') return compras ? `${compras} ${compras === 1 ? 'compra' : 'compras'}` : '';
   if (tipo === 'transferencia') return interna ? 'Transferência entre contas' : 'Transferência';
   if (parcela && totalDeParcelas) return `Parcela ${parcela}/${totalDeParcelas}`;
-  return recorrenciaId ? 'Recorrente' : '';
+  return recorrenciaId ? 'Conta fixa' : '';
 }
 
 function situacao({ tipo, valor, efetivado }: Evento): string {

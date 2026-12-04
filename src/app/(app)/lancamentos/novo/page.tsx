@@ -1,7 +1,7 @@
 import { Wallet } from 'lucide-react';
 import type { Metadata } from 'next';
 import { z } from 'zod';
-import { CabecalhoDaPagina, Secao, Vazio } from '@/componentes/basicos';
+import { CabecalhoDaPagina, LinkDeVolta, Secao, Vazio } from '@/componentes/basicos';
 import { LinkDeBotao } from '@/componentes/botao';
 import { ehDataValida } from '@/dominio/datas';
 import { listarCategorias } from '@/servidor/casos-de-uso/categorias';
@@ -33,6 +33,7 @@ export default async function PaginaDeNovoLancamento({ searchParams }: { searchP
 
   return (
     <>
+      <LinkDeVolta href={voltar ?? '/lancamentos'}>{voltar ? 'Voltar' : 'Lançamentos'}</LinkDeVolta>
       <CabecalhoDaPagina titulo="Novo lançamento" />
       <Secao className={estilos.cartaoDoFormulario}>
         {contas.length === 0 ? (

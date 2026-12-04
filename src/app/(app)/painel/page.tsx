@@ -139,10 +139,12 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
                 : null
             }
           />
-          <ul className={estilos.legenda} aria-label="Legenda do gráfico">
-            {p.momento !== 'futuro' && <li className={estilos.legendaRealizado}>Realizado</li>}
-            {p.momento !== 'passado' && <li className={estilos.legendaPrevisto}>Previsto</li>}
-          </ul>
+          {p.saldoDiario.length > 0 && (
+            <ul className={estilos.legenda} aria-label="Legenda do gráfico">
+              {p.momento !== 'futuro' && <li className={estilos.legendaRealizado}>Realizado</li>}
+              {p.momento !== 'passado' && <li className={estilos.legendaPrevisto}>Previsto</li>}
+            </ul>
+          )}
         </Secao>
 
         <Secao titulo="Vence em breve" link={{ href: '/calendario', rotulo: 'Calendário' }} className={estilos.lateral}>
@@ -177,7 +179,7 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
                       variante="secundario"
                       pequeno
                     >
-                      Pagar<span className="so-leitor">: {passo.descricao}</span>
+                      Pagar fatura<span className="so-leitor">: {passo.descricao}</span>
                     </LinkDeBotao>
                   ) : (
                     !passo.id.startsWith('fatura:') &&
@@ -266,14 +268,15 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
               ))}
               {outras.length > 0 && (
                 <li>
+                  {/* Ponto vazado e barra neutra: nenhuma cor de categoria real. */}
                   <span className={estilos.nomeDaCategoria}>
-                    <PontoDeCor cor="ardosia" />
+                    <span className={estilos.pontoDasOutras} aria-hidden />
                     Outras {outras.length} categorias
                   </span>
                   <Valor centavos={totalDasOutras} oculto={oculto} />
                   <span
                     className={estilos.barra}
-                    style={{ '--largura': `${Math.min(totalDasOutras / maiorCategoria, 1) * 100}%`, '--cor': 'var(--cat-ardosia)' } as CSSProperties}
+                    style={{ '--largura': `${Math.min(totalDasOutras / maiorCategoria, 1) * 100}%`, '--cor': 'var(--texto-terciario)' } as CSSProperties}
                     aria-hidden
                   />
                 </li>
@@ -282,7 +285,12 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
           )}
         </Secao>
 
-        <Secao titulo="Contas e cartões" link={{ href: '/contas', rotulo: 'Ver todas' }} className={estilos.contas}>
+        <Secao
+          titulo="Contas e cartões"
+          descricao={p.momento === 'atual' ? undefined : 'Saldos e faturas de hoje'}
+          link={{ href: '/contas', rotulo: 'Ver todas' }}
+          className={estilos.contas}
+        >
           <ul className={estilos.listaDeContas}>
             {contasDoDiaADia.map((c) => (
               <li key={c.id}>

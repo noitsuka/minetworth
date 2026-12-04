@@ -1,7 +1,6 @@
 import { ChartColumn, CreditCard, Repeat, Tags, TrendingUp, Wallet } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
-import { Aviso, BarraDeProgresso, CabecalhoDaPagina, PontoDeCor, Secao, Vazio } from '@/componentes/basicos';
+import { Aviso, BarraDeProgresso, CabecalhoDaPagina, EscolhaPorLink, PontoDeCor, Secao, Vazio } from '@/componentes/basicos';
 import { Valor } from '@/componentes/valor';
 import { formatarMes, mesDaData } from '@/dominio/datas';
 import { formatarPercentual } from '@/dominio/dinheiro';
@@ -19,23 +18,6 @@ import { PERIODOS, hrefDosRelatorios, lerFiltros, periodoDaChave } from './perio
 import estilos from './relatorios.module.css';
 
 export const metadata: Metadata = { title: 'Relatórios' };
-
-/** Opções por link: funcionam sem JavaScript e ficam no histórico. */
-function Alternancia({ rotulo, opcoes }: { rotulo: string; opcoes: { texto: string; href: string; ativa: boolean }[] }) {
-  return (
-    <nav aria-label={rotulo} className={estilos.alternancia}>
-      <ul>
-        {opcoes.map((o) => (
-          <li key={o.texto}>
-            <Link href={o.href as never} aria-current={o.ativa ? 'page' : undefined} scroll={false}>
-              {o.texto}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
-}
 
 const somar = (valores: number[]) => valores.reduce((total, v) => total + v, 0);
 const capitalizar = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1);
@@ -78,21 +60,19 @@ export default async function PaginaDeRelatorios({ searchParams }: { searchParam
       <CabecalhoDaPagina
         titulo="Relatórios"
         descricao={periodo.de === periodo.ate ? `${capitalizar(formatarMes(periodo.de))}, até hoje.` : `De ${intervalo}; ${nomeDoMesAtual} conta até hoje.`}
-        acoes={
-          <Alternancia
-            rotulo="Período"
-            opcoes={PERIODOS.map((p) => ({ texto: p.rotulo, href: hrefDosRelatorios(p.chave, filtros.regime), ativa: p.chave === filtros.periodo }))}
-          />
-        }
+      />
+      <EscolhaPorLink
+        rotulo="Período"
+        opcoes={PERIODOS.map((p) => ({ rotulo: p.rotulo, href: hrefDosRelatorios(p.chave, filtros.regime), atual: p.chave === filtros.periodo }))}
       />
       <div className={estilos.secoes}>
         <Secao titulo="Receitas e despesas por mês" rotuloId="relatorio-fluxo" descricao="Só o que já foi pago ou recebido.">
           <div className={estilos.regime}>
-            <Alternancia
+            <EscolhaPorLink
               rotulo="Mês em que entra o gasto no cartão"
               opcoes={[
-                { texto: 'Pela data da compra', href: hrefDosRelatorios(filtros.periodo, 'competencia'), ativa: filtros.regime === 'competencia' },
-                { texto: 'Pelo que saiu da conta', href: hrefDosRelatorios(filtros.periodo, 'caixa'), ativa: filtros.regime === 'caixa' },
+                { rotulo: 'Pela data da compra', href: hrefDosRelatorios(filtros.periodo, 'competencia'), atual: filtros.regime === 'competencia' },
+                { rotulo: 'Pelo que saiu da conta', href: hrefDosRelatorios(filtros.periodo, 'caixa'), atual: filtros.regime === 'caixa' },
               ]}
             />
             <p>
@@ -108,9 +88,10 @@ export default async function PaginaDeRelatorios({ searchParams }: { searchParam
             <GraficoDeColunas
               rotulo={`Receitas e despesas por mês, ${filtros.regime === 'caixa' ? 'pelo que saiu da conta' : 'pela data da compra'}, de ${intervalo}`}
               meses={meses}
+              // Séries fora da paleta das categorias, que aparecem logo abaixo: despesas em tinta, e as partes delas em tons dessa tinta.
               series={[
                 { nome: 'Receitas', cor: 'var(--entrada)', valores: receitas },
-                { nome: 'Despesas', cor: 'var(--cat-azul)', valores: despesas },
+                { nome: 'Despesas', cor: 'var(--texto)', valores: despesas },
               ]}
               oculto={oculto}
               extras={
@@ -204,9 +185,9 @@ export default async function PaginaDeRelatorios({ searchParams }: { searchParam
               rotulo={`Contas fixas, parcelas e gastos avulsos por mês, de ${intervalo}`}
               meses={meses}
               series={[
-                { nome: 'Contas fixas e assinaturas', cor: 'var(--cat-violeta)', valores: d.fixos.map((m) => m.recorrentes) },
-                { nome: 'Parcelas', cor: 'var(--cat-ambar)', valores: d.fixos.map((m) => m.parceladas) },
-                { nome: 'Gastos avulsos', cor: 'var(--cat-rosa)', valores: d.fixos.map((m) => m.avulsas) },
+                { nome: 'Contas fixas e assinaturas', cor: 'var(--texto)', valores: d.fixos.map((m) => m.recorrentes) },
+                { nome: 'Parcelas', cor: 'var(--texto-secundario)', valores: d.fixos.map((m) => m.parceladas) },
+                { nome: 'Gastos avulsos', cor: 'var(--borda-controle)', valores: d.fixos.map((m) => m.avulsas) },
               ]}
               empilhado
               oculto={oculto}

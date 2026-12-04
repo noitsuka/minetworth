@@ -1,7 +1,7 @@
-import { Check, Plus, Repeat } from 'lucide-react';
+import { Plus, Repeat } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { BarraDeProgresso, CabecalhoDaPagina, Etiqueta, PontoDeCor, Secao, Vazio } from '@/componentes/basicos';
+import { BarraDeProgresso, CabecalhoDaPagina, EscolhaPorLink, Etiqueta, PontoDeCor, Secao, Vazio } from '@/componentes/basicos';
 import { LinkDeBotao } from '@/componentes/botao';
 import { Valor } from '@/componentes/valor';
 import { formatarPercentual } from '@/dominio/dinheiro';
@@ -51,14 +51,15 @@ function LinhaDaSerie({ serie: s, hoje, oculto }: { serie: ResumoDaRecorrencia; 
           <dt>{receita ? 'Próximo recebimento' : 'Próximo vencimento'}</dt>
           <dd>{s.proximaData ? quando(s.proximaData) : 'Sem previsão'}</dd>
         </div>
-        <div>
+        {/* No celular, em duas colunas, sai o que repete o valor da série ou diz só "Ativa". */}
+        <div className={`${estilos.numerico} ${s.frequencia === 'mensal' ? estilos.redundante : ''}`}>
           <dt>Por mês</dt>
           <dd>
             {cerca}
             <Valor centavos={s.custoMensal} oculto={oculto} />
           </dd>
         </div>
-        <div>
+        <div className={estilos.numerico}>
           <dt>Por ano</dt>
           <dd>
             {cerca}
@@ -77,7 +78,7 @@ function LinhaDaSerie({ serie: s, hoje, oculto }: { serie: ResumoDaRecorrencia; 
             )}
           </dd>
         </div>
-        <div>
+        <div className={situacao === 'ativa' && !s.fim ? estilos.redundante : undefined}>
           <dt>Situação</dt>
           <dd>
             <Etiqueta tom={SITUACOES[situacao].tom}>{SITUACOES[situacao].rotulo}</Etiqueta>
@@ -194,15 +195,19 @@ export default async function PaginaDeContasFixas({ searchParams }: { searchPara
         </p>
       </Secao>
 
-      <nav className={estilos.filtro} aria-label="Filtrar por situação">
-        {FILTROS.map((f) => (
-          <Link key={f.valor} href={f.href} className={estilos.opcaoDoFiltro} aria-current={f.valor === filtro ? 'page' : undefined}>
-            {f.valor === filtro && <Check aria-hidden />}
-            {f.rotulo}
-            <span className={estilos.contagem}>{naSituacao(f.valor).length}</span>
-          </Link>
-        ))}
-      </nav>
+      <EscolhaPorLink
+        rotulo="Filtrar por situação"
+        opcoes={FILTROS.map((f) => ({
+          href: f.href,
+          rotulo: (
+            <>
+              {f.rotulo}
+              <span className={estilos.contagem}>{naSituacao(f.valor).length}</span>
+            </>
+          ),
+          atual: f.valor === filtro,
+        }))}
+      />
 
       <div className={estilos.secoes}>
         {(['despesa', 'receita'] as const).map((tipo) => {
@@ -215,16 +220,23 @@ export default async function PaginaDeContasFixas({ searchParams }: { searchPara
                     <LinhaDaSerie key={s.id} serie={s} hoje={hoje} oculto={oculto} />
                   ))}
                 </ul>
-              ) : (
-                <div className={estilos.semItens}>
-                  <p>{filtro === 'todas' ? `Nenhuma ${tipo} fixa cadastrada.` : `Nenhuma ${tipo} fixa ${filtro}.`}</p>
-                  {filtro === 'todas' && (
-                    <LinkDeBotao href={tipo === 'despesa' ? '/contas-fixas/nova' : '/contas-fixas/nova?tipo=receita'} variante="secundario" pequeno>
+              ) : filtro === 'todas' ? (
+                <Vazio
+                  icone={Repeat}
+                  titulo={`Nenhuma ${tipo} fixa cadastrada`}
+                  acao={
+                    <LinkDeBotao href={tipo === 'despesa' ? '/contas-fixas/nova' : '/contas-fixas/nova?tipo=receita'} variante="secundario">
                       <Plus aria-hidden />
                       Adicionar {tipo} fixa
                     </LinkDeBotao>
-                  )}
-                </div>
+                  }
+                >
+                  {tipo === 'despesa'
+                    ? 'Aluguel, energia e assinaturas entram na projeção do saldo antes de vencer.'
+                    : 'Com o salário cadastrado, o resumo mostra quanto das receitas as despesas fixas tomam.'}
+                </Vazio>
+              ) : (
+                <Vazio icone={Repeat} titulo={`Nenhuma ${tipo} fixa ${filtro}`} />
               )}
             </Secao>
           );

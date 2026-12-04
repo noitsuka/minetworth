@@ -2,14 +2,14 @@ import { BadgeCheck, Calculator, Check, CircleAlert, CircleCheck, HandCoins, Plu
 import type { Metadata } from 'next';
 import { Etiqueta, Secao, Vazio } from '@/componentes/basicos';
 import { Botao } from '@/componentes/botao';
-import { ConfirmarAcao } from '@/componentes/dialogo';
 import { Valor } from '@/componentes/valor';
-import { formatarData } from '@/dominio/datas';
 import { listarContas } from '@/servidor/casos-de-uso/contas';
 import { type DividaResumida, listarDividas } from '@/servidor/casos-de-uso/dividas';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
+import { ConfirmacaoComErro } from '../../contas/confirmacao-com-erro';
 import { marcarComoEfetivado } from '../../lancamentos/acoes-rapidas';
 import { excluirDivida } from '../acoes';
+import { dataNoAno } from '../datas';
 import { DialogoDeNovaDivida, DialogoDePagamento, DialogoDeQuitacao, DialogoDeSaldo } from '../formularios';
 import estilos from '../planejamento.module.css';
 
@@ -46,6 +46,7 @@ export default async function PaginaDeDividas() {
       contas={contas}
       hoje={hoje}
       variante="primario"
+      pequeno={false}
       rotulo={
         <>
           <Plus aria-hidden />
@@ -142,7 +143,7 @@ function CartaoDeDivida({ divida: d, contas, hoje, oculto }: { divida: DividaRes
           <Valor centavos={quitada ? r.pago : r.saldoDevedor} oculto={oculto} />
         </p>
         <p className={estilos.detalhe}>
-          <OrigemDoSaldo divida={d} oculto={oculto} />
+          <OrigemDoSaldo divida={d} hoje={hoje} oculto={oculto} />
         </p>
       </div>
 
@@ -163,17 +164,19 @@ function CartaoDeDivida({ divida: d, contas, hoje, oculto }: { divida: DividaRes
         {r.parcelasPagas + r.parcelasRestantes > 0 && (
           <div>
             <dt>Parcelas</dt>
+            {/* "0 pagas" ao lado do total pago pareceria que nada foi pago. */}
             <dd>
-              {plural(r.parcelasPagas, 'paga', 'pagas')}, {r.parcelasRestantes} a pagar
+              {r.parcelasPagas > 0 && `${plural(r.parcelasPagas, 'paga', 'pagas')}, `}
+              {r.parcelasRestantes} a pagar
             </dd>
-            {d.pagoAntesDoCadastro > 0 && <dd className={estilos.detalhe}>fora as pagas antes do cadastro</dd>}
+            {r.parcelasPagas > 0 && d.pagoAntesDoCadastro > 0 && <dd className={estilos.detalhe}>fora as pagas antes do cadastro</dd>}
           </div>
         )}
         {proxima && (
           <div>
             <dt>Próxima parcela</dt>
             <dd>
-              <Valor centavos={proxima.valor} oculto={oculto} /> em {formatarData(proxima.data, 'diaMes')}
+              <Valor centavos={proxima.valor} oculto={oculto} /> em {dataNoAno(proxima.data, hoje)}
             </dd>
             {proxima.data < hoje && (
               <dd>
@@ -196,7 +199,7 @@ function CartaoDeDivida({ divida: d, contas, hoje, oculto }: { divida: DividaRes
         {r.previsaoDeQuitacao && (
           <div>
             <dt>Quitação prevista</dt>
-            <dd>{formatarData(r.previsaoDeQuitacao)}</dd>
+            <dd>{dataNoAno(r.previsaoDeQuitacao, hoje)}</dd>
             <dd className={estilos.detalhe}>na última parcela</dd>
           </div>
         )}
@@ -253,7 +256,7 @@ function CartaoDeDivida({ divida: d, contas, hoje, oculto }: { divida: DividaRes
             />
           </>
         )}
-        <ConfirmarAcao
+        <ConfirmacaoComErro
           acao={excluirDivida}
           campos={{ dividaId: d.id }}
           rotulo={
@@ -271,13 +274,13 @@ function CartaoDeDivida({ divida: d, contas, hoje, oculto }: { divida: DividaRes
   );
 }
 
-function OrigemDoSaldo({ divida: d, oculto }: { divida: DividaResumida; oculto: boolean }) {
+function OrigemDoSaldo({ divida: d, hoje, oculto }: { divida: DividaResumida; hoje: string; oculto: boolean }) {
   const r = d.resumo;
   switch (r.origemDoSaldo) {
     case 'quitada':
-      return <>Quitada em {d.quitadaEm && formatarData(d.quitadaEm, 'extensa')}.</>;
+      return <>Quitada em {d.quitadaEm && dataNoAno(d.quitadaEm, hoje)}.</>;
     case 'informado': {
-      const quando = d.saldoInformadoEm && formatarData(d.saldoInformadoEm, 'extensa');
+      const quando = d.saldoInformadoEm && dataNoAno(d.saldoInformadoEm, hoje);
       const pagosDepois = (d.saldoInformado ?? 0) - r.saldoDevedor;
       if (r.saldoDevedor === 0) return <>O credor informou um saldo em {quando}, já coberto pelos pagamentos feitos depois.</>;
       return (

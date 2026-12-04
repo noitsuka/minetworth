@@ -1,16 +1,17 @@
-import { CircleAlert, PiggyBank, Plus, TriangleAlert } from 'lucide-react';
+import { CircleAlert, PiggyBank, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { BarraDeProgresso, Etiqueta, NavegadorDeMes, PontoDeCor, Secao, Vazio } from '@/componentes/basicos';
-import { ConfirmarAcao } from '@/componentes/dialogo';
 import { Valor } from '@/componentes/valor';
-import { adicionarMesesAoMes, ehMesValido, formatarMes, mesDaData } from '@/dominio/datas';
+import { adicionarMesesAoMes, ehMesValido, formatarMes, mesDaData, separarData } from '@/dominio/datas';
 import { formatarPercentual } from '@/dominio/dinheiro';
 import { type NivelDoOrcamento, avaliarOrcamento, percentualParaBaixo } from '@/dominio/planejamento';
 import { listarCategorias } from '@/servidor/casos-de-uso/categorias';
 import { type OrcamentoDoMes, listarOrcamentosDoMes } from '@/servidor/casos-de-uso/orcamentos';
 import { gastosPorCategoria } from '@/servidor/casos-de-uso/relatorios';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
+import { ConfirmacaoComErro } from '../contas/confirmacao-com-erro';
 import { removerOrcamento } from './acoes';
 import { DialogoDeOrcamento } from './formularios';
 import estilos from './planejamento.module.css';
@@ -40,24 +41,30 @@ export default async function PaginaDeOrcamentos({ searchParams }: { searchParam
   });
   const semOrcamento = categorias.filter((c) => !orcamentos.some((o) => o.categoria.id === c.id)).map(({ id, nome }) => ({ id, nome }));
   const sugestoes = maisGastas.filter((g) => semOrcamento.some((c) => c.id === g.categoriaId)).slice(0, 3);
+  // Com menos de uma semana de gastos, o ritmo do mês é ruído: uma compra no dia 3 vira 10 vezes ela no fim do mês.
+  const comRitmo = separarData(contexto.hoje).dia >= 7;
+  const definir = (
+    <DialogoDeOrcamento
+      mes={mes}
+      categorias={semOrcamento}
+      variante="primario"
+      pequeno={false}
+      rotulo={
+        <>
+          <Plus aria-hidden />
+          Definir orçamento
+        </>
+      }
+    />
+  );
+  // Sem orçamento nem sugestão, o botão fica no estado vazio, e não repetido em cima.
+  const definirNoVazio = orcamentos.length === 0 && sugestoes.length === 0;
 
   return (
     <>
       <div className={estilos.barra}>
         <NavegadorDeMes mes={mes} mesAtual={mesAtual} caminho="/planejamento" />
-        {semOrcamento.length > 0 && (
-          <DialogoDeOrcamento
-            mes={mes}
-            categorias={semOrcamento}
-            variante="primario"
-            rotulo={
-              <>
-                <Plus aria-hidden />
-                Definir orçamento
-              </>
-            }
-          />
-        )}
+        {semOrcamento.length > 0 && !definirNoVazio && definir}
       </div>
 
       {orcamentos.length === 0 ? (
@@ -66,7 +73,9 @@ export default async function PaginaDeOrcamentos({ searchParams }: { searchParam
             icone={PiggyBank}
             titulo={`Nenhum orçamento em ${formatarMes(mes)}`}
             acao={
-              sugestoes.length > 0 && (
+              definirNoVazio ? (
+                semOrcamento.length > 0 && definir
+              ) : (
                 <ul className={estilos.sugestoes}>
                   {sugestoes.map((s) => (
                     <li key={s.categoriaId}>
@@ -94,7 +103,7 @@ export default async function PaginaDeOrcamentos({ searchParams }: { searchParam
           >
             {sugestoes.length > 0
               ? `Orçamento é o limite que você planeja gastar numa categoria no mês. Comece pelas categorias em que mais gastou desde ${formatarMes(desde, 'nomeDoMes')}:`
-              : 'Orçamento é o limite que você planeja gastar numa categoria no mês. Use Definir orçamento para criar o primeiro.'}
+              : 'Orçamento é o limite que você planeja gastar numa categoria no mês.'}
           </Vazio>
         </Secao>
       ) : (
@@ -106,7 +115,7 @@ export default async function PaginaDeOrcamentos({ searchParams }: { searchParam
             </h2>
             <ul className={estilos.cartoes}>
               {orcamentos.map((o) => (
-                <CartaoDeOrcamento key={o.categoria.id} orcamento={o} mes={mes} oculto={oculto} />
+                <CartaoDeOrcamento key={o.categoria.id} orcamento={o} mes={mes} comRitmo={comRitmo} oculto={oculto} />
               ))}
             </ul>
           </section>
@@ -152,7 +161,8 @@ function Resumo({ orcamentos, mes, hoje, oculto }: { orcamentos: OrcamentoDoMes[
       />
       <div className={estilos.rodapeDoResumo}>
         <p className={estilos.nota}>
-          {percentual(total.consumido ?? 0)} do planejado. Gastos pela data da compra, inclusive no cartão, descontados os estornos.
+          {percentual(total.consumido ?? 0)} do planejado. Só entram as categorias com orçamento. Gastos pela data da compra, inclusive no
+          cartão, descontados os estornos.
         </p>
         {(estourados > 0 || emAtencao > 0) && (
           <div className={estilos.etiquetas}>
@@ -173,7 +183,7 @@ function Resumo({ orcamentos, mes, hoje, oculto }: { orcamentos: OrcamentoDoMes[
   );
 }
 
-function CartaoDeOrcamento({ orcamento: o, mes, oculto }: { orcamento: OrcamentoDoMes; mes: string; oculto: boolean }) {
+function CartaoDeOrcamento({ orcamento: o, mes, comRitmo, oculto }: { orcamento: OrcamentoDoMes; mes: string; comRitmo: boolean; oculto: boolean }) {
   const { restante, consumido, nivel, projecaoNoFimDoMes: projecao } = o.avaliacao;
   const usado = consumido ?? 0;
   const nome = o.categoria.nome;
@@ -183,7 +193,10 @@ function CartaoDeOrcamento({ orcamento: o, mes, oculto }: { orcamento: Orcamento
       <div className={estilos.topoDoCartao}>
         <h3 className={estilos.nome}>
           <PontoDeCor cor={o.categoria.cor} />
-          {nome}
+          <Link href={`/lancamentos?mes=${mes}&categoria=${o.categoria.id}` as never}>
+            {nome}
+            <span className="so-leitor">: ver os lançamentos de {formatarMes(mes)}</span>
+          </Link>
         </h3>
         {nivel === 'estourado' && (
           <Etiqueta tom="alerta" icone={CircleAlert}>
@@ -223,7 +236,7 @@ function CartaoDeOrcamento({ orcamento: o, mes, oculto }: { orcamento: Orcamento
           </>
         )}
       </p>
-      {projecao !== null && o.utilizado > 0 && (
+      {comRitmo && projecao !== null && o.utilizado > 0 && (
         <p className={estilos.detalhe}>
           No ritmo atual, termina o mês em <Valor centavos={projecao} oculto={oculto} />
           {projecao > o.planejado ? (
@@ -260,21 +273,22 @@ function CartaoDeOrcamento({ orcamento: o, mes, oculto }: { orcamento: Orcamento
           valor={o.planejado}
           rotulo={
             <>
-              Alterar<span className="so-leitor"> o orçamento de {nome}</span>
+              Editar<span className="so-leitor"> o orçamento de {nome}</span>
             </>
           }
         />
-        <ConfirmarAcao
+        <ConfirmacaoComErro
           acao={removerOrcamento}
           campos={{ categoriaId: o.categoria.id, mes }}
           rotulo={
             <>
-              Remover<span className="so-leitor"> o orçamento de {nome}</span>
+              <Trash2 aria-hidden />
+              Excluir<span className="so-leitor"> o orçamento de {nome}</span>
             </>
           }
-          titulo={`Remover o orçamento de ${nome}?`}
+          titulo={`Excluir o orçamento de ${nome}?`}
           descricao={`Ele deixa de valer a partir de ${formatarMes(mes)}, inclusive valores já definidos para os meses seguintes. Os meses anteriores ficam como estavam.`}
-          confirmar="Remover orçamento"
+          confirmar="Excluir orçamento"
         />
       </div>
     </li>

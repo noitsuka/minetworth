@@ -1,7 +1,7 @@
 .grade {
   display: grid;
   gap: var(--espaco-5);
-  max-width: 820px;
+  max-width: calc(var(--largura-do-formulario) + 2 * var(--espaco-6));
 }
 
 .formulario {
@@ -98,8 +98,18 @@
   min-width: 0;
 }
 
-.voltar {
-  margin: 0 0 var(--espaco-3) calc(var(--espaco-3) * -1);
+/* A recusa de arquivar aparece dentro do menu da categoria, sem alargá-lo. */
+.recusaNoMenu {
+  max-width: 16rem;
+  padding: var(--espaco-1);
+}
+
+/* Encerrar sessão: a recusa fica embaixo do botão. */
+.encerrar {
+  display: grid;
+  justify-items: end;
+  gap: var(--espaco-2);
+  max-width: 20rem;
 }
 
 .separador {

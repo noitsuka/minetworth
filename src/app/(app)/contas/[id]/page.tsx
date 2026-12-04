@@ -1,25 +1,27 @@
-import { Pencil } from 'lucide-react';
+import { CalendarDays, Plus } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { Aviso, CabecalhoDaPagina, Etiqueta, NavegadorDeMes, PontoDeCor, Secao } from '@/componentes/basicos';
-import { Dialogo } from '@/componentes/dialogo';
+import { Aviso, CabecalhoDaPagina, Etiqueta, LinkDeVolta, NavegadorDeMes, PontoDeCor, Secao, Vazio } from '@/componentes/basicos';
+import { LinkDeBotao } from '@/componentes/botao';
 import { Valor } from '@/componentes/valor';
 import { ROTULOS_DOS_TIPOS } from '@/dominio/contas';
-import { ehMesValido, fimDoMes, formatarData, formatarMes, mesDaData, primeiroDiaDoMes } from '@/dominio/datas';
-import { listarContas } from '@/servidor/casos-de-uso/contas';
+import { ehMesValido, fimDoMes, formatarMes, mesDaData, primeiroDiaDoMes } from '@/dominio/datas';
 import { type LancamentoDetalhado, listarLancamentos } from '@/servidor/casos-de-uso/lancamentos';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
+import { diaEMes } from '../../cartoes/fatura';
 import { ArquivarOuExcluir } from '../arquivar-ou-excluir';
+import { contasDoUsuario, tituloDaConta } from '../contas-do-usuario';
 import estilos from '../contas.module.css';
-import { FormularioDeConta } from '../formulario-de-conta';
-import { VoltarParaContas } from '../voltar';
+import { EditarConta } from '../formulario-de-conta';
 import { AjustarSaldo } from './ajustar-saldo';
 
-export const metadata: Metadata = { title: 'Conta' };
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  return tituloDaConta(params);
+}
 
-function detalhesDoLancamento(l: LancamentoDetalhado): string[] {
-  const partes = [formatarData(l.data, 'diaMes')];
+function detalhesDoLancamento(l: LancamentoDetalhado, hoje: string): string[] {
+  const partes = [diaEMes(l.data, hoje)];
   if (l.tipo === 'transferencia' && l.contraparte) {
     partes.push(
       l.contraparte.tipo === 'cartao_credito' ? `pagamento da fatura do ${l.contraparte.nome}` : `${l.valor < 0 ? 'para' : 'de'} ${l.contraparte.nome}`,
@@ -46,20 +48,17 @@ export default async function PaginaDaConta({
   const mes = pedido && ehMesValido(pedido) ? pedido : mesAtual;
   const inicio = primeiroDiaDoMes(mes);
 
-  const { conta, lancamentos } = await noEscopoDoUsuario(async (escopo) => {
-    const conta = (await listarContas(escopo, { incluirArquivadas: true })).find((c) => c.id === id);
-    const lancamentos = conta && !conta.cartao ? await listarLancamentos(escopo, { de: inicio, ate: fimDoMes(inicio), contaId: id }) : [];
-    return { conta, lancamentos };
-  });
+  const conta = (await contasDoUsuario()).find((c) => c.id === id);
   if (!conta) notFound();
   if (conta.cartao) redirect(`/cartoes/${id}` as never);
+  const lancamentos = await noEscopoDoUsuario((escopo) => listarLancamentos(escopo, { de: inicio, ate: fimDoMes(inicio), contaId: id }));
 
   const caminho = `/contas/${id}`;
   const voltar = encodeURIComponent(mes === mesAtual ? caminho : `${caminho}?mes=${mes}`);
 
   return (
     <>
-      <VoltarParaContas />
+      <LinkDeVolta href="/contas">Contas e cartões</LinkDeVolta>
       <CabecalhoDaPagina
         titulo={
           <h1 className={estilos.titulo}>
@@ -68,19 +67,7 @@ export default async function PaginaDaConta({
           </h1>
         }
         descricao={ROTULOS_DOS_TIPOS[conta.tipo]}
-        acoes={
-          <Dialogo
-            rotuloDoBotao={
-              <>
-                <Pencil aria-hidden />
-                Editar
-              </>
-            }
-            titulo="Editar conta"
-          >
-            <FormularioDeConta conta={{ id: conta.id, nome: conta.nome, tipo: conta.tipo, cor: conta.cor }} />
-          </Dialogo>
-        }
+        acoes={<EditarConta conta={{ id: conta.id, nome: conta.nome, tipo: conta.tipo, cor: conta.cor }} />}
       />
       {conta.arquivada && (
         <div className={estilos.avisoDeArquivada}>
@@ -95,13 +82,24 @@ export default async function PaginaDaConta({
             <Valor centavos={conta.saldo} oculto={oculto} />
           </p>
           <p className={estilos.explicacao}>Soma do que entrou e saiu até hoje. Lançamentos pendentes e com data futura ficam de fora.</p>
-          {!conta.arquivada && <AjustarSaldo id={conta.id} />}
+          {!conta.arquivada && <AjustarSaldo id={conta.id} saldo={oculto ? null : conta.saldo} />}
         </Secao>
 
         <Secao titulo="Lançamentos" rotuloId="lancamentos-da-conta">
           <NavegadorDeMes mes={mes} mesAtual={mesAtual} caminho={caminho} />
           {lancamentos.length === 0 ? (
-            <p className={estilos.semLancamentos}>Nenhum lançamento em {formatarMes(mes)}.</p>
+            <Vazio
+              icone={CalendarDays}
+              titulo={`Nenhum lançamento em ${formatarMes(mes)}`}
+              acao={
+                !conta.arquivada && (
+                  <LinkDeBotao href={`/lancamentos/novo?contaId=${id}&voltar=${voltar}` as never} variante="secundario" pequeno>
+                    <Plus aria-hidden />
+                    Novo lançamento
+                  </LinkDeBotao>
+                )
+              }
+            />
           ) : (
             <ul className={estilos.linhas}>
               {lancamentos.map((l) => (
@@ -110,7 +108,7 @@ export default async function PaginaDaConta({
                   <div className={estilos.descricao}>
                     <Link href={`/lancamentos/${l.id}?voltar=${voltar}` as never}>{l.descricao}</Link>
                     <div className={estilos.detalhes}>
-                      {detalhesDoLancamento(l).map((d) => (
+                      {detalhesDoLancamento(l, hoje).map((d) => (
                         <span key={d}>{d}</span>
                       ))}
                     </div>

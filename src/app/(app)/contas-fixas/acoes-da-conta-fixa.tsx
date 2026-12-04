@@ -1,11 +1,14 @@
 'use client';
 
+import { Trash2 } from 'lucide-react';
 import { useActionState } from 'react';
 import { Aviso } from '@/componentes/basicos';
 import { Botao } from '@/componentes/botao';
 import { CampoTexto } from '@/componentes/campos';
-import { ConfirmarAcao, Dialogo } from '@/componentes/dialogo';
+import { Dialogo } from '@/componentes/dialogo';
 import estilosDoDialogo from '@/componentes/dialogo.module.css';
+import { useFocoNoErro } from '@/componentes/foco-no-erro';
+import { ConfirmacaoComErro } from '../contas/confirmacao-com-erro';
 import type { EstadoDoFormulario } from '../resultado';
 import { encerrarContaFixa, excluirContaFixa, pausarContaFixa, retomarContaFixa } from './acoes';
 import estilos from './contas-fixas.module.css';
@@ -41,6 +44,7 @@ function MudarSituacao({ id, acao, rotulo, explicacao }: { id: string; acao: Aca
 function Encerrar({ id, inicio, padrao, datas }: { id: string; inicio: string; padrao: string; datas: string }) {
   const [estado, enviar, pendente] = useActionState(encerrarContaFixa, null);
   const anterior = estado && !estado.ok ? estado : undefined;
+  const formulario = useFocoNoErro(estado, Boolean(anterior));
   return (
     <li>
       <p className={estilos.explicacao}>Define a data final. Os {datas} previstos depois dela saem da projeção.</p>
@@ -50,7 +54,7 @@ function Encerrar({ id, inicio, padrao, datas }: { id: string; inicio: string; p
         descricao={`Os ${datas} previstos depois da data final saem da projeção. Uma conta fixa encerrada não pode ser retomada.`}
       >
         {(fechar) => (
-          <form action={enviar} className={estilos.formularioDoDialogo} noValidate>
+          <form ref={formulario} action={enviar} className={estilos.formularioDoDialogo} noValidate>
             <Erro estado={estado} />
             <input type="hidden" name="id" value={id} />
             <CampoTexto rotulo="Data final" name="fim" type="date" min={inicio} defaultValue={anterior?.valores?.fim ?? padrao} erro={anterior?.campos?.fim} />
@@ -58,7 +62,7 @@ function Encerrar({ id, inicio, padrao, datas }: { id: string; inicio: string; p
               <Botao variante="secundario" onClick={fechar}>
                 Cancelar
               </Botao>
-              <Botao type="submit" variante="perigo" disabled={pendente}>
+              <Botao type="submit" disabled={pendente}>
                 {pendente ? 'Encerrando…' : 'Encerrar'}
               </Botao>
             </div>
@@ -70,22 +74,24 @@ function Encerrar({ id, inicio, padrao, datas }: { id: string; inicio: string; p
 }
 
 function Excluir({ id, descricao, datas, pago }: { id: string; descricao: string; datas: string; pago: string }) {
-  const [estado, enviar] = useActionState(excluirContaFixa, null);
   return (
     <li>
       <p className={estilos.explicacao}>
         Apaga a conta fixa e os {datas} pendentes. O que já foi {pago} fica no histórico.
       </p>
-      <ConfirmarAcao
-        acao={enviar}
+      <ConfirmacaoComErro
+        acao={excluirContaFixa}
         campos={{ id }}
-        rotulo="Excluir"
-        titulo="Excluir conta fixa"
-        descricao={`${descricao} e os ${datas} pendentes serão apagados. O que já foi ${pago} continua no histórico de lançamentos.`}
+        rotulo={
+          <>
+            <Trash2 aria-hidden />
+            Excluir
+          </>
+        }
+        titulo={`Excluir a conta fixa ${descricao}?`}
+        descricao={`Os ${datas} pendentes também serão apagados. O que já foi ${pago} continua no histórico de lançamentos.`}
         confirmar="Excluir"
-        varianteDoBotao="perigo"
       />
-      <Erro estado={estado} />
     </li>
   );
 }

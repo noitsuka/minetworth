@@ -33,6 +33,14 @@
   white-space: nowrap;
 }
 
+.eixoY .medida {
+  position: static;
+  display: block;
+  height: 0;
+  translate: none;
+  visibility: hidden;
+}
+
 .plano {
   position: relative;
   grid-row: 1;
@@ -63,7 +71,6 @@
 }
 
 .previsto,
-.base,
 .cenario {
   fill: none;
   stroke-linejoin: round;
@@ -76,15 +83,11 @@
   stroke-dasharray: 5 4;
 }
 
-.base {
-  stroke: var(--previsto);
-  stroke-width: 2;
-}
-
+/* Pontilhado: o previsto é tracejado e o sólido é o realizado. */
 .cenario {
   stroke: var(--marca);
-  stroke-width: 2.5;
-  stroke-dasharray: 6 4;
+  stroke-width: 3;
+  stroke-dasharray: 0.5 5;
 }
 
 .fimDoMes,
@@ -116,8 +119,7 @@
 
 .rotuloDoDestaque {
   position: absolute;
-  top: 50%;
-  translate: 0 -50%;
+  top: calc(100% + 4px);
   padding: 2px var(--espaco-2);
   border-radius: var(--raio-pequeno);
   background: var(--superficie-elevada);
@@ -127,12 +129,17 @@
   white-space: nowrap;
 }
 
+.rotuloDoDestaque[data-acima] {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
 .rotuloDoDestaque[data-lado='direita'] {
-  left: 16px;
+  left: -4px;
 }
 
 .rotuloDoDestaque[data-lado='esquerda'] {
-  right: 16px;
+  right: -4px;
 }
 
 .eixoX {
@@ -177,10 +184,6 @@
   border-top: 2px dashed var(--previsto);
 }
 
-.legenda li[data-estilo='base']::before {
-  border-top-style: solid;
-}
-
 .legenda li[data-estilo='cenario']::before {
-  border-top: 2.5px dashed var(--marca);
+  border-top: 3px dotted var(--marca);
 }

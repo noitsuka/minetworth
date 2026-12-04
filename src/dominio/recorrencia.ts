@@ -1,4 +1,4 @@
-import { adicionarDias, adicionarMeses, diferencaEmDias, mesDaData, mesesEntre, separarData } from './datas';
+import { adicionarDias, adicionarMeses, diasNoMes, diferencaEmDias, mesDaData, mesesEntre, separarData } from './datas';
 
 /**
  * Séries de lançamentos que se repetem: salário, aluguel, assinaturas, contas de consumo.
@@ -25,12 +25,37 @@ export interface RegraDeRecorrencia {
   inicio: string;
   frequencia: Frequencia;
   fim?: string | null;
+  /**
+   * Dia do mês das séries mensais ou maiores, quando o início cai num mês curto: salário
+   * do dia 31 que começa em 30/04. Sem ele, vale o dia do início.
+   */
+  diaPreferido?: number | null;
+}
+
+export function diaDaSerie(regra: RegraDeRecorrencia): number {
+  return regra.diaPreferido ?? separarData(regra.inicio).dia;
+}
+
+/** O início tem de ser uma das datas do dia: o próprio dia ou, se o mês é curto, o último. */
+export function diaCabeNoInicio(inicio: string, dia: number): boolean {
+  const { ano, mes, dia: diaDoInicio } = separarData(inicio);
+  return Math.min(dia, diasNoMes(ano, mes)) === diaDoInicio;
+}
+
+/** "todo dia 10", "a cada 3 meses, no dia 10"; semana e quinzena não têm dia fixo no mês. */
+export function descreverFrequencia(regra: RegraDeRecorrencia): string {
+  const rotulo = FREQUENCIAS[regra.frequencia].rotulo.toLowerCase();
+  if ('dias' in FREQUENCIAS[regra.frequencia]) return rotulo;
+  const dia = diaDaSerie(regra);
+  // Do dia 29 em diante, algum mês não tem esse dia.
+  if (regra.frequencia === 'mensal') return `todo dia ${dia}${dia > 28 ? ', ou o último dia do mês' : ''}`;
+  return `${rotulo}, no dia ${dia}${dia > 28 ? ' ou no último dia do mês' : ''}`;
 }
 
 export function enesimaOcorrencia(regra: RegraDeRecorrencia, n: number): string {
   const passo = FREQUENCIAS[regra.frequencia];
   if ('dias' in passo) return adicionarDias(regra.inicio, n * passo.dias);
-  return adicionarMeses(regra.inicio, n * passo.meses, separarData(regra.inicio).dia);
+  return adicionarMeses(regra.inicio, n * passo.meses, diaDaSerie(regra));
 }
 
 function indiceProximoDe(regra: RegraDeRecorrencia, data: string): number {

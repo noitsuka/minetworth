@@ -1,22 +1,5 @@
 /* Cabeçalho das páginas internas */
 
-.voltar {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--espaco-1);
-  min-height: var(--alvo-minimo);
-  margin-left: calc(var(--espaco-1) * -1);
-  color: var(--texto-secundario);
-  font-size: var(--tamanho-pequeno);
-  font-weight: 650;
-  text-decoration: none;
-}
-
-.voltar:hover {
-  color: var(--texto);
-  text-decoration: none;
-}
-
 .titulo {
   display: flex;
   align-items: center;
@@ -25,7 +8,7 @@
 }
 
 .estreito {
-  max-width: 640px;
+  max-width: calc(var(--largura-do-formulario) + 2 * var(--espaco-6));
 }
 
 /* Lista de contas e cartões */
@@ -121,14 +104,6 @@
   gap: var(--espaco-3);
   padding-top: var(--espaco-3);
   font-weight: 750;
-}
-
-.semItens {
-  color: var(--texto-secundario);
-}
-
-.semItens a {
-  font-weight: 650;
 }
 
 .acoesDoVazio {
@@ -244,19 +219,14 @@
   font-weight: 700;
 }
 
+.previstoNaFatura,
 .pagar {
   grid-column: 1 / -1;
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  min-height: 36px;
-  font-weight: 700;
 }
 
-@media (pointer: coarse) {
-  .pagar {
-    min-height: var(--alvo-minimo);
-  }
+.previstoNaFatura {
+  font-size: var(--tamanho-legenda);
+  color: var(--texto-secundario);
 }
 
 .arquivadas {
@@ -320,6 +290,16 @@
 
 .erroNaConfirmacao .lucide {
   margin-top: 2px;
+}
+
+/* O formulário de arquivar não cria caixa: o motivo de uma recusa ocupa a linha de baixo do rodapé. */
+.arquivar {
+  display: contents;
+}
+
+.arquivar [role='alert'] {
+  flex-basis: 100%;
+  order: 1;
 }
 
 /* Detalhe da conta */
@@ -408,9 +388,10 @@
   color: var(--texto-terciario);
 }
 
-.detalhes span + span::before {
+/* O ponto fica no fim de cada parte, e não no começo da seguinte: quando a linha quebra, ela não começa com ele. */
+.detalhes span:not(:last-child)::after {
   content: '·';
-  margin-right: var(--espaco-2);
+  margin-left: var(--espaco-2);
 }
 
 .valorDaLinha {
@@ -426,11 +407,6 @@
   font-weight: 600;
 }
 
-.semLancamentos {
-  padding: var(--espaco-4) 0;
-  color: var(--texto-secundario);
-}
-
 .rodape {
   display: flex;
   flex-wrap: wrap;
@@ -442,24 +418,4 @@
 
 .avisoDeArquivada {
   margin-bottom: var(--espaco-4);
-}
-
-/* Carregamento: blocos parados, sem brilho animado. */
-
-.carregando {
-  display: grid;
-  gap: var(--espaco-4);
-}
-
-.carregando > span {
-  display: block;
-  height: 9rem;
-  border-radius: var(--raio-grande);
-  background: var(--superficie-sutil);
-}
-
-.carregando > span:first-of-type {
-  width: min(20rem, 70%);
-  height: 2.25rem;
-  border-radius: var(--raio-pequeno);
 }

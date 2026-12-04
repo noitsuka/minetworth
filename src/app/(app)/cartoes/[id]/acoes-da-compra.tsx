@@ -7,6 +7,7 @@ import { Botao } from '@/componentes/botao';
 import { CampoTexto, CampoValor } from '@/componentes/campos';
 import { Folha, MenuDeAcoes } from '@/componentes/dialogo';
 import estilosDoDialogo from '@/componentes/dialogo.module.css';
+import { useFocoNoErro } from '@/componentes/foco-no-erro';
 import estilos from '../../contas/contas.module.css';
 import { lerRetorno } from '../../contas/formulario-de-conta';
 import type { EstadoDoFormulario } from '../../resultado';
@@ -33,6 +34,8 @@ export function AcoesDaCompra({
   const [estadoDoCancelamento, cancelar, cancelando] = useActionState<EstadoDoFormulario, FormData>(cancelarParcelas, null);
   const estorno = lerRetorno(estadoDoEstorno);
   const cancelamento = lerRetorno(estadoDoCancelamento);
+  const formularioDoEstorno = useFocoNoErro(estadoDoEstorno, estorno.recusado);
+  const formularioDoCancelamento = useFocoNoErro(estadoDoCancelamento, cancelamento.recusado);
   // Chamado quando a folha já fechou: o item que a abriu ficou no menu fechado, então o foco
   // volta para o botão do menu.
   const aoFechar = () => {
@@ -72,7 +75,7 @@ export function AcoesDaCompra({
           aoFechar={aoFechar}
         >
           {(fechar) => (
-            <form action={estornar} className={estilos.formulario}>
+            <form ref={formularioDoEstorno} action={estornar} className={estilos.formulario}>
               {estorno.erroGeral}
               <input type="hidden" name="id" value={id} />
               {volta}
@@ -86,7 +89,7 @@ export function AcoesDaCompra({
               <CampoTexto rotulo="Data do estorno" name="data" type="date" defaultValue={estorno.anterior('data') ?? hoje} erro={estorno.erro('data')} />
               <div className={estilosDoDialogo.acoes}>
                 <Botao variante="secundario" onClick={fechar}>
-                  Voltar
+                  Cancelar
                 </Botao>
                 <Botao type="submit" disabled={estornando}>
                   {estornando ? 'Registrando…' : 'Registrar estorno'}
@@ -104,19 +107,20 @@ export function AcoesDaCompra({
           aoFechar={aoFechar}
         >
           {(fechar) => (
-            <>
+            <form ref={formularioDoCancelamento} action={cancelar} className={estilos.formulario}>
               {cancelamento.erroGeral}
-              <form action={cancelar} className={estilosDoDialogo.acoes}>
-                <input type="hidden" name="parcelamentoId" value={parcelamentoId} />
-                {volta}
+              <input type="hidden" name="parcelamentoId" value={parcelamentoId} />
+              {volta}
+              <div className={estilosDoDialogo.acoes}>
+                {/* "Voltar", e não "Cancelar", para não competir com "Cancelar parcelas". */}
                 <Botao variante="secundario" onClick={fechar}>
                   Voltar
                 </Botao>
                 <Botao type="submit" variante="perigo" disabled={cancelando}>
                   {cancelando ? 'Cancelando…' : 'Cancelar parcelas'}
                 </Botao>
-              </form>
-            </>
+              </div>
+            </form>
           )}
         </Folha>
       )}

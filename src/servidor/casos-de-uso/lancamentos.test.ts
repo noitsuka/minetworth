@@ -8,12 +8,14 @@ import { criarCartao, criarConta, listarContas } from './contas';
 import {
   type EdicaoDeLancamento,
   type Lancamento,
+  definirEfetivado,
   editarLancamento,
   estornarLancamento,
   listarLancamentos,
   type NovoLancamento,
   registrarComRepeticao,
   registrarLancamento,
+  registrarTransferencia,
 } from './lancamentos';
 import { garantirDadosIniciais } from './novo-usuario';
 
@@ -125,6 +127,72 @@ describe('estornos', () => {
     const [compra] = await lancar('2026-12-02', { valor: 10000, data: '2026-12-20' });
     const estorno = await como('2026-12-02', (e) => estornarLancamento(e, compra!, { valor: 4000, data: '2026-12-02', fatura: null }));
     expect((await ler(estorno)).valor).toBe(4000);
+  });
+
+  it('despesa paga com estorno não volta a pendente, nem pelo menu nem pela edição', async () => {
+    const { como, lancar, editar, contaId, saldo } = await cenario('estorno-pendente-de-novo');
+    const [luz] = await lancar('2026-12-02', { contaId, valor: 10000, formaDePagamento: 'pix' });
+    await como('2026-12-02', (e) => estornarLancamento(e, luz!, { valor: 3000, data: '2026-12-02', fatura: null }));
+    expect(await saldo('2026-12-02')).toBe(100000 - 10000 + 3000);
+
+    await expect(como('2026-12-02', (e) => definirEfetivado(e, luz!, false))).rejects.toThrow(/estorno/i);
+    await expect(editar('2026-12-02', luz!, { efetivado: false })).rejects.toThrow(/estorno/i);
+    expect(await saldo('2026-12-02')).toBe(100000 - 10000 + 3000);
+  });
+
+  it('compra com estorno não muda de conta, para o estorno não ficar na conta antiga', async () => {
+    const { como, lancar, editar, contaId, ler } = await cenario('estorno-troca-de-conta');
+    const [compra] = await lancar('2026-12-02', { valor: 10000 });
+    const estorno = await como('2026-12-02', (e) => estornarLancamento(e, compra!, { valor: 3000, data: '2026-12-02', fatura: null }));
+
+    await expect(editar('2026-12-02', compra!, { contaId, efetivado: true, fatura: null })).rejects.toThrow(/estorno/i);
+    await expect(editar('2026-12-02', estorno, { contaId, efetivado: true, fatura: null })).rejects.toThrow(/estorno/i);
+    expect((await ler(compra!)).contaId).not.toBe(contaId);
+  });
+});
+
+describe('edição de transferência', () => {
+  it('troca a origem e o destino, e as duas pernas continuam somando zero', async () => {
+    const { como, contaId, ler, editar } = await cenario('transferencia-troca');
+    const reserva = await como('2026-12-01', (e) => criarConta(e, { nome: 'Reserva', tipo: 'poupanca', cor: 'jade', saldoInicial: 0 }));
+    const carteira = await como('2026-12-01', (e) => criarConta(e, { nome: 'Carteira', tipo: 'dinheiro', cor: 'ambar', saldoInicial: 0 }));
+    const transferenciaId = await como('2026-12-02', (e) =>
+      registrarTransferencia(e, { origemId: contaId, destinoId: reserva, valor: 20000, data: '2026-12-02', descricao: 'Guardar', efetivado: true, fatura: null }),
+    );
+    const pernas = () =>
+      como('2026-12-02', (e) => e.tx.select().from(lancamento).where(eq(lancamento.transferenciaId, transferenciaId)).orderBy(lancamento.valor));
+    const [saida] = await pernas();
+
+    await editar('2026-12-02', saida!.id, { origemId: carteira, destinoId: contaId, valor: 25000 });
+    const [novaSaida, novaEntrada] = await pernas();
+    expect([novaSaida!.contaId, novaSaida!.valor]).toEqual([carteira, -25000]);
+    expect([novaEntrada!.contaId, novaEntrada!.valor]).toEqual([contaId, 25000]);
+    expect((await ler(saida!.id)).tipo).toBe('transferencia');
+
+    await expect(editar('2026-12-02', saida!.id, { origemId: carteira, destinoId: carteira })).rejects.toThrow(/diferentes/i);
+  });
+
+  it('no pagamento de fatura, a conta de origem muda e o cartão fica; transferência comum não vira pagamento', async () => {
+    const { como, contaId, cartaoId, editar } = await cenario('pagamento-troca');
+    const reserva = await como('2026-12-01', (e) => criarConta(e, { nome: 'Reserva', tipo: 'poupanca', cor: 'jade', saldoInicial: 0 }));
+    const pagamentoId = await como('2026-12-05', (e) =>
+      registrarTransferencia(e, { origemId: contaId, destinoId: cartaoId, valor: 10000, data: '2026-12-05', descricao: 'Pagamento', efetivado: true, fatura: '2026-12-01' }),
+    );
+    const pernas = (transferenciaId: string) =>
+      como('2026-12-05', (e) => e.tx.select().from(lancamento).where(eq(lancamento.transferenciaId, transferenciaId)).orderBy(lancamento.valor));
+    const [saida] = await pernas(pagamentoId);
+
+    await editar('2026-12-05', saida!.id, { origemId: reserva, destinoId: cartaoId });
+    const [novaSaida, noCartao] = await pernas(pagamentoId);
+    expect(novaSaida!.contaId).toBe(reserva);
+    expect([noCartao!.contaId, noCartao!.fatura]).toEqual([cartaoId, '2026-12-01']);
+    await expect(editar('2026-12-05', saida!.id, { origemId: reserva, destinoId: contaId })).rejects.toThrow(/cartão/i);
+
+    const comumId = await como('2026-12-05', (e) =>
+      registrarTransferencia(e, { origemId: contaId, destinoId: reserva, valor: 5000, data: '2026-12-05', descricao: 'Guardar', efetivado: true, fatura: null }),
+    );
+    const [saidaComum] = await pernas(comumId);
+    await expect(editar('2026-12-05', saidaComum!.id, { origemId: contaId, destinoId: cartaoId })).rejects.toThrow(/cartão/i);
   });
 });
 

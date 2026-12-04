@@ -243,6 +243,8 @@ export const recorrencia = pgTable(
     frequencia: frequencia().notNull(),
     inicio: dataCivil().notNull(),
     fim: dataCivil(),
+    /** Dia do mês quando o início cai num mês curto (salário do dia 31 que começa em 30/04); nulo, vale o dia do início. */
+    diaPreferido: smallint(),
     situacao: situacaoDaRecorrencia().notNull().default('ativa'),
     geradaAte: dataCivil(),
     observacoes: text(),
@@ -254,6 +256,7 @@ export const recorrencia = pgTable(
     foreignKey({ columns: [t.usuarioId, t.categoriaId], foreignColumns: [categoria.usuarioId, categoria.id] }),
     check('recorrencia_valor', sql`${t.valor} between 1 and 99999999999`),
     check('recorrencia_periodo', sql`${t.fim} is null or ${t.fim} >= ${t.inicio}`),
+    check('recorrencia_dia_preferido', sql`${t.diaPreferido} between 1 and 31`),
     check('recorrencia_descricao_tamanho', sql`char_length(${t.descricao}) between 1 and 120`),
     somenteDoUsuario,
   ],

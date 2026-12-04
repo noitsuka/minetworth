@@ -257,6 +257,14 @@
   min-width: 0;
 }
 
+.pontoDasOutras {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--texto-terciario);
+  border-radius: 50%;
+}
+
 .listaDeCategorias .valor {
   font-weight: 650;
 }

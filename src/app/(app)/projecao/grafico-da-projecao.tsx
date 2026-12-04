@@ -19,8 +19,8 @@ export interface SerieDoGrafico {
   nome: string;
   /** Projecao.fimDoDia: saldo no fim de cada dia com movimento, começando hoje. */
   pontos: SaldoNoDia[];
-  /** previsto: tracejado, como no painel. base (contínua) e cenario (tracejada): comparação do simulador. */
-  estilo: 'previsto' | 'base' | 'cenario';
+  /** previsto: tracejado, como no painel. cenario: pontilhado na cor da marca, o que o simulador compara com o previsto. */
+  estilo: 'previsto' | 'cenario';
 }
 
 /**
@@ -54,6 +54,8 @@ export function GraficoDaProjecao({
   const y = (saldo: number) => ((fim - saldo) / (fim - inicio)) * 100;
   const temNegativo = inicio < 0;
   const posicao = (px: number, py?: number) => ({ '--x': `${px}%`, ...(py !== undefined && { '--y': `${py}%` }) }) as CSSProperties;
+  // O sinal de menos tipográfico, como nos valores da tela (Intl usa o hífen).
+  const rotulos = marcas.map((m) => rotuloCompacto(m).replace('-', '−'));
 
   return (
     <figure className={estilos.grafico}>
@@ -61,9 +63,11 @@ export function GraficoDaProjecao({
       <div className={estilos.area} aria-hidden>
         {!oculto && (
           <div className={estilos.eixoY}>
-            {marcas.map((m) => (
+            {/* Invisível e no fluxo: dá à coluna a largura do rótulo mais longo, que é posicionado por cima. */}
+            <span className={estilos.medida}>{rotulos.reduce((a, b) => (b.length > a.length ? b : a))}</span>
+            {marcas.map((m, i) => (
               <span key={m} style={{ '--y': `${y(m)}%` } as CSSProperties}>
-                {rotuloCompacto(m)}
+                {rotulos[i]}
               </span>
             ))}
           </div>
@@ -86,7 +90,12 @@ export function GraficoDaProjecao({
           ))}
           {destaque && (
             <span className={`${estilos.destaque} ${destaque.saldo < 0 ? estilos.negativo : ''}`} style={posicao(x(destaque.data), y(destaque.saldo))}>
-              <span className={estilos.rotuloDoDestaque} data-lado={x(destaque.data) > 60 ? 'esquerda' : 'direita'}>
+              {/* Embaixo do ponto, onde a linha nunca passa (é o menor saldo); em cima só se não couber. */}
+              <span
+                className={estilos.rotuloDoDestaque}
+                data-lado={x(destaque.data) > 60 ? 'esquerda' : 'direita'}
+                data-acima={y(destaque.saldo) > 80 || undefined}
+              >
                 {destaque.rotulo}
               </span>
             </span>

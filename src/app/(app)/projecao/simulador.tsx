@@ -7,7 +7,6 @@ import { Botao, LinkDeBotao } from '@/componentes/botao';
 import { CampoSelecao, CampoTexto, CampoValor } from '@/componentes/campos';
 import estilosDosCampos from '@/componentes/campos.module.css';
 import { textoDoValor, Valor } from '@/componentes/valor';
-import { formatarData } from '@/dominio/datas';
 import { type EntradaDaProjecao, type Movimento, resumirPorMes } from '@/dominio/projecao';
 import { FREQUENCIAS } from '@/dominio/recorrencia';
 import {
@@ -22,6 +21,8 @@ import { GraficoDaProjecao, RotuloDoMes } from './grafico-da-projecao';
 import {
   type Campo,
   type DadosDoSimulador,
+  dataCurta,
+  emQuando,
   type FaturaDoCartao,
   linkParaRegistrar,
   MAXIMO_DE_PARCELAS,
@@ -33,6 +34,7 @@ import {
   recebimentosPrevistos,
   resumoDoResultado,
   sugerirNovaData,
+  textoDasIncompletas,
   textoDasParcelas,
   type TipoDeHipotese,
   TITULOS,
@@ -41,7 +43,16 @@ import estilos from './simulador.module.css';
 
 const ORDEM: TipoDeHipotese[] = ['gasto', 'receita', 'compra-parcelada', 'cancelar-recorrencia', 'adiar'];
 
-const dia = (data: string, hoje: string) => (data === hoje ? 'hoje' : formatarData(data, 'diaMes'));
+const dia = (data: string, hoje: string) => (data === hoje ? 'hoje' : dataCurta(data, hoje));
+
+function Diferenca({ diferenca, oculto }: { diferenca: number; oculto: boolean }) {
+  if (diferenca === 0) return 'Igual à projeção';
+  return (
+    <>
+      <Valor centavos={Math.abs(diferenca)} oculto={oculto} /> {diferenca > 0 ? 'a mais' : 'a menos'} que na projeção
+    </>
+  );
+}
 
 /**
  * Simulador "E se…?". Calcula no navegador, com as mesmas funções do domínio que a
@@ -74,8 +85,11 @@ export function Simulador({
 
   const montagens = rascunhos.map((r) => montarHipotese(r, dados));
   const hipoteses = montagens.flatMap((m) => (m.ok ? [m.hipotese] : []));
+  const incompletas = montagens.length - hipoteses.length;
   const resultado = hipoteses.length > 0 ? simular(entrada, hipoteses, ate) : null;
-  const resumo = resultado ? resumoDoResultado(resultado, oculto) : '';
+  const resumo = resultado ? resumoDoResultado(resultado, oculto, incompletas) : '';
+  const fim = dataCurta(ate, entrada.hoje);
+  const semResultado = rascunhos.length === 0 ? 'Adicione uma hipótese para comparar com a projeção.' : 'Complete a hipótese para ver o efeito.';
 
   useEffect(() => {
     // Espera a pessoa parar de digitar, para o leitor de tela não anunciar cada tecla.
@@ -86,7 +100,7 @@ export function Simulador({
   const indisponivel = (tipo: TipoDeHipotese): string | null => {
     if (tipo === 'compra-parcelada' && cartoes.length === 0) return 'Para simular uma compra parcelada, cadastre um cartão.';
     if (tipo === 'cancelar-recorrencia' && recorrencias.length === 0) return 'Não há contas fixas ativas para cancelar.';
-    if (tipo === 'adiar' && dados.recebimentos.length === 0) return `Não há recebimentos previstos até ${formatarData(ate, 'diaMes')}.`;
+    if (tipo === 'adiar' && dados.recebimentos.length === 0) return `Não há recebimentos previstos até ${fim}.`;
     return null;
   };
   const faltas = ORDEM.map(indisponivel).filter((f) => f !== null);
@@ -106,7 +120,7 @@ export function Simulador({
     <Secao
       titulo="E se…?"
       rotuloId="titulo-do-simulador"
-      descricao={`Teste hipóteses sobre a projeção até ${formatarData(ate, 'diaMes')}. Nada aqui é salvo.`}
+      descricao={`Teste hipóteses sobre a projeção até ${fim}. Nada aqui é salvo.`}
       acao={<Etiqueta tom="previsto">Simulação</Etiqueta>}
     >
       <div className={estilos.colunas}>
@@ -130,35 +144,57 @@ export function Simulador({
             </ul>
           )}
           {rascunhos.length > 0 && (
-            <ol className={estilos.lista} aria-label="Hipóteses da simulação">
-              {rascunhos.map((r, i) => (
-                <li key={r.chave}>
-                  <FormularioDaHipotese
-                    r={r}
-                    posicao={i + 1}
-                    montagem={montagens[i]!}
-                    dados={dados}
-                    faturas={faturas}
-                    oculto={oculto}
-                    focar={r.chave === recemAdicionada}
-                    voltar={voltar}
-                    aoMudar={(novo) => setRascunhos((lista) => lista.map((x) => (x.chave === novo.chave ? novo : x)))}
-                    aoRemover={() => remover(r.chave)}
-                  />
-                </li>
-              ))}
-            </ol>
+            <>
+              {/* Abaixo de 900 px o resultado fica depois de todas as hipóteses; este resumo acompanha a rolagem. */}
+              <div className={estilos.resumoFixo}>
+                {resultado ? (
+                  <p>
+                    Saldo em {fim}:{' '}
+                    <strong className={resultado.cenario.saldoFinal < 0 ? estilos.negativo : undefined}>
+                      <Valor centavos={resultado.cenario.saldoFinal} oculto={oculto} />
+                    </strong>{' '}
+                    · <Diferenca diferenca={resultado.diferenca} oculto={oculto} />
+                  </p>
+                ) : (
+                  <p>{semResultado}</p>
+                )}
+                {resultado && incompletas > 0 && <Etiqueta tom="atencao">{textoDasIncompletas(incompletas)}</Etiqueta>}
+              </div>
+              <ol className={estilos.lista} aria-label="Hipóteses da simulação">
+                {rascunhos.map((r, i) => (
+                  <li key={r.chave}>
+                    <FormularioDaHipotese
+                      r={r}
+                      posicao={i + 1}
+                      montagem={montagens[i]!}
+                      dados={dados}
+                      faturas={faturas}
+                      oculto={oculto}
+                      focar={r.chave === recemAdicionada}
+                      voltar={voltar}
+                      aoMudar={(novo) => setRascunhos((lista) => lista.map((x) => (x.chave === novo.chave ? novo : x)))}
+                      aoRemover={() => remover(r.chave)}
+                    />
+                  </li>
+                ))}
+              </ol>
+            </>
           )}
         </div>
 
         <div>
           <h3 className={estilos.subtitulo}>Resultado da simulação</h3>
           {resultado ? (
-            <Resultado resultado={resultado} oculto={oculto} />
+            <>
+              {incompletas > 0 && (
+                <p className={estilos.incompletas}>
+                  <Etiqueta tom="atencao">{textoDasIncompletas(incompletas)}</Etiqueta>
+                </p>
+              )}
+              <Resultado resultado={resultado} oculto={oculto} />
+            </>
           ) : (
-            <p className={estilos.semResultado}>
-              {rascunhos.length === 0 ? 'Adicione uma hipótese para comparar com a projeção.' : 'Complete a hipótese para ver o efeito.'}
-            </p>
+            <p className={estilos.semResultado}>{semResultado}</p>
           )}
           <p className="so-leitor" aria-live="polite">
             {anuncio}
@@ -174,7 +210,7 @@ function rotuloDaSerie(s: RecorrenciaSimulada, oculto: boolean): string {
 }
 
 function rotuloDoRecebimento(m: Movimento, hoje: string, oculto: boolean): string {
-  const quando = m.data < hoje ? `em atraso desde ${formatarData(m.data)}` : dia(m.data, hoje);
+  const quando = m.data < hoje ? `em atraso desde ${dataCurta(m.data, hoje)}` : dia(m.data, hoje);
   return `${m.descricao} · ${quando}${oculto ? '' : ` · ${textoDoValor(m.valor)}`}`;
 }
 
@@ -316,7 +352,7 @@ export function FormularioDaHipotese({
                 {linhas.map((f) => (
                   <tr key={f.fatura}>
                     <th scope="row">
-                      <time dateTime={f.vencimento}>{formatarData(f.vencimento)}</time>
+                      <time dateTime={f.vencimento}>{dataCurta(f.vencimento, hoje)}</time>
                     </th>
                     <td>
                       <Valor centavos={f.antes} oculto={oculto} />
@@ -329,7 +365,7 @@ export function FormularioDaHipotese({
               </tbody>
             </table>
             <p className={estilos.efeito}>
-              No período da projeção, até {formatarData(ate, 'diaMes')}: {noPeriodo} de {linhas.length} {linhas.length === 1 ? 'parcela' : 'parcelas'}.
+              No período da projeção, até {dataCurta(ate, hoje)}: {noPeriodo} de {linhas.length} {linhas.length === 1 ? 'parcela' : 'parcelas'}.
             </p>
           </>
         );
@@ -339,23 +375,25 @@ export function FormularioDaHipotese({
     case 'cancelar-recorrencia': {
       const serie = dados.recorrencias.find((s) => s.id === r.recorrenciaId);
       campos = (
-        <div className={estilos.inteiro}>
-          <CampoSelecao rotulo="Conta fixa" value={r.recorrenciaId} erro={erro('recorrenciaId')} autoFocus={focar} onChange={(e) => aoMudar({ ...r, recorrenciaId: e.target.value })}>
-            {(['despesa', 'receita'] as const).map((tipo) => {
-              const doTipo = dados.recorrencias.filter((s) => s.tipo === tipo);
-              return (
-                doTipo.length > 0 && (
-                  <optgroup key={tipo} label={tipo === 'despesa' ? 'Despesas' : 'Receitas'}>
-                    {doTipo.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {rotuloDaSerie(s, oculto)}
-                      </option>
-                    ))}
-                  </optgroup>
-                )
-              );
-            })}
-          </CampoSelecao>
+        <>
+          <div className={estilos.inteiro}>
+            <CampoSelecao rotulo="Conta fixa" value={r.recorrenciaId} erro={erro('recorrenciaId')} autoFocus={focar} onChange={(e) => aoMudar({ ...r, recorrenciaId: e.target.value })}>
+              {(['despesa', 'receita'] as const).map((tipo) => {
+                const doTipo = dados.recorrencias.filter((s) => s.tipo === tipo);
+                return (
+                  doTipo.length > 0 && (
+                    <optgroup key={tipo} label={tipo === 'despesa' ? 'Despesas' : 'Receitas'}>
+                      {doTipo.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {rotuloDaSerie(s, oculto)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )
+                );
+              })}
+            </CampoSelecao>
+          </div>
           <CampoTexto
             rotulo="Cancelar a partir de"
             type="date"
@@ -365,7 +403,7 @@ export function FormularioDaHipotese({
             erro={erro('aPartirDe')}
             onChange={(e) => aoMudar({ ...r, aPartirDe: e.target.value })}
           />
-        </div>
+        </>
       );
       if (serie && h?.tipo === 'cancelar-recorrencia') {
         detalhe = (
@@ -408,7 +446,7 @@ export function FormularioDaHipotese({
             value={r.novaData}
             min={movimento ? primeiraDataParaAdiar(movimento, hoje) : hoje}
             erro={erro('novaData')}
-            ajuda={r.novaData > ate ? `Depois de ${formatarData(ate, 'diaMes')}, sai do período da projeção.` : undefined}
+            ajuda={r.novaData > ate ? `Depois de ${dataCurta(ate, hoje)}, sai do período da projeção.` : undefined}
             onChange={(e) => aoMudar({ ...r, novaData: e.target.value })}
           />
         </>
@@ -445,9 +483,8 @@ export function FormularioDaHipotese({
 }
 
 export function Resultado({ resultado: { base, cenario, diferenca }, oculto }: { resultado: ResultadoDaSimulacao; oculto: boolean }) {
-  const quando = (data: string) => dia(data, base.hoje);
-  const emQuando = (data: string) => (data === base.hoje ? 'hoje' : `em ${quando(data)}`);
-  const fim = formatarData(cenario.ate, 'diaMes');
+  const { hoje } = base;
+  const fim = dataCurta(cenario.ate, hoje);
   const mesesDoCenario = resumirPorMes(cenario);
   return (
     <>
@@ -458,13 +495,7 @@ export function Resultado({ resultado: { base, cenario, diferenca }, oculto }: {
             <Valor centavos={cenario.saldoFinal} oculto={oculto} />
           </dd>
           <dd>
-            {diferenca === 0 ? (
-              'Igual à projeção'
-            ) : (
-              <>
-                <Valor centavos={Math.abs(diferenca)} oculto={oculto} /> {diferenca > 0 ? 'a mais' : 'a menos'} que na projeção
-              </>
-            )}
+            <Diferenca diferenca={diferenca} oculto={oculto} />
           </dd>
         </div>
         <div>
@@ -472,28 +503,29 @@ export function Resultado({ resultado: { base, cenario, diferenca }, oculto }: {
           <dd className={cenario.menorSaldo.saldo < 0 ? estilos.negativo : undefined}>
             <Valor centavos={cenario.menorSaldo.saldo} oculto={oculto} />
           </dd>
+          <dd>{emQuando(cenario.menorSaldo.data, hoje)}</dd>
           <dd>
-            {emQuando(cenario.menorSaldo.data)}; na projeção, <Valor centavos={base.menorSaldo.saldo} oculto={oculto} /> {emQuando(base.menorSaldo.data)}
+            Na projeção: <Valor centavos={base.menorSaldo.saldo} oculto={oculto} /> {emQuando(base.menorSaldo.data, hoje)}
           </dd>
         </div>
       </dl>
       {cenario.primeiroDiaNegativo ? (
-        <Aviso tom="alerta" titulo={`Fica negativo a partir de ${quando(cenario.primeiroDiaNegativo)}`}>
-          {base.primeiroDiaNegativo ? `Na projeção, a partir de ${quando(base.primeiroDiaNegativo)}.` : 'Na projeção, não fica.'}
+        <Aviso tom="alerta" titulo={`Fica negativo pela primeira vez ${emQuando(cenario.primeiroDiaNegativo, hoje)}`}>
+          {base.primeiroDiaNegativo ? `Na projeção, pela primeira vez ${emQuando(base.primeiroDiaNegativo, hoje)}.` : 'Na projeção, não fica.'}
         </Aviso>
       ) : (
         <Aviso tom="sucesso" titulo={`Não fica negativo até ${fim}`} />
       )}
       <div className={estilos.grafico}>
         <GraficoDaProjecao
-          hoje={base.hoje}
+          hoje={hoje}
           ate={base.ate}
           series={[
-            { nome: 'Projeção', pontos: base.fimDoDia, estilo: 'base' },
+            { nome: 'Projeção', pontos: base.fimDoDia, estilo: 'previsto' },
             { nome: 'Com as hipóteses', pontos: cenario.fimDoDia, estilo: 'cenario' },
           ]}
           oculto={oculto}
-          descricao="Saldo dia a dia na projeção (linha contínua) e com as hipóteses (linha tracejada). O fim de cada mês está na tabela a seguir."
+          descricao="Saldo dia a dia na projeção (linha tracejada) e com as hipóteses (linha pontilhada). O fim de cada mês está na tabela a seguir."
         />
       </div>
       <details className={estilos.tabela}>

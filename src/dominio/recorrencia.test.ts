@@ -1,10 +1,11 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { adicionarDias, montarData } from './datas';
+import { adicionarDias, fimDoMes, montarData } from './datas';
 import {
   LISTA_DE_FREQUENCIAS,
   custoAnual,
   custoMensal,
+  descreverFrequencia,
   ocorrenciasEntre,
   periodoJaPago,
   proximaOcorrencia,
@@ -21,6 +22,14 @@ describe('ocorrenciasEntre', () => {
       '2026-04-30',
       '2026-05-31',
     ]);
+  });
+
+  it('série do dia 31 que começa num mês de 30 dias volta ao 31 nos meses longos', () => {
+    const salario: RegraDeRecorrencia = { inicio: '2027-04-30', frequencia: 'mensal', diaPreferido: 31 };
+    expect(ocorrenciasEntre(salario, '2027-04-01', '2027-07-31')).toEqual(['2027-04-30', '2027-05-31', '2027-06-30', '2027-07-31']);
+    expect(proximaOcorrencia(salario, '2027-05-01')).toBe('2027-05-31');
+    // Sem dia guardado, vale o dia do início, como antes.
+    expect(ocorrenciasEntre({ inicio: '2027-04-30', frequencia: 'mensal' }, '2027-05-01', '2027-05-31')).toEqual(['2027-05-30']);
   });
 
   it('respeita 29 de fevereiro em ano bissexto e o fim da série', () => {
@@ -40,10 +49,14 @@ describe('ocorrenciasEntre', () => {
   });
 
   it('pedaços consecutivos do calendário somam a série inteira, sem repetir nem pular', () => {
-    const regra = fc.record({
-      inicio: fc.integer({ min: 0, max: 3000 }).map((d) => adicionarDias('2020-01-01', d)),
-      frequencia: fc.constantFrom(...LISTA_DE_FREQUENCIAS),
-    });
+    const regra = fc
+      .record({
+        inicio: fc.integer({ min: 0, max: 3000 }).map((d) => adicionarDias('2020-01-01', d)),
+        frequencia: fc.constantFrom(...LISTA_DE_FREQUENCIAS),
+        diaPreferido: fc.constantFrom(null, 31),
+      })
+      // O dia 31 só cabe num início no último dia do mês.
+      .map((r) => (r.diaPreferido ? { ...r, inicio: fimDoMes(r.inicio) } : r));
     fc.assert(
       fc.property(regra, fc.integer({ min: 1, max: 400 }), (r, corte) => {
         const de = '2019-06-01';
@@ -69,6 +82,16 @@ describe('proximaOcorrencia', () => {
 
   it('antes do início, a próxima é a primeira', () => {
     expect(proximaOcorrencia({ inicio: montarData(2027, 3, 5), frequencia: 'anual' }, '2026-12-03')).toBe('2027-03-05');
+  });
+});
+
+describe('descreverFrequencia', () => {
+  it('diz o dia das séries mensais ou maiores, com o último dia quando o mês pode ser curto', () => {
+    expect(descreverFrequencia({ inicio: '2026-12-10', frequencia: 'mensal' })).toBe('todo dia 10');
+    expect(descreverFrequencia({ inicio: '2027-04-30', frequencia: 'mensal', diaPreferido: 31 })).toBe('todo dia 31, ou o último dia do mês');
+    expect(descreverFrequencia({ inicio: '2026-11-10', frequencia: 'trimestral' })).toBe('a cada 3 meses, no dia 10');
+    expect(descreverFrequencia({ inicio: '2027-02-28', frequencia: 'anual', diaPreferido: 29 })).toBe('todo ano, no dia 29 ou no último dia do mês');
+    expect(descreverFrequencia({ inicio: '2026-12-03', frequencia: 'quinzenal' })).toBe('a cada 15 dias');
   });
 });
 

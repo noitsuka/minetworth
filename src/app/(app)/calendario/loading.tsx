@@ -1,12 +1,5 @@
-import { CabecalhoDaPagina, Secao } from '@/componentes/basicos';
+import { CarregandoPagina } from '@/componentes/basicos';
 
 export default function CarregandoCalendario() {
-  return (
-    <>
-      <CabecalhoDaPagina titulo="Calendário" />
-      <Secao>
-        <p role="status">Carregando o calendário…</p>
-      </Secao>
-    </>
-  );
+  return <CarregandoPagina titulo="Calendário" mensagem="Carregando o calendário…" />;
 }

@@ -1,4 +1,4 @@
-import { ehDataValida, formatarData, inicioDoMes } from '@/dominio/datas';
+import { adicionarDias, adicionarMeses, ehDataValida, formatarData, inicioDoMes } from '@/dominio/datas';
 import { FREQUENCIAS, type Frequencia, ocorrenciasEntre, type RegraDeRecorrencia } from '@/dominio/recorrencia';
 
 export type Situacao = 'ativa' | 'pausada' | 'encerrada';
@@ -19,9 +19,20 @@ export function ehAproximada(frequencia: Frequencia): boolean {
   return 'dias' in FREQUENCIAS[frequencia];
 }
 
-/** "10 de dez" no ano corrente; "10/01/2027" fora dele. */
+/** "10 de dez" no ano corrente; "10 de jan de 2027" fora dele. */
 export function dataCurta(data: string, hoje: string): string {
-  return formatarData(data, data.slice(0, 4) === hoje.slice(0, 4) ? 'diaMes' : 'curta');
+  const diaMes = formatarData(data, 'diaMes');
+  return data.slice(0, 4) === hoje.slice(0, 4) ? diaMes : `${diaMes} de ${data.slice(0, 4)}`;
+}
+
+/**
+ * Próximas datas da série a partir da próxima pendente, que pode ter sido movida ou ter
+ * pulado um mês; as seguintes vêm da regra.
+ */
+export function proximasDatas(serie: RegraDeRecorrencia & { proximaData: string | null }, quantidade = 3): string[] {
+  if (!serie.proximaData) return [];
+  const seguintes = ocorrenciasEntre(serie, adicionarDias(serie.proximaData, 1), adicionarMeses(serie.proximaData, 12));
+  return [serie.proximaData, ...seguintes].slice(0, quantidade);
 }
 
 interface SerieDoResumo {

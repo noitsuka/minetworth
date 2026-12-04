@@ -6,7 +6,8 @@ import { z } from 'zod';
 import { TIPOS_DE_CONTA } from '@/dominio/contas';
 import { criarConta, definirArquivamento, editarConta, excluirConta, obterConta } from '@/servidor/casos-de-uso/contas';
 import { ajustarSaldo } from '@/servidor/casos-de-uso/lancamentos';
-import { noEscopoDoUsuario } from '@/servidor/sessao';
+import { limitarEscritas } from '@/servidor/limite-de-taxa';
+import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { lerFormulario, zCor, zId, zMarcado, zTexto, zValorComSinal } from '@/servidor/validacao';
 import { type EstadoDoFormulario, falha } from '../resultado';
 
@@ -25,6 +26,7 @@ export async function salvarConta(_: EstadoDoFormulario, dados: FormData): Promi
   let id: string;
   try {
     const { id: existente, saldo, ...conta } = zConta.parse(campos);
+    await limitarEscritas((await obterContexto()).usuarioId);
     id = await noEscopoDoUsuario(async (escopo) => {
       if (!existente) return criarConta(escopo, { ...conta, saldoInicial: saldo ?? 0 });
       await editarConta(escopo, existente, conta);
@@ -42,6 +44,7 @@ export async function ajustarSaldoDaConta(_: EstadoDoFormulario, dados: FormData
   let id: string;
   try {
     const entrada = z.object({ id: zId, saldo: zValorComSinal }).parse(campos);
+    await limitarEscritas((await obterContexto()).usuarioId);
     await noEscopoDoUsuario((escopo) => ajustarSaldo(escopo, entrada.id, entrada.saldo));
     id = entrada.id;
   } catch (erro) {
@@ -51,14 +54,22 @@ export async function ajustarSaldoDaConta(_: EstadoDoFormulario, dados: FormData
   redirect(`/contas/${id}?aviso=saldo-ajustado` as never);
 }
 
-/** Arquiva ou reativa uma conta ou um cartão. */
-export async function arquivar(dados: FormData): Promise<void> {
-  const { id, arquivada } = z.object({ id: zId, arquivada: zMarcado }).parse(lerFormulario(dados));
-  const ehCartao = await noEscopoDoUsuario(async (escopo) => {
-    const { cartao } = await obterConta(escopo, id);
-    await definirArquivamento(escopo, id, arquivada);
-    return cartao !== null;
-  });
+/** Arquiva ou reativa uma conta ou um cartão. Arquivar com dívida, saldo ou pendências, o caso de uso recusa e explica. */
+export async function arquivar(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  let id: string;
+  let arquivada: boolean;
+  let ehCartao: boolean;
+  try {
+    ({ id, arquivada } = z.object({ id: zId, arquivada: zMarcado }).parse(lerFormulario(dados)));
+    await limitarEscritas((await obterContexto()).usuarioId);
+    ehCartao = await noEscopoDoUsuario(async (escopo) => {
+      const { cartao } = await obterConta(escopo, id);
+      await definirArquivamento(escopo, id, arquivada);
+      return cartao !== null;
+    });
+  } catch (erro) {
+    return falha(erro);
+  }
   revalidatePath('/', 'layout');
   if (arquivada) redirect(ehCartao ? '/contas?aviso=cartao-arquivado' : '/contas?aviso=conta-arquivada');
   redirect((ehCartao ? `/cartoes/${id}?aviso=cartao-reativado` : `/contas/${id}?aviso=conta-reativada`) as never);
@@ -69,6 +80,7 @@ export async function excluir(_: EstadoDoFormulario, dados: FormData): Promise<E
   let ehCartao: boolean;
   try {
     const id = zId.parse(dados.get('id'));
+    await limitarEscritas((await obterContexto()).usuarioId);
     ehCartao = await noEscopoDoUsuario(async (escopo) => {
       const { cartao } = await obterConta(escopo, id);
       await excluirConta(escopo, id);

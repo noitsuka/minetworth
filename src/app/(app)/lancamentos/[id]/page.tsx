@@ -1,38 +1,35 @@
 import { Copy, Trash2 } from 'lucide-react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import { z } from 'zod';
-import { CabecalhoDaPagina, Secao } from '@/componentes/basicos';
+import { CabecalhoDaPagina, LinkDeVolta, Secao } from '@/componentes/basicos';
 import { Botao } from '@/componentes/botao';
-import { ConfirmarAcao } from '@/componentes/dialogo';
 import { textoDoValor } from '@/componentes/valor';
+import { formatarMes, mesDaData } from '@/dominio/datas';
 import { listarCategorias } from '@/servidor/casos-de-uso/categorias';
 import { listarContas } from '@/servidor/casos-de-uso/contas';
-import { obterLancamento, totalEstornado } from '@/servidor/casos-de-uso/lancamentos';
+import { obterLancamento, pernasDaTransferencia, totalEstornado } from '@/servidor/casos-de-uso/lancamentos';
 import { ErroDeNegocio } from '@/servidor/erros';
 import { noEscopoDoUsuario } from '@/servidor/sessao';
+import { ConfirmacaoComErro } from '../../contas/confirmacao-com-erro';
+import { AcaoComErro } from '../acao-com-erro';
 import { duplicar, excluir } from '../acoes';
 import { FormularioDeLancamento } from '../formulario-de-lancamento';
 import estilos from '../lancamentos.module.css';
 import { FormularioDeEstorno } from './formulario-de-estorno';
 
-export const metadata: Metadata = { title: 'Editar lançamento' };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ voltar?: string }> };
 
-export default async function PaginaDoLancamento({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ voltar?: string }>;
-}) {
-  const { id } = await params;
-  if (!z.uuid().safeParse(id).success) notFound();
-  const voltar = z.string().regex(/^\/(?!\/)[\w\-/?=&%.]*$/).optional().catch(undefined).parse((await searchParams).voltar);
-
-  const dados = await noEscopoDoUsuario(async (escopo) => {
+// A página e o título da aba leem o mesmo lançamento, numa consulta só por requisição.
+const carregar = cache(async (id: string) => {
+  if (!z.uuid().safeParse(id).success) return null;
+  return noEscopoDoUsuario(async (escopo) => {
     try {
+      const lancamento = await obterLancamento(escopo, id);
       return {
-        lancamento: await obterLancamento(escopo, id),
+        lancamento,
+        pernas: lancamento.transferenciaId ? await pernasDaTransferencia(escopo, lancamento.transferenciaId) : null,
         estornado: await totalEstornado(escopo, id),
         contas: await listarContas(escopo, { incluirArquivadas: true }),
         categorias: await listarCategorias(escopo, { incluirArquivadas: true }),
@@ -43,20 +40,46 @@ export default async function PaginaDoLancamento({
       throw erro;
     }
   });
+});
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const dados = await carregar((await params).id);
+  return { title: dados ? dados.lancamento.descricao : 'Não encontrado' };
+}
+
+export default async function PaginaDoLancamento({ params, searchParams }: Props) {
+  const dados = await carregar((await params).id);
   if (!dados) notFound();
-  const { lancamento: l, estornado, contas, categorias, hoje } = dados;
+  const voltar = z.string().regex(/^\/(?!\/)[\w\-/?=&%.]*$/).optional().catch(undefined).parse((await searchParams).voltar);
+  const { lancamento: l, pernas, estornado, contas, categorias, hoje } = dados;
   const conta = contas.find((c) => c.id === l.contaId);
-  const titulo = l.tipo === 'transferencia' ? 'Editar transferência' : l.tipo === 'ajuste' ? 'Editar ajuste de saldo' : l.tipo === 'receita' ? 'Editar receita' : 'Editar despesa';
+  const nome = (id: string) => contas.find((c) => c.id === id)?.nome;
+  const faturaPaga = pernas?.entrada.fatura;
+  const titulo =
+    l.tipo === 'transferencia'
+      ? faturaPaga
+        ? 'Editar pagamento de fatura'
+        : 'Editar transferência'
+      : l.tipo === 'ajuste'
+        ? 'Editar ajuste de saldo'
+        : l.tipo === 'receita'
+          ? 'Editar receita'
+          : 'Editar despesa';
+  const descricao = pernas
+    ? `De ${nome(pernas.saida.contaId)} para ${nome(pernas.entrada.contaId)}${faturaPaga ? `, fatura de ${formatarMes(mesDaData(faturaPaga), 'nomeDoMes')}` : ''}`
+    : conta && `${conta.nome}${l.totalDeParcelas ? `, parcela ${l.parcela} de ${l.totalDeParcelas}` : ''}`;
   const aEstornar = -l.valor - estornado;
   // Despesa ainda não paga em conta não recebe estorno: o certo é corrigir o valor ou excluir.
   const podeEstornar = l.tipo === 'despesa' && l.valor < 0 && aEstornar > 0 && (l.efetivado || Boolean(conta?.cartao));
+  const dasPernas = [l.contaId, pernas?.saida.contaId, pernas?.entrada.contaId];
 
   return (
     <>
-      <CabecalhoDaPagina titulo={titulo} descricao={conta ? `${conta.nome}${l.totalDeParcelas ? `, parcela ${l.parcela} de ${l.totalDeParcelas}` : ''}` : undefined} />
+      <LinkDeVolta href={voltar ?? '/lancamentos'}>{voltar ? 'Voltar' : 'Lançamentos'}</LinkDeVolta>
+      <CabecalhoDaPagina titulo={titulo} descricao={descricao} />
       <Secao className={estilos.cartaoDoFormulario}>
         <FormularioDeLancamento
-          contas={contas.filter((c) => !c.arquivada || c.id === l.contaId).map((c) => ({ id: c.id, nome: c.nome, ciclo: c.cartao }))}
+          contas={contas.filter((c) => !c.arquivada || dasPernas.includes(c.id)).map((c) => ({ id: c.id, nome: c.nome, ciclo: c.cartao }))}
           categorias={categorias.filter((c) => !c.arquivada || c.id === l.categoriaId).map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo }))}
           hoje={hoje}
           voltar={voltar}
@@ -76,22 +99,22 @@ export default async function PaginaDoLancamento({
             parcela: l.parcela,
             totalDeParcelas: l.totalDeParcelas,
             ehEstorno: Boolean(l.estornoDeId),
+            transferencia: pernas && { origemId: pernas.saida.contaId, destinoId: pernas.entrada.contaId, fatura: pernas.entrada.fatura },
           }}
         />
 
         <div className={estilos.acoesDoLancamento}>
           {(l.tipo === 'receita' || l.tipo === 'despesa') && (
-            <form action={duplicar}>
-              <input type="hidden" name="id" value={l.id} />
+            <AcaoComErro acao={duplicar} campos={{ id: l.id }}>
               <Botao type="submit" variante="secundario" pequeno>
                 <Copy aria-hidden />
                 Duplicar para hoje
               </Botao>
-            </form>
+            </AcaoComErro>
           )}
           {/* A chave remonta o diálogo, fechado e vazio, depois de cada estorno registrado. */}
           {podeEstornar && <FormularioDeEstorno key={aEstornar} id={l.id} hoje={hoje} maximo={aEstornar} noCartao={Boolean(conta?.cartao)} voltar={voltar} />}
-          <ConfirmarAcao
+          <ConfirmacaoComErro
             acao={excluir}
             campos={{ id: l.id, alcance: 'este', ...(voltar && { voltar }) }}
             rotulo={
@@ -109,7 +132,7 @@ export default async function PaginaDoLancamento({
             confirmar="Excluir"
           />
           {l.parcelamentoId && (
-            <ConfirmarAcao
+            <ConfirmacaoComErro
               acao={excluir}
               campos={{ id: l.id, alcance: 'parcelamento', ...(voltar && { voltar }) }}
               rotulo="Excluir todas as parcelas"

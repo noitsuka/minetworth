@@ -19,7 +19,7 @@ export interface CicloDoCartao {
   diaVencimento: number;
 }
 
-export type SituacaoDaFatura = 'aberta' | 'fechada' | 'paga' | 'vencida';
+export type SituacaoDaFatura = 'futura' | 'aberta' | 'fechada' | 'paga' | 'vencida';
 
 function diaLimitado(ano: number, mes: number, dia: number): string {
   return montarData(ano, mes, Math.min(dia, diasNoMes(ano, mes)));
@@ -95,14 +95,14 @@ export function faturasDasParcelas(ciclo: CicloDoCartao, dataCompra: string, qua
 
 /**
  * `saldo` é o que falta pagar: compras e encargos menos estornos e pagamentos.
+ * Só a fatura atual está aberta; as seguintes, mesmo com parcelas lançadas, são futuras.
  * Uma fatura com pagamento parcial e prazo vencido continua "vencida" até ser quitada.
  */
-export function situacaoDaFatura(
-  datas: { fechamento: string; vencimento: string },
-  saldo: number,
-  hoje: string,
-): SituacaoDaFatura {
-  if (hoje < datas.fechamento) return 'aberta';
+export function situacaoDaFatura(ciclo: CicloDoCartao, fatura: string, saldo: number, hoje: string): SituacaoDaFatura {
+  const atual = faturaAtual(ciclo, hoje);
+  if (fatura > atual) return 'futura';
+  if (fatura === atual) return 'aberta';
+  const datas = datasDaFatura(ciclo, fatura);
   if (saldo <= 0) return 'paga';
   return hoje > datas.vencimento ? 'vencida' : 'fechada';
 }

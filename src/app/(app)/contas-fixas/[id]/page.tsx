@@ -1,23 +1,28 @@
-import { ChevronLeft } from 'lucide-react';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { CabecalhoDaPagina, Etiqueta, Secao } from '@/componentes/basicos';
-import { LinkDeBotao } from '@/componentes/botao';
-import { FREQUENCIAS } from '@/dominio/recorrencia';
+import { cache } from 'react';
+import { CabecalhoDaPagina, Etiqueta, LinkDeVolta, Secao } from '@/componentes/basicos';
+import { Valor } from '@/componentes/valor';
+import { descreverFrequencia } from '@/dominio/recorrencia';
 import { listarCategorias } from '@/servidor/casos-de-uso/categorias';
 import { listarContas } from '@/servidor/casos-de-uso/contas';
 import { listarRecorrencias } from '@/servidor/casos-de-uso/recorrencias';
-import { noEscopoDoUsuario } from '@/servidor/sessao';
+import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { AcoesDaContaFixa } from '../acoes-da-conta-fixa';
 import estilos from '../contas-fixas.module.css';
 import { FormularioDeContaFixa } from '../formulario-de-conta-fixa';
-import { dataCurta, SITUACOES, situacaoEfetiva } from '../regras';
+import { dataCurta, ehAproximada, proximasDatas, SITUACOES, situacaoEfetiva } from '../regras';
 
-export const metadata: Metadata = { title: 'Editar conta fixa' };
+const TITULO_DAS_ACOES = { ativa: 'Pausar, encerrar ou excluir', pausada: 'Retomar, encerrar ou excluir', encerrada: 'Excluir' };
 
-export default async function PaginaDaContaFixa({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const dados = await noEscopoDoUsuario(async (escopo) => {
+interface Props {
+  params: Promise<{ id: string }>;
+}
+
+/** Lido uma vez por requisição: o título da aba e a página usam a mesma série. */
+const carregar = cache((id: string) =>
+  noEscopoDoUsuario(async (escopo) => {
     const serie = (await listarRecorrencias(escopo)).find((s) => s.id === id);
     if (!serie) return null;
     return {
@@ -26,31 +31,90 @@ export default async function PaginaDaContaFixa({ params }: { params: Promise<{ 
       categorias: await listarCategorias(escopo, { incluirArquivadas: true }),
       hoje: escopo.hoje,
     };
-  });
+  }),
+);
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const dados = await carregar((await params).id);
+  return { title: dados ? dados.serie.descricao : 'Não encontrado' };
+}
+
+export default async function PaginaDaContaFixa({ params }: Props) {
+  const dados = await carregar((await params).id);
   if (!dados) notFound();
+  const { ocultarValores: oculto } = await obterContexto();
 
   const { serie: s, contas, categorias, hoje } = dados;
   const despesa = s.tipo === 'despesa';
   const situacao = situacaoEfetiva(s, hoje);
   const dataFinal = s.fim ? `Data final: ${dataCurta(s.fim, hoje)}.` : '';
-  const proxima = s.proximaData ? `Próximo ${despesa ? 'vencimento' : 'recebimento'} em ${dataCurta(s.proximaData, hoje)}.` : 'Nada previsto pela frente.';
   const explicacao = {
-    ativa: [proxima, dataFinal],
+    ativa: [s.proximaData ? '' : 'Nada previsto pela frente.', dataFinal],
     pausada: ['Nada é previsto enquanto estiver pausada.'],
     encerrada: [dataFinal, 'Para voltar a prever, crie uma nova conta fixa.'],
   }[situacao]
     .filter(Boolean)
     .join(' ');
+  const proximas = situacao === 'ativa' ? proximasDatas(s) : [];
+  const cerca = ehAproximada(s.frequencia) && <span className={estilos.cerca}>cerca de </span>;
 
   return (
     <>
-      <LinkDeBotao href="/contas-fixas" variante="fantasma" pequeno className={estilos.voltar}>
-        <ChevronLeft aria-hidden />
-        Contas fixas
-      </LinkDeBotao>
-      <CabecalhoDaPagina titulo={s.descricao} descricao={`${despesa ? 'Despesa' : 'Receita'} fixa, ${FREQUENCIAS[s.frequencia].rotulo.toLowerCase()}.`} />
+      <LinkDeVolta href="/contas-fixas">Contas fixas</LinkDeVolta>
+      <CabecalhoDaPagina titulo={s.descricao} descricao={`${despesa ? 'Despesa' : 'Receita'} fixa, ${descreverFrequencia(s)}.`} />
       <div className={estilos.grade}>
-        <Secao titulo="Dados" rotuloId="dados-da-conta-fixa">
+        <Secao titulo="Situação" rotuloId="situacao-da-conta-fixa" className={estilos.resumoDaSerie}>
+          <p className={estilos.situacaoAtual}>
+            <Etiqueta tom={SITUACOES[situacao].tom}>{SITUACOES[situacao].rotulo}</Etiqueta>
+            {explicacao}
+          </p>
+          <dl className={estilos.numerosDaSerie}>
+            {proximas.length > 0 && (
+              <div>
+                <dt>{despesa ? 'Próximos vencimentos' : 'Próximos recebimentos'}</dt>
+                <dd>
+                  <ul className={estilos.proximas}>
+                    {proximas.map((data) => (
+                      <li key={data}>
+                        <time dateTime={data}>{dataCurta(data, hoje)}</time>
+                      </li>
+                    ))}
+                  </ul>
+                </dd>
+              </div>
+            )}
+            <div>
+              <dt>{despesa ? 'Último pagamento' : 'Último recebimento'}</dt>
+              <dd>
+                {s.ultimoPagamento ? (
+                  <>
+                    <time dateTime={s.ultimoPagamento.data}>{dataCurta(s.ultimoPagamento.data, hoje)}</time>,{' '}
+                    <Valor centavos={s.ultimoPagamento.valor} oculto={oculto} />
+                  </>
+                ) : (
+                  'Nenhum'
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt>{despesa ? 'Pago nos últimos 12 meses' : 'Recebido nos últimos 12 meses'}</dt>
+              <dd>
+                <Valor centavos={s.pagoNosUltimos12Meses} oculto={oculto} />
+              </dd>
+            </div>
+            <div>
+              <dt>Por ano</dt>
+              <dd>
+                {cerca}
+                <Valor centavos={s.custoAnual} oculto={oculto} />
+              </dd>
+            </div>
+          </dl>
+          <Link href={`/lancamentos?busca=${encodeURIComponent(s.descricao)}` as never} className={estilos.linkDosLancamentos}>
+            Buscar “{s.descricao}” nos lançamentos
+          </Link>
+        </Secao>
+        <Secao titulo="Dados" rotuloId="dados-da-conta-fixa" className={estilos.dadosDaSerie}>
           <FormularioDeContaFixa
             contas={contas
               .filter((c) => !c.arquivada || c.id === s.conta.id)
@@ -72,11 +136,7 @@ export default async function PaginaDaContaFixa({ params }: { params: Promise<{ 
             }}
           />
         </Secao>
-        <Secao titulo="Situação" rotuloId="situacao-da-conta-fixa">
-          <p className={estilos.situacaoAtual}>
-            <Etiqueta tom={SITUACOES[situacao].tom}>{SITUACOES[situacao].rotulo}</Etiqueta>
-            {explicacao}
-          </p>
+        <Secao titulo={TITULO_DAS_ACOES[situacao]} rotuloId="acoes-da-conta-fixa" className={estilos.acoesDaSerie}>
           <AcoesDaContaFixa id={s.id} descricao={s.descricao} tipo={s.tipo} situacao={situacao} inicio={s.inicio} hoje={hoje} />
         </Secao>
       </div>

@@ -235,6 +235,16 @@ export interface EdicaoDeLancamento {
   etiquetas: string[];
   /** Em compra parcelada, leva descrição, categoria, observações, etiquetas e valor também às parcelas seguintes. */
   aplicarAsProximas?: boolean;
+  /** Na transferência, as contas dos dois lados. Sem elas, ficam as gravadas. */
+  origemId?: string | null;
+  destinoId?: string | null;
+}
+
+/** Despesa paga com estorno não volta a pendente: o estorno continuaria no saldo, dinheiro que não existe. */
+async function exigirSemEstorno(escopo: Escopo, id: string): Promise<void> {
+  if (await totalEstornado(escopo, id)) {
+    throw new ErroDeNegocio('Esta despesa tem estorno. Para marcá-la como pendente, exclua o estorno antes.');
+  }
 }
 
 /**
@@ -254,6 +264,11 @@ export async function editarLancamento(escopo: Escopo, id: string, dados: Edicao
   if (destino.id !== atual.contaId) {
     exigirContaAtiva(destino);
     if (atual.parcelamentoId) throw new ErroDeNegocio('Parcelas não mudam de conta. Exclua a compra e lance de novo.');
+    // Compra e estorno ficam na mesma conta: separados, o crédito ficaria onde a compra não está.
+    if (atual.estornoDeId) throw new ErroDeNegocio('O estorno fica na mesma conta da compra estornada.');
+    if (await totalEstornado(escopo, id)) {
+      throw new ErroDeNegocio('Esta compra tem estorno. Para trocar a conta, exclua o estorno, troque a conta e estorne de novo.');
+    }
   }
   if (atual.tipo === 'receita' || atual.tipo === 'despesa') {
     if (!dados.categoriaId) throw new ErroDeNegocio('Escolha uma categoria.');
@@ -300,6 +315,8 @@ export async function editarLancamento(escopo: Escopo, id: string, dados: Edicao
         ? atual.fatura
         : faturaDaCompra(destino.cartao, dados.data)
     : null;
+  const efetivado = destino.cartao ? dados.data <= hoje || atual.efetivado : dados.efetivado;
+  if (atual.efetivado && !efetivado) await exigirSemEstorno(escopo, id);
 
   await tx
     .update(lancamento)
@@ -309,7 +326,7 @@ export async function editarLancamento(escopo: Escopo, id: string, dados: Edicao
       data: dados.data,
       contaId: destino.id,
       categoriaId: atual.tipo === 'ajuste' ? null : dados.categoriaId,
-      efetivado: destino.cartao ? dados.data <= hoje || atual.efetivado : dados.efetivado,
+      efetivado,
       formaDePagamento: destino.cartao ? null : dados.formaDePagamento,
       fatura,
       observacoes: dados.observacoes,
@@ -351,6 +368,7 @@ export async function definirEfetivado(
   const atual = await obterLancamento(escopo, id);
   const c = await obterConta(escopo, atual.contaId);
   if (c.cartao) throw new ErroDeNegocio('Compras no cartão são pagas pela fatura.');
+  if (atual.efetivado && !efetivado) await exigirSemEstorno(escopo, id);
 
   const alvo = atual.transferenciaId ? eq(lancamento.transferenciaId, atual.transferenciaId) : eq(lancamento.id, id);
   await tx
@@ -458,23 +476,41 @@ export async function registrarTransferencia(escopo: Escopo, dados: NovaTransfer
   return transferenciaId;
 }
 
-async function editarTransferencia(escopo: Escopo, perna: Lancamento, dados: EdicaoDeLancamento): Promise<void> {
-  const { tx, usuarioId, hoje } = escopo;
+/** As duas pernas de uma transferência: a que sai e a que entra. */
+export async function pernasDaTransferencia(
+  { tx, usuarioId }: Escopo,
+  transferenciaId: string,
+): Promise<{ saida: Lancamento; entrada: Lancamento }> {
   const pernas = await tx
     .select()
     .from(lancamento)
-    .where(and(eq(lancamento.transferenciaId, perna.transferenciaId!), eq(lancamento.usuarioId, usuarioId)));
+    .where(and(eq(lancamento.transferenciaId, transferenciaId), eq(lancamento.usuarioId, usuarioId)));
   const saida = pernas.find((p) => p.valor < 0);
   const entrada = pernas.find((p) => p.valor > 0);
   if (!saida || !entrada) throw new Error('Transferência incompleta.');
-  const destino = await obterConta(escopo, entrada.contaId);
+  return { saida, entrada };
+}
+
+async function editarTransferencia(escopo: Escopo, perna: Lancamento, dados: EdicaoDeLancamento): Promise<void> {
+  const { tx, hoje } = escopo;
+  const { saida, entrada } = await pernasDaTransferencia(escopo, perna.transferenciaId!);
+  const origem = await obterConta(escopo, dados.origemId ?? saida.contaId);
+  const destino = await obterConta(escopo, dados.destinoId ?? entrada.contaId);
+  if (origem.id === destino.id) throw new ErroDeNegocio('Escolha contas diferentes para origem e destino.');
+  if (origem.cartao) throw new ErroDeNegocio('Transferências saem de contas, não de cartões.');
+  // A fatura paga é do cartão: trocar o cartão, ou transformar uma transferência em pagamento, pede outra fatura.
+  if ((destino.cartao || entrada.fatura) && destino.id !== entrada.contaId) {
+    throw new ErroDeNegocio('O cartão de um pagamento de fatura não muda, e uma transferência não vira pagamento. Exclua e registre de novo.');
+  }
+  if (origem.id !== saida.contaId) exigirContaAtiva(origem);
+  if (destino.id !== entrada.contaId) exigirContaAtiva(destino);
   const efetivado = destino.cartao ? dados.data <= hoje : dados.efetivado;
   const comum = { descricao: dados.descricao, data: dados.data, efetivado, observacoes: dados.observacoes, atualizadoEm: new Date() };
 
-  await tx.update(lancamento).set({ ...comum, valor: -Math.abs(dados.valor) }).where(eq(lancamento.id, saida.id));
+  await tx.update(lancamento).set({ ...comum, contaId: origem.id, valor: -Math.abs(dados.valor) }).where(eq(lancamento.id, saida.id));
   await tx
     .update(lancamento)
-    .set({ ...comum, valor: Math.abs(dados.valor), ...(destino.cartao && dados.fatura && { fatura: dados.fatura }) })
+    .set({ ...comum, contaId: destino.id, valor: Math.abs(dados.valor), ...(destino.cartao && dados.fatura && { fatura: dados.fatura }) })
     .where(eq(lancamento.id, entrada.id));
 }
 

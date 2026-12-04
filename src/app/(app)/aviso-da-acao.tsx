@@ -39,6 +39,7 @@ export const AVISOS = {
   'serie-pausada': 'Conta fixa pausada.',
   'serie-retomada': 'Conta fixa retomada.',
   'serie-encerrada': 'Conta fixa encerrada.',
+  'serie-com-data-final': 'Data final definida. A conta fixa termina nessa data.',
   'serie-excluida': 'Conta fixa excluída.',
   'divida-criada': 'Dívida cadastrada.',
   'divida-salva': 'Dívida atualizada.',

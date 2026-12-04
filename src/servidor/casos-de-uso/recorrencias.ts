@@ -3,7 +3,15 @@ import { and, asc, eq, gte, inArray, isNull, lt, lte, ne, or, sql } from 'drizzl
 import { faturaDaCompra } from '@/dominio/cartao';
 import type { FormaDePagamento } from '@/dominio/contas';
 import { adicionarDias, adicionarMeses, inicioDoMes } from '@/dominio/datas';
-import { custoAnual, custoMensal, type Frequencia, ocorrenciasEntre, periodoJaPago, proximaOcorrencia } from '@/dominio/recorrencia';
+import {
+  custoAnual,
+  custoMensal,
+  diaCabeNoInicio,
+  type Frequencia,
+  ocorrenciasEntre,
+  periodoJaPago,
+  proximaOcorrencia,
+} from '@/dominio/recorrencia';
 import { categoria, conta, lancamento, recorrencia } from '../banco/esquema';
 import type { Escopo } from '../banco/transacao';
 import { ErroDeNegocio, naoEncontrado } from '../erros';
@@ -31,6 +39,8 @@ export interface DadosDaRecorrencia {
   inicio: string;
   fim: string | null;
   observacoes: string | null;
+  /** Só quando o início cai num mês curto (boas-vindas); sem ele, vale o dia do início. */
+  diaPreferido?: number;
 }
 
 function horizonte(hoje: string): string {
@@ -51,6 +61,9 @@ async function validar(escopo: Escopo, dados: DadosDaRecorrencia): Promise<Conta
   if (c.cartao && dados.tipo === 'receita') throw new ErroDeNegocio('Receitas entram em contas, não em cartões.');
   await exigirCategoria(escopo, dados.categoriaId, dados.tipo);
   if (dados.fim && dados.fim < dados.inicio) throw new ErroDeNegocio('A data final precisa ser depois do início.');
+  if (dados.diaPreferido && !diaCabeNoInicio(dados.inicio, dados.diaPreferido)) {
+    throw new ErroDeNegocio(`O primeiro vencimento precisa cair no dia ${dados.diaPreferido}.`);
+  }
   return c;
 }
 
@@ -113,6 +126,7 @@ export async function criarRecorrencia(
       frequencia: dados.frequencia,
       inicio: dados.inicio,
       fim: dados.fim,
+      diaPreferido: dados.diaPreferido ?? null,
       observacoes: dados.observacoes,
     })
     .returning();
@@ -163,6 +177,8 @@ export async function editarRecorrencia(escopo: Escopo, id: string, dados: Dados
       frequencia: dados.frequencia,
       inicio: dados.inicio,
       fim: dados.fim,
+      // O formulário não tem campo de dia: o dia guardado vale enquanto o início não muda.
+      diaPreferido: dados.inicio === atual.inicio ? atual.diaPreferido : (dados.diaPreferido ?? null),
       observacoes: dados.observacoes,
       ...(mudouRegra && { geradaAte: null }),
     })
@@ -250,6 +266,7 @@ export interface ResumoDaRecorrencia {
   frequencia: Frequencia;
   inicio: string;
   fim: string | null;
+  diaPreferido: number | null;
   situacao: LinhaDaSerie['situacao'];
   formaDePagamento: FormaDePagamento | null;
   observacoes: string | null;
@@ -308,6 +325,7 @@ export async function listarRecorrencias(escopo: Escopo): Promise<ResumoDaRecorr
       frequencia: serie.frequencia,
       inicio: serie.inicio,
       fim: serie.fim,
+      diaPreferido: serie.diaPreferido,
       situacao: serie.situacao,
       formaDePagamento: serie.formaDePagamento,
       observacoes: serie.observacoes,

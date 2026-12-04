@@ -146,19 +146,27 @@ export async function desativarDoisFatores(_: EstadoDoFormulario, dados: FormDat
 }
 
 /** O token da sessão nunca vai para o navegador: a tela manda o id, e o servidor acha o token. */
-export async function encerrarSessao(dados: FormData): Promise<void> {
-  const id = z.string().min(1).max(100).parse(dados.get('id'));
-  const { usuarioId } = await obterContexto();
-  await limitarEscritas(usuarioId);
-  const token = await tokenDaSessao(usuarioId, id);
-  if (token) await autenticacao().api.revokeSession({ body: { token }, headers: await headers() });
+export async function encerrarSessao(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  try {
+    const id = z.string().min(1).max(100).parse(dados.get('id'));
+    const { usuarioId } = await obterContexto();
+    await limitarEscritas(usuarioId);
+    const token = await tokenDaSessao(usuarioId, id);
+    if (token) await autenticacao().api.revokeSession({ body: { token }, headers: await headers() });
+  } catch (erro) {
+    return falha(erro);
+  }
   revalidatePath('/configuracoes');
   redirect('/configuracoes?aviso=sessao-encerrada#seguranca');
 }
 
-export async function encerrarOutrasSessoes(): Promise<void> {
-  await limitarEscritas((await obterContexto()).usuarioId);
-  await autenticacao().api.revokeOtherSessions({ headers: await headers() });
+export async function encerrarOutrasSessoes(): Promise<EstadoDoFormulario> {
+  try {
+    await limitarEscritas((await obterContexto()).usuarioId);
+    await autenticacao().api.revokeOtherSessions({ headers: await headers() });
+  } catch (erro) {
+    return falha(erro);
+  }
   revalidatePath('/configuracoes');
   redirect('/configuracoes?aviso=sessoes-encerradas#seguranca');
 }

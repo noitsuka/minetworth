@@ -1,6 +1,6 @@
-import { ChevronLeft, Wallet } from 'lucide-react';
+import { Wallet } from 'lucide-react';
 import type { Metadata } from 'next';
-import { CabecalhoDaPagina, Secao, Vazio } from '@/componentes/basicos';
+import { CabecalhoDaPagina, LinkDeVolta, Secao, Vazio } from '@/componentes/basicos';
 import { LinkDeBotao } from '@/componentes/botao';
 import { listarCategorias } from '@/servidor/casos-de-uso/categorias';
 import { listarContas } from '@/servidor/casos-de-uso/contas';
@@ -20,10 +20,7 @@ export default async function PaginaDeNovaContaFixa({ searchParams }: { searchPa
 
   return (
     <>
-      <LinkDeBotao href="/contas-fixas" variante="fantasma" pequeno className={estilos.voltar}>
-        <ChevronLeft aria-hidden />
-        Contas fixas
-      </LinkDeBotao>
+      <LinkDeVolta href="/contas-fixas">Contas fixas</LinkDeVolta>
       <CabecalhoDaPagina titulo="Nova conta fixa" descricao="O que se repete, como aluguel, energia, uma assinatura ou o salário." />
       <Secao className={estilos.larguraDoFormulario}>
         {contas.length === 0 ? (

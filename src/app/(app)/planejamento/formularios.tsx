@@ -10,7 +10,16 @@ import { useFocoNoErro } from '@/componentes/foco-no-erro';
 import { CORES, type Cor, ROTULOS_DAS_CORES } from '@/dominio/categorias';
 import { adicionarMesesAoMes, formatarMes } from '@/dominio/datas';
 import type { EstadoDoFormulario } from '../resultado';
-import { criarDivida, informarSaldo, movimentarMeta, quitarDivida, registrarPagamento, salvarMeta, salvarOrcamento } from './acoes';
+import {
+  alterarSituacaoDaMeta,
+  criarDivida,
+  informarSaldo,
+  movimentarMeta,
+  quitarDivida,
+  registrarPagamento,
+  salvarMeta,
+  salvarOrcamento,
+} from './acoes';
 import estilos from './planejamento.module.css';
 
 type Acao = (estado: EstadoDoFormulario, dados: FormData) => Promise<EstadoDoFormulario>;
@@ -23,6 +32,8 @@ interface Opcao {
 interface Gatilho {
   rotulo: ReactNode;
   variante?: VarianteDeBotao;
+  /** Falso na ação principal de criar da tela, que tem o tamanho normal dos botões. */
+  pequeno?: boolean;
 }
 
 const erroDe = (estado: EstadoDoFormulario, campo: string) => (estado && !estado.ok ? estado.campos?.[campo] : undefined);
@@ -41,6 +52,7 @@ function DialogoDeFormulario({
   acao,
   rotulo,
   variante = 'secundario',
+  pequeno,
   titulo,
   descricao,
   confirmar,
@@ -53,7 +65,7 @@ function DialogoDeFormulario({
   children: (estado: EstadoDoFormulario) => ReactNode;
 }) {
   return (
-    <Dialogo rotuloDoBotao={rotulo} varianteDoBotao={variante} titulo={titulo} descricao={descricao}>
+    <Dialogo rotuloDoBotao={rotulo} varianteDoBotao={variante} botaoPequeno={pequeno} titulo={titulo} descricao={descricao}>
       {(fechar) => <Formulario acao={acao} confirmar={confirmar} fechar={fechar} campos={children} />}
     </Dialogo>
   );
@@ -187,6 +199,7 @@ function CamposDoOrcamento({
           defaultValue={enviado(estado, 'categoriaId')}
           erro={erroDe(estado, 'categoriaId')}
         >
+          <option value="">Escolha uma categoria</option>
           {categorias.map((c) => (
             <option key={c.id} value={c.id}>
               {c.nome}
@@ -212,6 +225,22 @@ function CamposDoOrcamento({
 }
 
 // Metas
+
+/** Concluir, arquivar e reativar: uma recusa aparece junto aos botões, que vêm como filhos. */
+export function SituacaoDaMeta({ metaId, children }: { metaId: string; children: ReactNode }) {
+  const [estado, enviar] = useActionState(alterarSituacaoDaMeta, null);
+  return (
+    <form action={enviar}>
+      <input type="hidden" name="metaId" value={metaId} />
+      {children}
+      {estado && !estado.ok && estado.erro && (
+        <p role="alert" className={estilos.erro}>
+          {estado.erro}
+        </p>
+      )}
+    </form>
+  );
+}
 
 export function DialogoDeMeta({
   meta,

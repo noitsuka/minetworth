@@ -31,11 +31,13 @@ describe('marcasDoTempo', () => {
 
   it('em vários meses, mostra o começo de cada mês; acima de seis, um sim e outro não', () => {
     expect(rotulos('2026-12-03', '2027-02-28')).toEqual(['hoje', 'jan', 'fev']);
-    expect(rotulos('2026-12-03', '2027-11-30')).toEqual(['jan', 'mar', 'mai', 'jul', 'set', 'nov']);
+    // Janeiro encostaria no "hoje": a alternância começa em fevereiro.
+    expect(rotulos('2026-12-03', '2027-11-30')).toEqual(['hoje', 'fev', 'abr', 'jun', 'ago', 'out']);
   });
 
-  it('tira o "hoje" quando o primeiro rótulo encostaria nele', () => {
-    expect(rotulos('2026-12-29', '2027-02-28')).toEqual(['jan', 'fev']);
+  it('sempre começa em "hoje" e tira o primeiro rótulo que encostaria nele', () => {
+    expect(rotulos('2026-12-29', '2027-02-28')).toEqual(['hoje', 'fev']);
+    expect(rotulos('2026-12-07', '2026-12-31')).toEqual(['hoje', '15', '22', '31']);
     expect(rotulos('2026-12-31', '2026-12-31')).toEqual(['hoje']);
   });
 });

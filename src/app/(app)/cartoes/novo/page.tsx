@@ -1,18 +1,19 @@
 import type { Metadata } from 'next';
-import { CabecalhoDaPagina, Secao } from '@/componentes/basicos';
+import { CabecalhoDaPagina, LinkDeVolta, Secao } from '@/componentes/basicos';
+import { obterContexto } from '@/servidor/sessao';
 import estilos from '../../contas/contas.module.css';
-import { VoltarParaContas } from '../../contas/voltar';
 import { FormularioDeCartao } from '../formulario-de-cartao';
 
 export const metadata: Metadata = { title: 'Novo cartão' };
 
-export default function PaginaDeNovoCartao() {
+export default async function PaginaDeNovoCartao() {
+  const { hoje } = await obterContexto();
   return (
     <div className={estilos.estreito}>
-      <VoltarParaContas />
+      <LinkDeVolta href="/contas">Contas e cartões</LinkDeVolta>
       <CabecalhoDaPagina titulo="Novo cartão" descricao="Limite, melhor dia de compra e vencimento aparecem no app do banco, na área do cartão." />
       <Secao>
-        <FormularioDeCartao />
+        <FormularioDeCartao hoje={hoje} />
       </Secao>
     </div>
   );

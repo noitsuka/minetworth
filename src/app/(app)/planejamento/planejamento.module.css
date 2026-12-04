@@ -170,6 +170,19 @@
   overflow-wrap: anywhere;
 }
 
+/* No orçamento, o nome leva aos lançamentos da categoria no mês. */
+.nome a {
+  color: inherit;
+}
+
+@media (pointer: coarse) {
+  .nome a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--alvo-minimo);
+  }
+}
+
 .valores {
   display: flex;
   flex-wrap: wrap;
@@ -279,6 +292,24 @@
   border-top: 1px solid var(--borda);
 }
 
+/* "Mais ações" no fim da linha, também quando quebra sozinho para a linha de baixo: o menu
+   abre para a esquerda e precisa do botão na borda direita para não sair da tela. */
+.acoesDoCartao > [popovertarget] {
+  margin-left: auto;
+}
+
+.erro {
+  margin-top: var(--espaco-1);
+  font-size: var(--tamanho-pequeno);
+  font-weight: 600;
+  color: var(--alerta);
+}
+
+/* Dentro do menu "Mais ações", alinhado ao texto dos itens. */
+[popover] .erro {
+  padding: 0 var(--espaco-3) var(--espaco-1);
+}
+
 /* Estado vazio dos orçamentos: por onde começar */
 .sugestoes {
   display: grid;
@@ -299,10 +330,16 @@
   border-radius: var(--raio);
 }
 
+/* Base de 10rem: sem espaço, o valor e o botão descem de linha em vez de espremer o nome. */
 .sugestoes .nome {
-  flex: 1;
+  flex: 1 1 10rem;
   font-size: var(--tamanho-base);
   color: var(--texto);
+}
+
+/* Quando o valor e o botão descem de linha, o botão continua na borda direita. */
+.sugestoes li > button {
+  margin-left: auto;
 }
 
 /* Formulários dos diálogos */
@@ -325,42 +362,12 @@
 
 .dupla {
   display: grid;
+  align-items: start;
   gap: var(--espaco-4);
 }
 
 @media (min-width: 480px) {
   .dupla {
     grid-template-columns: 1fr 1fr;
-  }
-}
-
-/* Carregamento */
-.carregando {
-  display: grid;
-  gap: var(--espaco-4);
-}
-
-.esqueleto {
-  height: 10rem;
-  border-radius: var(--raio-grande);
-  background: var(--superficie-sutil);
-  animation: pulsar 1.4s ease-in-out infinite;
-}
-
-.esqueleto:first-of-type {
-  width: min(100%, 22rem);
-  height: var(--alvo-minimo);
-  border-radius: var(--raio);
-}
-
-@keyframes pulsar {
-  50% {
-    opacity: 0.55;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .esqueleto {
-    animation: none;
   }
 }

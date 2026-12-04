@@ -1,16 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CabecalhoDaPagina, Secao } from '@/componentes/basicos';
+import { CabecalhoDaPagina, LinkDeVolta, Secao } from '@/componentes/basicos';
 import estilos from '../contas.module.css';
 import { FormularioDeConta } from '../formulario-de-conta';
-import { VoltarParaContas } from '../voltar';
 
 export const metadata: Metadata = { title: 'Nova conta' };
 
 export default function PaginaDeNovaConta() {
   return (
     <div className={estilos.estreito}>
-      <VoltarParaContas />
+      <LinkDeVolta href="/contas">Contas e cartões</LinkDeVolta>
       <CabecalhoDaPagina
         titulo="Nova conta"
         descricao={

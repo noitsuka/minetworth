@@ -1,4 +1,4 @@
-import { CalendarDays, CircleAlert } from 'lucide-react';
+import { CalendarDays } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CabecalhoDaPagina, Etiqueta, NavegadorDeMes, PontoDeCor, Secao, Vazio } from '@/componentes/basicos';
@@ -39,9 +39,7 @@ function Evento({ evento, hoje, oculto, voltar }: { evento: EventoDoCalendario; 
         <span className={estilos.detalhe}>
           {detalhe}{' '}
           {atrasado && (
-            <Etiqueta tom="alerta" icone={CircleAlert}>
-              Em atraso
-            </Etiqueta>
+            <Etiqueta tom="alerta">Em atraso</Etiqueta>
           )}
         </span>
       )}

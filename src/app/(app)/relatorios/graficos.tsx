@@ -214,9 +214,10 @@ export function TabelaPorMes({
         <tbody>
           {linhas.map(({ mes, valores }) => (
             <tr key={mes}>
+              {/* Rótulo curto: no celular, a coluna fixa do mês não pode tomar a largura dos valores. */}
               <th scope="row">
-                {formatarMes(mes)}
-                {mes === mesAtual && notaDoMesAtual && ` (${notaDoMesAtual})`}
+                {mesNoEixo(mes)} {mes.slice(0, 4)}
+                {mes === mesAtual && notaDoMesAtual && `, ${notaDoMesAtual}`}
               </th>
               {colunas.map((c, i) => (
                 <td key={`${i}-${c.nome}`}>

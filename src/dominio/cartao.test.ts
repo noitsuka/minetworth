@@ -90,19 +90,47 @@ describe('faturasDasParcelas', () => {
 });
 
 describe('situacaoDaFatura', () => {
-  const datas = { fechamento: '2026-12-03', vencimento: '2026-12-10' };
+  // Fatura de dezembro: fecha em 3/12 e vence em 10/12.
+  const situacao = (saldo: number, hoje: string, fatura = '2026-12-01') => situacaoDaFatura(fechaDia3VenceDia10, fatura, saldo, hoje);
 
   it('segue o ciclo aberta → fechada → vencida', () => {
-    expect(situacaoDaFatura(datas, 50000, '2026-12-02')).toBe('aberta');
-    expect(situacaoDaFatura(datas, 50000, '2026-12-03')).toBe('fechada');
-    expect(situacaoDaFatura(datas, 50000, '2026-12-10')).toBe('fechada');
-    expect(situacaoDaFatura(datas, 50000, '2026-12-11')).toBe('vencida');
+    expect(situacao(50000, '2026-12-02')).toBe('aberta');
+    expect(situacao(50000, '2026-12-03')).toBe('fechada');
+    expect(situacao(50000, '2026-12-10')).toBe('fechada');
+    expect(situacao(50000, '2026-12-11')).toBe('vencida');
   });
 
   it('pagamento parcial não quita a fatura', () => {
-    expect(situacaoDaFatura(datas, 1, '2026-12-11')).toBe('vencida');
-    expect(situacaoDaFatura(datas, 0, '2026-12-11')).toBe('paga');
-    expect(situacaoDaFatura(datas, -500, '2026-12-05')).toBe('paga');
+    expect(situacao(1, '2026-12-11')).toBe('vencida');
+    expect(situacao(0, '2026-12-11')).toBe('paga');
+    expect(situacao(-500, '2026-12-05')).toBe('paga');
+  });
+
+  it('fatura que ainda não recebe compras é futura, não aberta, mesmo com parcelas lançadas', () => {
+    expect(situacao(50000, '2026-11-02')).toBe('futura');
+    expect(situacao(50000, '2026-11-03')).toBe('aberta');
+    expect(situacao(50000, '2026-12-02', '2027-01-01')).toBe('futura');
+    expect(situacao(0, '2026-12-02', '2027-02-01')).toBe('futura');
+    expect(situacao(50000, '2026-12-03', '2027-01-01')).toBe('aberta');
+    expect(situacao(50000, '2026-12-03', '2027-02-01')).toBe('futura');
+  });
+
+  it('só uma fatura está aberta em cada dia', () => {
+    const ciclo = fc
+      .record({ diaFechamento: fc.integer({ min: 1, max: 31 }), diaVencimento: fc.integer({ min: 1, max: 31 }) })
+      .filter(cicloEhValido);
+    const hoje = fc
+      .record({ ano: fc.integer({ min: 2000, max: 2060 }), mes: fc.integer({ min: 1, max: 12 }), dia: fc.integer({ min: 1, max: 31 }) })
+      .map(({ ano, mes, dia }) => montarData(ano, mes, Math.min(dia, diasNoMes(ano, mes))));
+
+    fc.assert(
+      fc.property(ciclo, hoje, (c, dia) => {
+        const atual = faturaDaCompra(c, dia);
+        expect(situacaoDaFatura(c, atual, 1, dia)).toBe('aberta');
+        expect(situacaoDaFatura(c, adicionarMeses(atual, 1), 1, dia)).toBe('futura');
+        expect(situacaoDaFatura(c, adicionarMeses(atual, -1), 1, dia)).not.toMatch(/aberta|futura/);
+      }),
+    );
   });
 });
 

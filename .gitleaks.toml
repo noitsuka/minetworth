@@ -1,5 +1,5 @@
-# Regras padrão do Gitleaks mais as credenciais que o GitHub não detecta sozinho
-# neste projeto (ver docs/SEGURANCA.md).
+# Regras padrão do Gitleaks mais as credenciais deste projeto para as quais o secret
+# scanning do GitHub não alerta nem bloqueia (ver docs/SEGURANCA.md).
 [extend]
 useDefault = true
 

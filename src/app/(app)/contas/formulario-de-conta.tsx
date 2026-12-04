@@ -1,10 +1,14 @@
 'use client';
 
-import { useActionState } from 'react';
+import { Pencil } from 'lucide-react';
+import { type ReactNode, useActionState } from 'react';
 import { Aviso, PontoDeCor } from '@/componentes/basicos';
 import { Botao } from '@/componentes/botao';
 import { CampoSelecao, CampoTexto, CampoValor, GrupoDeOpcoes } from '@/componentes/campos';
 import estilosDosCampos from '@/componentes/campos.module.css';
+import { Dialogo } from '@/componentes/dialogo';
+import estilosDoDialogo from '@/componentes/dialogo.module.css';
+import { useFocoNoErro } from '@/componentes/foco-no-erro';
 import { CORES, type Cor, ROTULOS_DAS_CORES } from '@/dominio/categorias';
 import { ROTULOS_DOS_TIPOS, TIPOS_DE_CONTA, type TipoDeConta } from '@/dominio/contas';
 import type { EstadoDoFormulario } from '../resultado';
@@ -22,7 +26,21 @@ export function lerRetorno(estado: EstadoDoFormulario) {
     ) : null,
     erro: (campo: string) => falhou?.campos?.[campo],
     anterior: (campo: string) => falhou?.valores?.[campo],
+    recusado: falhou !== null,
   };
+}
+
+/** O botão de enviar; num diálogo (com `aoCancelar`), vem depois de Cancelar, alinhados à direita como nas confirmações. */
+export function BotoesDoFormulario({ aoCancelar, children }: { aoCancelar?: () => void; children: ReactNode }) {
+  if (!aoCancelar) return children;
+  return (
+    <div className={estilosDoDialogo.acoes}>
+      <Botao variante="secundario" onClick={aoCancelar}>
+        Cancelar
+      </Botao>
+      {children}
+    </div>
+  );
 }
 
 const OPCOES_DE_COR = CORES.map((cor) => ({
@@ -50,11 +68,19 @@ export function CampoDeCor({ valor }: { valor: string }) {
 
 const TIPOS = TIPOS_DE_CONTA.filter((tipo) => tipo !== 'cartao_credito');
 
-export function FormularioDeConta({ conta }: { conta?: { id: string; nome: string; tipo: TipoDeConta; cor: string } }) {
+export function FormularioDeConta({
+  conta,
+  aoCancelar,
+}: {
+  conta?: { id: string; nome: string; tipo: TipoDeConta; cor: string };
+  /** Na edição, dentro do diálogo. */
+  aoCancelar?: () => void;
+}) {
   const [estado, acao, pendente] = useActionState<EstadoDoFormulario, FormData>(salvarConta, null);
-  const { erroGeral, erro, anterior } = lerRetorno(estado);
+  const { erroGeral, erro, anterior, recusado } = lerRetorno(estado);
+  const formulario = useFocoNoErro(estado, recusado);
   return (
-    <form action={acao} className={estilos.formulario}>
+    <form ref={formulario} action={acao} className={estilos.formulario}>
       {erroGeral}
       {conta && <input type="hidden" name="id" value={conta.id} />}
       <CampoTexto
@@ -83,14 +109,33 @@ export function FormularioDeConta({ conta }: { conta?: { id: string; nome: strin
           rotulo="Saldo inicial"
           name="saldo"
           permitirNegativo
+          valorInicial={0}
           erro={erro('saldo')}
           ajuda="O saldo de hoje, como aparece no app do banco. Não conta como receita. No cheque especial, use o sinal de menos."
         />
       )}
       <CampoDeCor valor={anterior('cor') ?? conta?.cor ?? 'azul'} />
-      <Botao type="submit" disabled={pendente}>
-        {pendente ? 'Salvando…' : conta ? 'Salvar alterações' : 'Criar conta'}
-      </Botao>
+      <BotoesDoFormulario aoCancelar={aoCancelar}>
+        <Botao type="submit" disabled={pendente}>
+          {pendente ? 'Salvando…' : conta ? 'Salvar alterações' : 'Criar conta'}
+        </Botao>
+      </BotoesDoFormulario>
     </form>
+  );
+}
+
+export function EditarConta({ conta }: { conta: { id: string; nome: string; tipo: TipoDeConta; cor: string } }) {
+  return (
+    <Dialogo
+      rotuloDoBotao={
+        <>
+          <Pencil aria-hidden />
+          Editar
+        </>
+      }
+      titulo="Editar conta"
+    >
+      {(fechar) => <FormularioDeConta conta={conta} aoCancelar={fechar} />}
+    </Dialogo>
   );
 }
