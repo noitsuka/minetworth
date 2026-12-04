@@ -33,11 +33,11 @@ interface SerieExistente extends RegraDeRecorrencia {
 }
 
 /** Quem volta a um passo já salvo e envia de novo não cria a mesma série duas vezes. */
-export function serieRepetida(
-  existentes: readonly SerieExistente[],
+export function serieRepetida<S extends SerieExistente>(
+  existentes: readonly S[],
   nova: { tipo: string; descricao: string; valor: number; diaPreferido: number; contaId: string },
-): boolean {
-  return existentes.some(
+): S | undefined {
+  return existentes.find(
     (s) =>
       s.tipo === nova.tipo &&
       s.descricao === nova.descricao &&
@@ -46,4 +46,12 @@ export function serieRepetida(
       // O mês pode ter virado entre os dois envios (31/03 e 30/04); o dia da série é o mesmo.
       diaDaSerie(s) === nova.diaPreferido,
   );
+}
+
+/**
+ * Reenviar a renda trocando "Já recebi o deste mês" muda o início da série já criada: a
+ * ocorrência deste mês sai da conta ou volta a ela. Com ocorrência paga, a série já está em uso.
+ */
+export function mudaOInicio(existente: { inicio: string; ocorrenciasPagas: number }, inicio: string): boolean {
+  return existente.inicio !== inicio && existente.ocorrenciasPagas === 0;
 }

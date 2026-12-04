@@ -170,7 +170,9 @@ export default async function PaginaDoCartao({
 
           {podePagar && (
             <div className={estilos.acoesDaFatura}>
+              {/* Trocar de fatura ou mudar o saldo remonta o formulário: o valor sugerido é o desta fatura. */}
               <PagarFatura
+                key={`${escolhida.fatura}:${escolhida.saldo}`}
                 cartaoId={id}
                 cartaoNome={conta.nome}
                 fatura={escolhida.fatura}

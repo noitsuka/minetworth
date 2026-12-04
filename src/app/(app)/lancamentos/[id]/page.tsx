@@ -69,8 +69,8 @@ export default async function PaginaDoLancamento({ params, searchParams }: Props
     ? `De ${nome(pernas.saida.contaId)} para ${nome(pernas.entrada.contaId)}${faturaPaga ? `, fatura de ${formatarMes(mesDaData(faturaPaga), 'nomeDoMes')}` : ''}`
     : conta && `${conta.nome}${l.totalDeParcelas ? `, parcela ${l.parcela} de ${l.totalDeParcelas}` : ''}`;
   const aEstornar = -l.valor - estornado;
-  // Despesa ainda não paga em conta não recebe estorno: o certo é corrigir o valor ou excluir.
-  const podeEstornar = l.tipo === 'despesa' && l.valor < 0 && aEstornar > 0 && (l.efetivado || Boolean(conta?.cartao));
+  // Despesa ainda não paga, ou compra no cartão com data futura, não recebe estorno: o certo é corrigir o valor ou excluir.
+  const podeEstornar = l.tipo === 'despesa' && l.valor < 0 && aEstornar > 0 && l.efetivado;
   const dasPernas = [l.contaId, pernas?.saida.contaId, pernas?.entrada.contaId];
 
   return (

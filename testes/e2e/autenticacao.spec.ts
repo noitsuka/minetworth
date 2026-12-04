@@ -126,9 +126,13 @@ test('configurações abre com uma sessão criada há mais de 15 minutos', async
   // A lista de sessões já dependeu de uma API que exige sessão recente e derrubava a tela.
   const email = novoEmail('sessao-antiga');
   await cadastrarEEntrar(page, email);
+  // O PGlite atende uma sessão só: espera o painel terminar e sai dele antes de abrir outra
+  // conexão, e manda a consulta numa mensagem só (sem parâmetros), que não se intercala.
+  await expect(page.getByText(/Livre para gastar até/)).toBeVisible();
+  await page.goto('about:blank');
   const cliente = new Client({ connectionString: BANCO });
   await cliente.connect();
-  await cliente.query(`update session set created_at = now() - interval '1 hour' where user_id = (select id from "user" where email = $1)`, [email]);
+  await cliente.query(`update session set created_at = now() - interval '1 hour' where user_id = (select id from "user" where email = '${email.replaceAll("'", "''")}')`);
   await cliente.end();
 
   const resposta = await page.goto('/configuracoes');

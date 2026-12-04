@@ -55,14 +55,21 @@ test('boas-vindas completas, despesa, compra parcelada, edição e exclusão', a
   // Cancelar a exclusão não apaga nada (já houve um Cancelar que disparava a ação).
   await page.getByRole('link', { name: 'Farmácia' }).click();
   await page.getByRole('button', { name: 'Excluir', exact: true }).click();
+  // Nenhum POST pode sair do Cancelar; sem esta espera, o reload correria com a exclusão.
+  const houvePost = page.waitForRequest((r) => r.method() === 'POST', { timeout: 1_000 }).then(
+    () => true,
+    () => false,
+  );
   await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
+  expect(await houvePost).toBe(false);
   await page.reload();
   await expect(page.getByLabel('Descrição')).toHaveValue('Farmácia');
 
-  // Exclusão com confirmação
+  // Exclusão com confirmação: espera o aviso da ação antes de conferir a lista.
   await page.getByRole('button', { name: 'Excluir', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Excluir' }).click();
+  await expect(page.getByRole('status')).toContainText('Lançamento excluído.');
   await expect(page.getByRole('link', { name: 'Farmácia' })).toHaveCount(0);
 });
 

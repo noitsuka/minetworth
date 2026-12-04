@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, asc, eq, gte, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, sql } from 'drizzle-orm';
 import { datasDaFatura, faturaAtual, type SituacaoDaFatura, situacaoDaFatura } from '@/dominio/cartao';
 import { adicionarMeses, formatarMes, mesDaData } from '@/dominio/datas';
 import { categoria, lancamento } from '../banco/esquema';
@@ -126,7 +126,13 @@ export async function pagarFatura(
   escopo: Escopo,
   dados: { cartaoId: string; fatura: string; contaId: string; valor: number; data: string },
 ): Promise<string> {
-  await exigirCartao(escopo, dados.cartaoId);
+  const { cartao } = await exigirCartao(escopo, dados.cartaoId);
+  const atual = faturaAtual(cartao, escopo.hoje);
+  const [anterior] = dados.fatura < atual ? await listarFaturas(escopo, dados.cartaoId, { desde: dados.fatura, ate: dados.fatura }) : [];
+  // O crédito numa fatura futura não abate as anteriores; quem quer adiantar paga a mais na atual.
+  if (dados.fatura > atual || (dados.fatura < atual && (anterior?.saldo ?? 0) <= 0)) {
+    throw new ErroDeNegocio('Só a fatura atual e as anteriores com saldo podem ser pagas.');
+  }
   return registrarTransferencia(escopo, {
     origemId: dados.contaId,
     destinoId: dados.cartaoId,
@@ -156,10 +162,10 @@ export async function cancelarParcelasFuturas(escopo: Escopo, parcelamentoId: st
   const futuras = c.cartao
     ? gte(lancamento.fatura, faturaAtual(c.cartao, hoje))
     : and(eq(lancamento.efetivado, false), gte(lancamento.data, hoje));
-  const apagadas = await tx
-    .delete(lancamento)
-    .where(and(eq(lancamento.parcelamentoId, parcelamentoId), eq(lancamento.usuarioId, usuarioId), futuras))
-    .returning({ id: lancamento.id });
+  const canceladas = and(eq(lancamento.parcelamentoId, parcelamentoId), eq(lancamento.usuarioId, usuarioId), futuras);
+  // Os estornos das parcelas canceladas saem com elas, como na exclusão da compra.
+  await tx.delete(lancamento).where(inArray(lancamento.estornoDeId, tx.select({ id: lancamento.id }).from(lancamento).where(canceladas)));
+  const apagadas = await tx.delete(lancamento).where(canceladas).returning({ id: lancamento.id });
   return apagadas.length;
 }
 

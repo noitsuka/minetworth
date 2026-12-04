@@ -1,11 +1,11 @@
-import { and, between, eq, sql } from 'drizzle-orm';
+import { and, between, eq, isNotNull, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { comoUsuario, criarBancoDeTeste, criarUsuarioDeTeste } from '../banco/banco-de-teste';
 import { lancamento, recorrencia } from '../banco/esquema';
 import type { Banco, Escopo } from '../banco/transacao';
 import { categoriaPeloNome } from './categorias';
 import { cancelarParcelasFuturas, levarSaldoParaProximaFatura, listarFaturas, pagarFatura } from './cartoes';
-import { criarCartao, criarConta, excluirConta, listarContas, obterConta } from './contas';
+import { criarCartao, criarConta, definirArquivamento, excluirConta, listarContas, obterConta } from './contas';
 import {
   ajustarSaldo,
   duplicarLancamento,
@@ -228,12 +228,30 @@ describe('cartão de crédito', () => {
     const { entrada } = await como('2026-12-05', (e) => dadosDaProjecao(e, '2027-01-31'));
     expect(entrada.movimentos.filter((m) => m.tipo === 'fatura')).toEqual([]);
 
-    await como('2026-12-05', (e) => pagarFatura(e, { cartaoId, fatura: '2026-12-01', contaId, valor: 10000, data: '2026-12-05' }));
+    // Dezembro já está paga: o que se paga a mais vai na atual.
+    await como('2026-12-05', (e) => pagarFatura(e, { cartaoId, fatura: '2027-01-01', contaId, valor: 10000, data: '2026-12-05' }));
     const depois = await como('2026-12-05', (e) => listarFaturas(e, cartaoId));
     expect(depois.map((f) => [f.fatura, f.saldo])).toEqual([
       ['2026-12-01', 0],
       ['2027-01-01', -10000],
     ]);
+  });
+
+  it('só a fatura atual e as anteriores com saldo podem ser pagas', async () => {
+    const { como, cartaoId, contaId, comprar } = await cenario();
+    await comprar('2026-11-20', '2026-11-20', 100000, 1);
+    const pagar = (fatura: string) =>
+      como('2026-12-05', (e) => pagarFatura(e, { cartaoId, fatura, contaId, valor: 100000, data: '2026-12-05' }));
+
+    await expect(pagar('2027-02-01')).rejects.toThrow(/fatura atual/);
+    await expect(pagar('2026-10-01')).rejects.toThrow(/fatura atual/);
+    await pagar('2026-12-01');
+    await expect(pagar('2026-12-01')).rejects.toThrow(/fatura atual/);
+    // A atual aceita pagamento mesmo sem saldo: é como se adianta.
+    await pagar('2027-01-01');
+
+    const conta = (await como('2026-12-05', (e) => listarContas(e))).find((c) => c.id === contaId);
+    expect(conta?.saldo).toBe(500000 - 200000);
   });
 
   it('cartão cadastrado entre o fechamento e o vencimento põe o valor informado na fatura fechada', async () => {
@@ -269,6 +287,21 @@ describe('cartão de crédito', () => {
     expect(removidas).toBe(2);
     const restantes = await como('2026-12-05', (e) => e.tx.select().from(lancamento).where(eq(lancamento.contaId, cartaoId)));
     expect(restantes.map((r) => r.fatura)).toEqual(['2026-12-01']);
+  });
+
+  it('cancelar parcelas futuras leva junto o estorno de uma delas', async () => {
+    const { como, cartaoId, comprar } = await cenario();
+    const [primeira, , terceira] = await comprar('2026-12-02', '2026-12-02', 30000, 3);
+    await como('2026-12-02', (e) => estornarLancamento(e, terceira!, { valor: 5000, data: '2026-12-02', fatura: null }));
+    const [{ parcelamentoId }] = (await como('2026-12-05', (e) =>
+      e.tx.select({ parcelamentoId: lancamento.parcelamentoId }).from(lancamento).where(eq(lancamento.id, primeira!)),
+    )) as [{ parcelamentoId: string }];
+
+    expect(await como('2026-12-05', (e) => cancelarParcelasFuturas(e, parcelamentoId))).toBe(2);
+    const restantes = await como('2026-12-05', (e) => e.tx.select().from(lancamento).where(eq(lancamento.contaId, cartaoId)));
+    expect(restantes.map((r) => r.id)).toEqual([primeira]);
+    const cartao = (await como('2026-12-05', (e) => listarContas(e))).find((c) => c.id === cartaoId);
+    expect(cartao?.limiteUtilizado).toBe(10000);
   });
 
   it('editar "esta e as próximas" mantém as parcelas anteriores', async () => {
@@ -497,6 +530,89 @@ describe('contas fixas', () => {
     await como('2026-12-05', (e) => pausarRecorrencia(e, serieId));
     await como('2026-12-06', (e) => editarRecorrencia(e, serieId, { ...dados, inicio: '2026-12-08' }));
     expect(await ocorrencias('2026-12-06', serieId)).toEqual([{ data: '2026-12-03', efetivado: false }]);
+  });
+
+  it('retomar depois de mudar a regra não cobra de novo o mês que já tem ocorrência, atrasada ou paga', async () => {
+    const { como, dados, ocorrencias } = await aluguel('retomar-mudada');
+    const atrasada = await como('2026-12-01', (e) => criarRecorrencia(e, { ...dados, inicio: '2026-12-03', primeiraJaEfetivada: false }));
+    await como('2026-12-05', (e) => pausarRecorrencia(e, atrasada));
+    await como('2026-12-06', (e) => editarRecorrencia(e, atrasada, { ...dados, inicio: '2026-12-08' }));
+    await como('2026-12-06', (e) => retomarRecorrencia(e, atrasada));
+    expect(await ocorrencias('2026-12-06', atrasada, '2026-12-01', '2027-01-31')).toEqual([
+      { data: '2026-12-03', efetivado: false },
+      { data: '2027-01-08', efetivado: false },
+    ]);
+
+    const paga = await como('2026-12-03', (e) => criarRecorrencia(e, { ...dados, inicio: '2026-12-03', primeiraJaEfetivada: true }));
+    await como('2026-12-04', (e) => pausarRecorrencia(e, paga));
+    await como('2026-12-04', (e) => editarRecorrencia(e, paga, { ...dados, inicio: '2026-12-20' }));
+    await como('2026-12-04', (e) => retomarRecorrencia(e, paga));
+    expect(await ocorrencias('2026-12-04', paga, '2026-12-01', '2027-01-31')).toEqual([
+      { data: '2026-12-03', efetivado: true },
+      { data: '2027-01-20', efetivado: false },
+    ]);
+  });
+
+  it('não retoma uma série cuja conta foi arquivada', async () => {
+    const { como, dados, contaId, ocorrencias } = await aluguel('retomar-arquivada');
+    const serieId = await como('2026-12-01', (e) => criarRecorrencia(e, { ...dados, inicio: '2027-01-10', primeiraJaEfetivada: false }));
+    await como('2026-12-02', (e) => pausarRecorrencia(e, serieId));
+    await como('2026-12-02', (e) => definirArquivamento(e, contaId, true));
+
+    await expect(como('2026-12-03', (e) => retomarRecorrencia(e, serieId))).rejects.toThrow(/arquivada/);
+    expect(await ocorrencias('2026-12-03', serieId)).toEqual([]);
+  });
+
+  it('pausar, encerrar, mudar a regra ou excluir leva junto o estorno de uma cobrança prevista no cartão', async () => {
+    const { como, categoria } = await novoUsuario('estorno-na-serie');
+    const cartaoId = await como('2026-12-01', (e) =>
+      criarCartao(e, { nome: 'Cartão', cor: 'violeta', limite: 100000, diaFechamento: 3, diaVencimento: 10 }),
+    );
+    const dados = {
+      tipo: 'despesa' as const,
+      descricao: 'Streaming',
+      valor: 5590,
+      contaId: cartaoId,
+      categoriaId: await categoria('Assinaturas'),
+      formaDePagamento: null,
+      frequencia: 'mensal' as const,
+      inicio: '2026-12-20',
+      fim: null,
+      observacoes: null,
+    };
+    const operacoes = [
+      (e: Escopo, id: string) => pausarRecorrencia(e, id),
+      (e: Escopo, id: string) => encerrarRecorrencia(e, id, '2026-12-31'),
+      (e: Escopo, id: string) => editarRecorrencia(e, id, { ...dados, inicio: '2026-12-25' }),
+      (e: Escopo, id: string) => excluirRecorrencia(e, id),
+    ];
+    const estornos = (e: Escopo) => e.tx.select().from(lancamento).where(isNotNull(lancamento.estornoDeId));
+
+    for (const operacao of operacoes) {
+      const serieId = await como('2026-12-05', (e) => criarRecorrencia(e, { ...dados, primeiraJaEfetivada: false }));
+      // Estorno de uma cobrança ainda prevista, como a regra antiga deixava registrar.
+      await como('2026-12-05', async (e) => {
+        const [janeiro] = await e.tx
+          .select()
+          .from(lancamento)
+          .where(and(eq(lancamento.recorrenciaId, serieId), eq(lancamento.data, '2027-01-20')));
+        await e.tx.insert(lancamento).values({
+          usuarioId: e.usuarioId,
+          contaId: cartaoId,
+          tipo: 'despesa',
+          descricao: 'Estorno: Streaming',
+          valor: 1000,
+          data: '2026-12-05',
+          efetivado: true,
+          categoriaId: janeiro!.categoriaId,
+          fatura: '2027-01-01',
+          estornoDeId: janeiro!.id,
+        });
+      });
+
+      await como('2026-12-05', (e) => operacao(e, serieId));
+      expect(await como('2026-12-05', estornos)).toEqual([]);
+    }
   });
 
   it('encerrar com data final futura continua gerando as ocorrências até ela', async () => {

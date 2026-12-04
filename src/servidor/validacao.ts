@@ -47,6 +47,9 @@ export const zValorComSinal = z.string().transform((texto, ctx) => {
   return centavos;
 });
 
+/** Como zValorComSinal, mas o campo vazio é recusado: num ajuste, vazio não pode virar zero. */
+export const zValorComSinalInformado = z.string().min(1, 'Informe o valor.').pipe(zValorComSinal);
+
 export const zData = z.string('Informe a data.').refine(ehDataValida, 'Informe uma data válida.');
 
 export const zMes = z.string().refine(ehMesValido, 'Mês inválido.');

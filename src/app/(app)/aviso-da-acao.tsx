@@ -71,7 +71,7 @@ function Conteudo() {
   // Estado ajustado durante a renderização, como recomenda o React para reagir a uma
   // mudança de entrada: a mensagem continua na tela depois que o parâmetro sai da URL.
   if (codigo !== aviso.codigo) {
-    setAviso({ codigo, mensagem: codigo && codigo in AVISOS ? AVISOS[codigo as CodigoDeAviso] : aviso.mensagem });
+    setAviso({ codigo, mensagem: codigo && Object.hasOwn(AVISOS, codigo) ? AVISOS[codigo as CodigoDeAviso] : aviso.mensagem });
   }
 
   // replaceState nativo atualiza useSearchParams sem pedir a página de novo ao servidor.

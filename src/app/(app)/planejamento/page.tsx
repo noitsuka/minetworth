@@ -268,6 +268,8 @@ function CartaoDeOrcamento({ orcamento: o, mes, comRitmo, oculto }: { orcamento:
       </div>
       <div className={estilos.acoesDoCartao}>
         <DialogoDeOrcamento
+          // O cartão continua montado ao trocar de mês; o campo de valor guarda o valor com que nasceu.
+          key={`${mes}:${o.planejado}`}
           mes={mes}
           categorias={[{ id: o.categoria.id, nome }]}
           valor={o.planejado}

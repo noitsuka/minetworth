@@ -123,11 +123,22 @@ describe('estornos', () => {
     expect(await saldo('2026-12-03')).toBe(100000);
   });
 
-  it('compra futura no cartão aceita estorno, que entra como crédito na fatura', async () => {
-    const { como, lancar, ler } = await cenario('estorno-cartao-futuro');
+  it('compra no cartão com data futura não recebe estorno, e o cartão não ganha crédito antes da compra', async () => {
+    const { como, lancar, cartaoId } = await cenario('estorno-cartao-futuro');
     const [compra] = await lancar('2026-12-02', { valor: 10000, data: '2026-12-20' });
-    const estorno = await como('2026-12-02', (e) => estornarLancamento(e, compra!, { valor: 4000, data: '2026-12-02', fatura: null }));
-    expect((await ler(estorno)).valor).toBe(4000);
+
+    await expect(
+      como('2026-12-02', (e) => estornarLancamento(e, compra!, { valor: 4000, data: '2026-12-02', fatura: null })),
+    ).rejects.toThrow(/ainda não aconteceu/i);
+    const cartao = (await como('2026-12-02', (e) => listarContas(e))).find((c) => c.id === cartaoId);
+    expect(cartao?.saldo).toBe(0);
+  });
+
+  it('parcela de fatura futura de uma compra já feita aceita estorno, que entra como crédito na fatura', async () => {
+    const { como, lancar, ler } = await cenario('estorno-parcela-futura');
+    const [, , terceira] = await lancar('2026-12-02', { valor: 30000, parcelas: 3 });
+    const estorno = await como('2026-12-02', (e) => estornarLancamento(e, terceira!, { valor: 4000, data: '2026-12-02', fatura: null }));
+    expect(await ler(estorno)).toMatchObject({ valor: 4000, fatura: '2026-12-01' });
   });
 
   it('despesa paga com estorno não volta a pendente, nem pelo menu nem pela edição', async () => {
@@ -196,6 +207,9 @@ describe('edição de transferência', () => {
     const [novaSaida, noCartao] = await pernas(pagamentoId);
     expect(novaSaida!.contaId).toBe(reserva);
     expect([noCartao!.contaId, noCartao!.fatura]).toEqual([cartaoId, '2026-12-01']);
+    // A fatura também fica, mesmo que a edição mande outra: pagar uma fatura futura não abateria a atual.
+    await editar('2026-12-05', saida!.id, { origemId: reserva, destinoId: cartaoId, fatura: '2027-02-01' });
+    expect((await pernas(pagamentoId))[1]!.fatura).toBe('2026-12-01');
     await expect(editar('2026-12-05', saida!.id, { origemId: reserva, destinoId: contaId })).rejects.toThrow(/cartão/i);
 
     const comumId = await como('2026-12-05', (e) =>
@@ -203,6 +217,30 @@ describe('edição de transferência', () => {
     );
     const [saidaComum] = await pernas(comumId);
     await expect(editar('2026-12-05', saidaComum!.id, { origemId: contaId, destinoId: cartaoId })).rejects.toThrow(/cartão/i);
+  });
+});
+
+describe('marcar como pendente', () => {
+  it('pagamento de fatura não volta a pendente: a data decide se ele já foi feito', async () => {
+    const { como, contaId, cartaoId, saldo } = await cenario('pagamento-pendente');
+    const comum = await como('2026-12-01', (e) => criarConta(e, { nome: 'Reserva', tipo: 'poupanca', cor: 'jade', saldoInicial: 0 }));
+    const pernas = (transferenciaId: string) =>
+      como('2026-12-05', (e) => e.tx.select().from(lancamento).where(eq(lancamento.transferenciaId, transferenciaId)).orderBy(lancamento.valor));
+    const pagamentoId = await como('2026-12-05', (e) =>
+      registrarTransferencia(e, { origemId: contaId, destinoId: cartaoId, valor: 10000, data: '2026-12-05', descricao: 'Pagamento', efetivado: true, fatura: '2026-12-01' }),
+    );
+    const [saida] = await pernas(pagamentoId);
+
+    await expect(como('2026-12-05', (e) => definirEfetivado(e, saida!.id, false))).rejects.toThrow(/fatura/i);
+    expect((await pernas(pagamentoId)).map((p) => p.efetivado)).toEqual([true, true]);
+    expect(await saldo('2026-12-05')).toBe(100000 - 10000);
+
+    const guardarId = await como('2026-12-05', (e) =>
+      registrarTransferencia(e, { origemId: contaId, destinoId: comum, valor: 5000, data: '2026-12-05', descricao: 'Guardar', efetivado: true, fatura: null }),
+    );
+    const [saidaComum] = await pernas(guardarId);
+    await como('2026-12-05', (e) => definirEfetivado(e, saidaComum!.id, false));
+    expect((await pernas(guardarId)).map((p) => p.efetivado)).toEqual([false, false]);
   });
 });
 

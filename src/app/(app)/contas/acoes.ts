@@ -8,7 +8,7 @@ import { criarConta, definirArquivamento, editarConta, excluirConta, obterConta 
 import { ajustarSaldo } from '@/servidor/casos-de-uso/lancamentos';
 import { limitarEscritas } from '@/servidor/limite-de-taxa';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
-import { lerFormulario, zCor, zId, zMarcado, zTexto, zValorComSinal } from '@/servidor/validacao';
+import { lerFormulario, zCor, zId, zMarcado, zTexto, zValorComSinal, zValorComSinalInformado } from '@/servidor/validacao';
 import { type EstadoDoFormulario, falha } from '../resultado';
 
 const zConta = z.object({
@@ -43,7 +43,7 @@ export async function ajustarSaldoDaConta(_: EstadoDoFormulario, dados: FormData
   const campos = lerFormulario(dados);
   let id: string;
   try {
-    const entrada = z.object({ id: zId, saldo: zValorComSinal }).parse(campos);
+    const entrada = z.object({ id: zId, saldo: zValorComSinalInformado }).parse(campos);
     await limitarEscritas((await obterContexto()).usuarioId);
     await noEscopoDoUsuario((escopo) => ajustarSaldo(escopo, entrada.id, entrada.saldo));
     id = entrada.id;

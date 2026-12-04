@@ -158,6 +158,65 @@ describe('importação', () => {
     expect(conta?.saldo).toBe(-200000);
   });
 
+  it('compra com a data e o valor de um pagamento de fatura agendado entra como despesa e não efetiva o pagamento', async () => {
+    const u = await novoUsuario('compra-x-pagamento');
+    const cartaoId = await u.como(HOJE, (e) =>
+      criarCartao(e, { nome: 'Cartão', cor: 'violeta', limite: 500000, diaFechamento: 3, diaVencimento: 10 }),
+    );
+    await u.como(HOJE, (e) =>
+      registrarTransferencia(e, {
+        origemId: u.contaId,
+        destinoId: cartaoId,
+        valor: 50000,
+        data: '2026-12-08',
+        descricao: 'Pagamento da fatura de dezembro',
+        efetivado: false,
+        fatura: '2026-12-01',
+      }),
+    );
+    const pernasEfetivadas = () =>
+      u.como(HOJE, async (e) =>
+        (await e.tx.select().from(lancamento).where(eq(lancamento.tipo, 'transferencia'))).map((l) => l.efetivado),
+      );
+
+    // PAG* é o prefixo da maquininha do PagSeguro, não um pagamento.
+    const compra = [t('2026-12-08', -50000, 'SUPERMERCADO BOM PRECO', 'S1'), t('2026-12-08', -50000, 'PAG*PADARIA DA VILA', 'S3')];
+    expect((await u.previa(compra)).map((p) => p.situacao)).toEqual(['nova', 'nova']);
+    const { loteId, efetivadas } = await u.importar(compra);
+    expect(efetivadas).toBe(0);
+    expect((await u.doLote(loteId)).map((l) => [l.tipo, l.valor])).toEqual([
+      ['despesa', -50000],
+      ['despesa', -50000],
+    ]);
+    expect(await pernasEfetivadas()).toEqual([false, false]);
+
+    // A linha do pagamento continua casando, mesmo depois das compras do mesmo valor no mesmo dia.
+    const extrato = [...compra, t('2026-12-08', -50000, 'PAGTO FATURA CARTAO', 'S2')];
+    expect((await u.previa(extrato)).map((p) => p.situacao)).toEqual(['duplicada', 'duplicada', 'prevista']);
+    expect((await u.importar(extrato)).efetivadas).toBe(1);
+    expect(await pernasEfetivadas()).toEqual([true, true]);
+  });
+
+  it('transação importada e depois corrigida na data ou no valor continua duplicada ao reimportar o arquivo', async () => {
+    const u = await novoUsuario('fitid-editado');
+    const arquivo = [t('2026-12-02', -5000, 'PADARIA DO ZE', 'F-001'), t('2026-12-02', -2000, 'FARMACIA', 'F-002')];
+    const [padaria, farmacia] = await u.doLote((await u.importar(arquivo)).loteId);
+    await u.como(HOJE, async (e) => {
+      await e.tx.update(lancamento).set({ data: '2026-11-30' }).where(eq(lancamento.id, padaria!.id));
+      await e.tx.update(lancamento).set({ valor: -2500 }).where(eq(lancamento.id, farmacia!.id));
+    });
+
+    expect((await u.previa(arquivo)).map((p) => p.situacao)).toEqual(['duplicada', 'duplicada']);
+    expect((await u.importar(arquivo)).importadas).toBe(0);
+
+    // Mesmo FITID com outra descrição, ou a mesma descrição um mês depois, é outra transação.
+    const outras = [t('2026-12-03', -5000, 'MERCADO', 'F-001'), t('2027-01-02', -2000, 'FARMACIA', 'F-002')];
+    expect((await u.previa(outras)).map((p) => [p.situacao, p.idExterno])).toEqual([
+      ['nova', null],
+      ['nova', null],
+    ]);
+  });
+
   it('FITID repetido em outro arquivo, com data ou valor diferentes, não descarta a transação nova', async () => {
     const u = await novoUsuario('fitid');
     const novembro = [t('2026-11-10', -1000, 'Padaria', '1')];

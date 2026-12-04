@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, asc, eq, gte, inArray, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, lt, lte, ne, or, type SQL, sql } from 'drizzle-orm';
 import { faturaDaCompra } from '@/dominio/cartao';
 import type { FormaDePagamento } from '@/dominio/contas';
 import { adicionarDias, adicionarMeses, inicioDoMes } from '@/dominio/datas';
@@ -148,6 +148,12 @@ export async function criarRecorrencia(
 const pendentesDesde = (serieId: string, data: string) =>
   and(eq(lancamento.recorrenciaId, serieId), eq(lancamento.efetivado, false), gte(lancamento.data, data));
 
+/** Apaga ocorrências com os estornos delas, como a exclusão de uma compra. */
+async function apagarOcorrencias({ tx }: Escopo, onde: SQL | undefined): Promise<void> {
+  await tx.delete(lancamento).where(inArray(lancamento.estornoDeId, tx.select({ id: lancamento.id }).from(lancamento).where(onde)));
+  await tx.delete(lancamento).where(onde);
+}
+
 /**
  * Editar a série vale de hoje em diante. Lançamentos já pagos ficam como estavam. Se só
  * mudam valor ou descrição, as pendentes futuras são atualizadas no lugar. Se a regra de
@@ -188,7 +194,7 @@ export async function editarRecorrencia(escopo: Escopo, id: string, dados: Dados
 
   if (mudouRegra) {
     // Só a série ativa é gerada de novo; pausada ou encerrada, a atrasada do mês continua devida.
-    await tx.delete(lancamento).where(pendentesDesde(id, atualizada.situacao === 'ativa' ? inicioDoMes(hoje) : hoje));
+    await apagarOcorrencias(escopo, pendentesDesde(id, atualizada.situacao === 'ativa' ? inicioDoMes(hoje) : hoje));
     const pagas = await tx
       .select({ data: lancamento.dataPrevista })
       .from(lancamento)
@@ -213,18 +219,28 @@ export async function editarRecorrencia(escopo: Escopo, id: string, dados: Dados
 export async function pausarRecorrencia(escopo: Escopo, id: string): Promise<void> {
   await obterSerie(escopo, id);
   await escopo.tx.update(recorrencia).set({ situacao: 'pausada' }).where(eq(recorrencia.id, id));
-  await escopo.tx.delete(lancamento).where(pendentesDesde(id, escopo.hoje));
+  await apagarOcorrencias(escopo, pendentesDesde(id, escopo.hoje));
 }
 
 export async function retomarRecorrencia(escopo: Escopo, id: string): Promise<void> {
   const serie = await obterSerie(escopo, id);
   if (serie.situacao === 'encerrada') throw new ErroDeNegocio('Essa série foi encerrada. Crie uma nova.');
+  // A conta pode ter sido arquivada durante a pausa, e conta arquivada não recebe lançamentos.
+  const c = await obterConta(escopo, serie.contaId);
+  if (c.arquivada) {
+    throw new ErroDeNegocio(`A conta ${c.nome} está arquivada. Para retomar, reative-a ou escolha outra conta ao editar esta conta fixa.`);
+  }
   const [ativa] = await escopo.tx
     .update(recorrencia)
     .set({ situacao: 'ativa', geradaAte: adicionarDias(escopo.hoje, -1) })
     .where(eq(recorrencia.id, id))
     .returning();
-  if (ativa) await gerarOcorrencias(escopo, ativa, await obterConta(escopo, ativa.contaId));
+  // A regra pode ter mudado durante a pausa: o mês que já tem ocorrência, paga ou atrasada, não ganha outra.
+  const ocorrencias = await escopo.tx
+    .select({ data: lancamento.dataPrevista })
+    .from(lancamento)
+    .where(eq(lancamento.recorrenciaId, id));
+  if (ativa) await gerarOcorrencias(escopo, ativa, c, ocorrencias.map((o) => o.data!));
 }
 
 /**
@@ -243,14 +259,14 @@ export async function encerrarRecorrencia(escopo: Escopo, id: string, fim: strin
     .update(recorrencia)
     .set({ fim, ...(fim < escopo.hoje && { situacao: 'encerrada' as const }) })
     .where(eq(recorrencia.id, id));
-  await escopo.tx.delete(lancamento).where(pendentesDesde(id, adicionarDias(fim, 1)));
+  await apagarOcorrencias(escopo, pendentesDesde(id, adicionarDias(fim, 1)));
 }
 
 /** Excluir a série remove o que está pendente e preserva o que já foi pago, desligado dela. */
 export async function excluirRecorrencia(escopo: Escopo, id: string): Promise<void> {
   const { tx } = escopo;
   await obterSerie(escopo, id);
-  await tx.delete(lancamento).where(and(eq(lancamento.recorrenciaId, id), eq(lancamento.efetivado, false)));
+  await apagarOcorrencias(escopo, and(eq(lancamento.recorrenciaId, id), eq(lancamento.efetivado, false)));
   await tx
     .update(lancamento)
     .set({ recorrenciaId: null, dataPrevista: null })

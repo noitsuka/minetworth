@@ -1,7 +1,7 @@
 import 'server-only';
 import { and, asc, eq, gte, inArray, lte, or } from 'drizzle-orm';
 import { faturaDaCompra } from '@/dominio/cartao';
-import { ehDataValida } from '@/dominio/datas';
+import { diferencaEmDias, ehDataValida } from '@/dominio/datas';
 import { MAXIMO_DE_TRANSACOES, type TransacaoImportada, ehTransacaoValida } from '@/dominio/importacao/arquivo';
 import { gerarCsvDeLancamentos } from '@/dominio/importacao/exportacao';
 import {
@@ -51,6 +51,10 @@ const normalizar = (texto: string) =>
 const chave = (t: { data: string; valor: number; descricao: string }) => `${t.data}|${t.valor}|${normalizar(t.descricao)}`;
 // A descrição de uma transferência é escrita pelo app ("Pagamento da fatura de dezembro") e nunca bate com a do banco.
 const chaveDeTransferencia = (t: { data: string; valor: number }) => `transferencia|${t.data}|${t.valor}`;
+// Só a linha do banco com cara de transferência casa com uma: compra no débito de mesmo valor no mesmo dia
+// não some. "PAG*" é o prefixo da maquininha do PagSeguro, não um pagamento.
+const PARECE_TRANSFERENCIA =
+  /\b(pix|ted|doc|transf|transferencia|pagamento|pagto|pgto|pag(?! ?\*)|fatura|boleto|aplic|aplicacao|resgate|saque|deposito)\b/;
 
 interface Existente {
   id: string;
@@ -65,10 +69,20 @@ interface Existente {
 type Marcada = TransacaoNaPrevia & { pendente?: Existente };
 
 /**
+ * Há banco que numera o FITID por arquivo, então o FITID igual só basta com a mesma data e o mesmo
+ * valor (a pessoa pode ter renomeado) ou com a mesma descrição até uma semana de distância (pode ter
+ * corrigido a data ou o valor). A cobrança do mês seguinte com o mesmo FITID fica de fora.
+ */
+const mesmaTransacao = (e: Existente, t: TransacaoImportada) =>
+  (e.data === t.data && e.valor === t.valor) ||
+  (normalizar(e.descricao) === normalizar(t.descricao) && Math.abs(diferencaEmDias(e.data, t.data)) <= 7);
+
+/**
  * Cada lançamento da conta absorve no máximo uma transação do arquivo, então duas compras
  * iguais no mesmo dia continuam sendo duas. Primeiro casa o FITID; depois data, valor e
  * descrição, que pegam o lançamento digitado à mão e o banco que troca o FITID a cada download.
- * Transferência (pagamento de fatura, por exemplo) casa só por data e valor.
+ * Transferência (pagamento de fatura, por exemplo) casa por data e valor, e só com linha de PIX, TED,
+ * pagamento e afins.
  */
 async function marcar({ tx, usuarioId }: Escopo, c: Conta, transacoes: TransacaoImportada[]): Promise<Marcada[]> {
   const datas = transacoes.map((t) => t.data).sort();
@@ -116,15 +130,14 @@ async function marcar({ tx, usuarioId }: Escopo, c: Conta, transacoes: Transacao
     idsVistos.add(t.idExterno);
     const existente = porId.get(t.idExterno);
     if (!existente) return t;
-    // Há banco que numera o FITID por arquivo. Com outra data ou outro valor é outra transação,
-    // e entra sem o FITID, que o índice único da conta recusaria.
-    if (existente.data !== t.data || existente.valor !== t.valor) return { ...t, idExterno: null };
+    // Outra transação com o mesmo FITID entra sem ele, que o índice único da conta recusaria.
+    if (!mesmaTransacao(existente, t)) return { ...t, idExterno: null };
     retirar(existente);
     return casar(t, existente);
   });
-  return pelaIdentificacao.map((t) =>
-    'situacao' in t ? t : casar(t, livres.get(chave(t))?.shift() ?? livres.get(chaveDeTransferencia(t))?.shift()),
-  );
+  const transferencia = (t: TransacaoImportada) =>
+    PARECE_TRANSFERENCIA.test(normalizar(t.descricao)) ? livres.get(chaveDeTransferencia(t))?.shift() : undefined;
+  return pelaIdentificacao.map((t) => ('situacao' in t ? t : casar(t, livres.get(chave(t))?.shift() ?? transferencia(t))));
 }
 
 export async function prepararImportacao(

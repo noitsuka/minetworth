@@ -289,19 +289,21 @@ describe('metas', () => {
     ]);
   });
 
-  it('excluir a conta onde a meta está guardada desliga a meta e mantém o acumulado', async () => {
+  it('excluir a conta onde a meta está guardada é recusado, mesmo com a meta arquivada', async () => {
     const { como } = await novoUsuario('meta-sem-conta');
-    const metaId = await como('2026-12-03', async (e) => {
+    const { tesouro, metaId } = await como('2026-12-03', async (e) => {
       const tesouro = await criarConta(e, { nome: 'Tesouro', tipo: 'investimento', cor: 'jade', saldoInicial: 0 });
-      const id = await criarMeta(e, { nome: 'Reserva', valorAlvo: 100000, dataAlvo: null, cor: 'jade', contaId: tesouro });
-      await registrarMovimentoDeMeta(e, id, { valor: 30000, data: '2026-12-03' });
-      expect(await totalReservado(e)).toBe(0);
-      await excluirConta(e, tesouro);
-      return id;
+      const metaId = await criarMeta(e, { nome: 'Reserva', valorAlvo: 100000, dataAlvo: null, cor: 'jade', contaId: tesouro });
+      await registrarMovimentoDeMeta(e, metaId, { valor: 30000, data: '2026-12-03' });
+      return { tesouro, metaId };
     });
+    // Sem a conta, a meta passaria a contar como guardada no dia a dia e baixaria o livre para gastar.
+    await expect(como('2026-12-03', (e) => excluirConta(e, tesouro))).rejects.toThrow(/meta Reserva/);
     const [reserva] = await como('2026-12-03', (e) => listarMetas(e));
-    expect(reserva).toMatchObject({ id: metaId, contaId: null, acumulado: 30000 });
-    expect(await como('2026-12-03', (e) => totalReservado(e))).toBe(30000);
+    expect(reserva).toMatchObject({ id: metaId, contaId: tesouro, acumulado: 30000 });
+    expect(await como('2026-12-03', (e) => totalReservado(e))).toBe(0);
+    await como('2026-12-03', (e) => arquivarMeta(e, metaId));
+    await expect(como('2026-12-03', (e) => excluirConta(e, tesouro))).rejects.toThrow(/meta Reserva/);
   });
 });
 

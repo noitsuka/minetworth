@@ -20,7 +20,7 @@ import {
 import { ErroDeNegocio } from '@/servidor/erros';
 import { limitarEscritas } from '@/servidor/limite-de-taxa';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
-import { lerFormulario, zData, zEtiquetas, zId, zMarcado, zTexto, zTextoOpcional, zValor, zValorComSinal } from '@/servidor/validacao';
+import { lerFormulario, zData, zEtiquetas, zId, zMarcado, zTexto, zTextoOpcional, zValor, zValorComSinalInformado } from '@/servidor/validacao';
 import { type EstadoDoFormulario, falha } from '../resultado';
 
 const opcional = <T extends z.ZodType>(esquema: T) =>
@@ -129,7 +129,7 @@ export async function salvar(_: EstadoDoFormulario, dados: FormData): Promise<Es
     const e = zEdicao.parse(campos);
     // Ajuste aceita valor negativo; os demais tipos guardam o sinal pelo próprio tipo.
     // Dentro de um objeto, para o erro cair no campo valor e não num erro geral sem lugar na tela.
-    const { valor } = z.object({ valor: e.ajuste ? zValorComSinal : zValor }).parse({ valor: e.valor });
+    const { valor } = z.object({ valor: e.ajuste ? zValorComSinalInformado : zValor }).parse({ valor: e.valor });
     if (valor === 0) throw new ErroDeNegocio('O valor não pode ser zero.');
     await noEscopoDoUsuario((escopo) => editarLancamento(escopo, e.id, { ...e, valor }));
     para = destino(campos.voltar, `/lancamentos?mes=${mesDaData(e.data)}`, 'lancamento-salvo');

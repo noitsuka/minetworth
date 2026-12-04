@@ -88,7 +88,8 @@ export default async function PaginaDeLancamentos({ searchParams }: { searchPara
         }
       />
 
-      <form className={estilos.filtros} role="search" aria-label="Filtrar lançamentos">
+      {/* A chave remonta os campos quando a query muda por link (Limpar, outro mês), para não mostrarem o filtro antigo. */}
+      <form key={JSON.stringify(filtros)} className={estilos.filtros} role="search" aria-label="Filtrar lançamentos">
         {!buscandoEmTudo && mes !== mesAtual && <input type="hidden" name="mes" value={mes} />}
         <div className={`${estilosDosCampos.campo} ${estilos.busca}`}>
           <label className={estilosDosCampos.rotulo} htmlFor="busca">
@@ -203,7 +204,8 @@ export default async function PaginaDeLancamentos({ searchParams }: { searchPara
                         <Link href={`/lancamentos/${l.id}?voltar=${encodeURIComponent(voltar)}` as never}>
                           <Pencil aria-hidden /> Editar ou excluir
                         </Link>
-                        {!l.fatura && l.tipo !== 'ajuste' && (
+                        {/* Pagamento de fatura feito não volta a pendente: quem decide é a data. */}
+                        {!l.fatura && l.tipo !== 'ajuste' && !(l.efetivado && l.contraparte?.tipo === 'cartao_credito') && (
                           <AcaoComErro acao={alternarEfetivado} campos={{ id: l.id, efetivado: l.efetivado ? 'nao' : 'sim' }}>
                             <button type="submit">{l.efetivado ? 'Marcar como pendente' : l.valor > 0 ? 'Marcar como recebido' : 'Marcar como pago'}</button>
                           </AcaoComErro>

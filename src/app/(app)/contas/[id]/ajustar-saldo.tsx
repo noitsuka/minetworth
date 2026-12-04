@@ -13,9 +13,6 @@ import { BotoesDoFormulario, lerRetorno } from '../formulario-de-conta';
 
 /** `saldo` vem preenchido para a pessoa só corrigir; com os valores ocultos, vem vazio. */
 export function AjustarSaldo({ id, saldo }: { id: string; saldo: number | null }) {
-  const [estado, acao, pendente] = useActionState<EstadoDoFormulario, FormData>(ajustarSaldoDaConta, null);
-  const { erroGeral, erro, recusado } = lerRetorno(estado);
-  const formulario = useFocoNoErro(estado, recusado);
   return (
     <Dialogo
       rotuloDoBotao={
@@ -27,25 +24,33 @@ export function AjustarSaldo({ id, saldo }: { id: string; saldo: number | null }
       titulo="Ajustar saldo"
       descricao="Informe o saldo que o banco mostra hoje. A diferença entra como um ajuste de saldo, que não conta como receita nem como despesa."
     >
-      {(fechar) => (
-        <form ref={formulario} action={acao} className={estilos.formulario}>
-          {erroGeral}
-          <input type="hidden" name="id" value={id} />
-          <CampoValor
-            rotulo="Saldo no extrato"
-            name="saldo"
-            permitirNegativo
-            valorInicial={saldo}
-            erro={erro('saldo')}
-            ajuda="No cheque especial, use o sinal de menos."
-          />
-          <BotoesDoFormulario aoCancelar={fechar}>
-            <Botao type="submit" disabled={pendente}>
-              {pendente ? 'Ajustando…' : 'Ajustar saldo'}
-            </Botao>
-          </BotoesDoFormulario>
-        </form>
-      )}
+      {(fechar) => <FormularioDeAjuste id={id} saldo={saldo} aoCancelar={fechar} />}
     </Dialogo>
+  );
+}
+
+/** Dentro do diálogo, e não em AjustarSaldo, para o erro do último envio sair junto com o conteúdo descartado ao fechar. */
+function FormularioDeAjuste({ id, saldo, aoCancelar }: { id: string; saldo: number | null; aoCancelar: () => void }) {
+  const [estado, acao, pendente] = useActionState<EstadoDoFormulario, FormData>(ajustarSaldoDaConta, null);
+  const { erroGeral, erro, recusado } = lerRetorno(estado);
+  const formulario = useFocoNoErro(estado, recusado);
+  return (
+    <form ref={formulario} action={acao} className={estilos.formulario}>
+      {erroGeral}
+      <input type="hidden" name="id" value={id} />
+      <CampoValor
+        rotulo="Saldo no extrato"
+        name="saldo"
+        permitirNegativo
+        valorInicial={saldo}
+        erro={erro('saldo')}
+        ajuda="No cheque especial, use o sinal de menos."
+      />
+      <BotoesDoFormulario aoCancelar={aoCancelar}>
+        <Botao type="submit" disabled={pendente}>
+          {pendente ? 'Ajustando…' : 'Ajustar saldo'}
+        </Botao>
+      </BotoesDoFormulario>
+    </form>
   );
 }

@@ -3,8 +3,7 @@ import { and, asc, eq, gte, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { type CicloDoCartao, cicloEhValido, faturaDoSaldoInicial } from '@/dominio/cartao';
 import type { Cor } from '@/dominio/categorias';
 import type { TipoDeConta } from '@/dominio/contas';
-import { formatarValor } from '@/dominio/dinheiro';
-import { conta, lancamento, recorrencia } from '../banco/esquema';
+import { conta, lancamento, meta, recorrencia } from '../banco/esquema';
 import type { Escopo } from '../banco/transacao';
 import { ErroDeNegocio, naoEncontrado } from '../erros';
 
@@ -191,21 +190,27 @@ export async function definirArquivamento(escopo: Escopo, id: string, arquivada:
   const { tx, usuarioId, hoje } = escopo;
   const c = await obterConta(escopo, id);
   if (arquivada) {
+    // Na conta, o saldo é o de hoje, como a tela mostra; o efetivado com data futura ainda pesa
+    // na projeção, como o pendente. No cartão, as parcelas futuras nascem efetivadas e são dívida.
+    const noSaldo = c.cartao ? sql`${lancamento.efetivado}` : sql`${lancamento.efetivado} and ${lancamento.data} <= ${hoje}`;
     const [livro] = await tx
       .select({
-        saldo: sql<number>`coalesce(sum(${lancamento.valor}) filter (where ${lancamento.efetivado}), 0)`.mapWith(Number),
-        pendentes: sql<number>`count(*) filter (where not ${lancamento.efetivado})`.mapWith(Number),
+        saldo: sql<number>`coalesce(sum(${lancamento.valor}) filter (where ${noSaldo}), 0)`.mapWith(Number),
+        pendentes: sql<number>`count(*) filter (where not (${noSaldo}))`.mapWith(Number),
       })
       .from(lancamento)
       .where(and(eq(lancamento.contaId, id), eq(lancamento.usuarioId, usuarioId)));
     const saldo = livro?.saldo ?? 0;
+    // Sem o valor: a recusa aparece mesmo com "Ocultar valores" ligado.
     if (c.cartao && saldo < 0) {
-      throw new ErroDeNegocio(
-        `Este cartão ainda tem ${formatarValor(-saldo)} a pagar, contando as parcelas futuras. Registre o pagamento antes de arquivar.`,
-      );
+      throw new ErroDeNegocio('Este cartão ainda tem valores a pagar, contando as parcelas futuras. Registre o pagamento antes de arquivar.');
+    }
+    // Crédito de pagamento a mais também é dinheiro: arquivar o tiraria do patrimônio e da projeção.
+    if (c.cartao && saldo > 0) {
+      throw new ErroDeNegocio('Este cartão tem crédito de um pagamento a mais. Use o crédito em compras ou registre a devolução antes de arquivar.');
     }
     if (!c.cartao && saldo !== 0) {
-      throw new ErroDeNegocio(`Esta conta ainda tem saldo de ${formatarValor(saldo)}. Transfira o dinheiro ou acerte o saldo antes de arquivar.`);
+      throw new ErroDeNegocio('Esta conta ainda tem saldo. Transfira o dinheiro ou acerte o saldo antes de arquivar.');
     }
     const [serie] = await tx
       .select({ descricao: recorrencia.descricao })
@@ -219,12 +224,17 @@ export async function definirArquivamento(escopo: Escopo, id: string, arquivada:
         ),
       )
       .limit(1);
-    const [este, neste] = c.cartao ? ['este cartão', 'neste cartão'] : ['esta conta', 'nesta conta'];
+    const este = c.cartao ? 'este cartão' : 'esta conta';
     if (serie) {
       throw new ErroDeNegocio(`A conta fixa ${serie.descricao} usa ${este}. Encerre a série ou mude a conta dela antes de arquivar.`);
     }
     if (livro && livro.pendentes > 0) {
-      throw new ErroDeNegocio(`Há lançamentos pendentes ${neste}. Marque como pagos, exclua ou mude a conta deles antes de arquivar.`);
+      throw new ErroDeNegocio(
+        c.cartao
+          ? 'Há lançamentos pendentes neste cartão. Marque como pagos, exclua ou mude a conta deles antes de arquivar.'
+          : // Marcar como pago não resolve o de data futura: efetivado, ele continua fora do saldo de hoje.
+            'Há lançamentos pendentes ou com data futura nesta conta. Exclua ou mude a conta deles antes de arquivar; os pendentes com data até hoje também podem ser marcados como pagos.',
+      );
     }
   }
   await tx
@@ -235,11 +245,20 @@ export async function definirArquivamento(escopo: Escopo, id: string, arquivada:
 
 /**
  * Excluir apaga a conta e todos os lançamentos dela. Transferências com outras contas
- * impedem a exclusão: apagar uma perna mudaria o saldo da outra conta sem aviso.
+ * impedem a exclusão: apagar uma perna mudaria o saldo da outra conta sem aviso. Meta
+ * guardada na conta também impede: sem conta, ela passaria a descontar do livre para gastar.
  */
 export async function excluirConta(escopo: Escopo, id: string): Promise<void> {
   const { tx, usuarioId } = escopo;
   await obterConta(escopo, id);
+  const [guardada] = await tx
+    .select({ nome: meta.nome })
+    .from(meta)
+    .where(and(eq(meta.contaId, id), eq(meta.usuarioId, usuarioId)))
+    .limit(1);
+  if (guardada) {
+    throw new ErroDeNegocio(`A meta ${guardada.nome} está guardada nesta conta. Mude a conta da meta ou exclua a meta antes de excluir esta conta.`);
+  }
   const [transferencia] = await tx
     .select({ id: lancamento.id })
     .from(lancamento)

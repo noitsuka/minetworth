@@ -81,7 +81,8 @@ export default async function PaginaDaConta({
             <Valor centavos={conta.saldo} oculto={oculto} />
           </p>
           <p className={estilos.explicacao}>Soma do que entrou e saiu até hoje. Lançamentos pendentes e com data futura ficam de fora.</p>
-          {!conta.arquivada && <AjustarSaldo id={conta.id} saldo={oculto ? null : conta.saldo} />}
+          {/* Ocultar valores só revalida a página: a chave remonta o campo, que guarda o valor inicial. */}
+          {!conta.arquivada && <AjustarSaldo key={oculto ? 'oculto' : String(conta.saldo)} id={conta.id} saldo={oculto ? null : conta.saldo} />}
         </Secao>
 
         <Secao titulo="Lançamentos" rotuloId="lancamentos-da-conta">

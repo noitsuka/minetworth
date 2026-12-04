@@ -5,12 +5,12 @@ import { z } from 'zod';
 import { categoriaPeloNome } from '@/servidor/casos-de-uso/categorias';
 import { criarCartao, criarConta } from '@/servidor/casos-de-uso/contas';
 import { concluirBoasVindas } from '@/servidor/casos-de-uso/preferencias';
-import { criarRecorrencia, listarRecorrencias } from '@/servidor/casos-de-uso/recorrencias';
+import { criarRecorrencia, editarRecorrencia, listarRecorrencias } from '@/servidor/casos-de-uso/recorrencias';
 import { limitarEscritas } from '@/servidor/limite-de-taxa';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { lerFormulario, zId, zMarcado, zTexto, zValor, zValorComSinal } from '@/servidor/validacao';
 import { type EstadoDoFormulario, falha } from '../(app)/resultado';
-import { inicioDaContaFixa, inicioDaRenda, serieRepetida } from './regras';
+import { inicioDaContaFixa, inicioDaRenda, mudaOInicio, serieRepetida } from './regras';
 import { CONTAS_SUGERIDAS } from './sugestoes';
 
 const zDia = z.coerce.number('Informe o dia.').int('Use um dia de 1 a 31.').min(1, 'Use um dia de 1 a 31.').max(31, 'Use um dia de 1 a 31.');
@@ -53,7 +53,20 @@ export async function salvarRenda(_: EstadoDoFormulario, dados: FormData): Promi
         inicio: inicioDaRenda(escopo.hoje, entrada.dia, entrada.jaRecebi),
         diaPreferido: entrada.dia,
       };
-      if (serieRepetida(await listarRecorrencias(escopo), serie)) return;
+      const repetida = serieRepetida(await listarRecorrencias(escopo), serie);
+      if (repetida) {
+        if (mudaOInicio(repetida, serie.inicio)) {
+          await editarRecorrencia(escopo, repetida.id, {
+            ...serie,
+            categoriaId: repetida.categoria.id,
+            formaDePagamento: repetida.formaDePagamento,
+            frequencia: repetida.frequencia,
+            fim: repetida.fim,
+            observacoes: repetida.observacoes,
+          });
+        }
+        return;
+      }
       await criarRecorrencia(escopo, {
         ...serie,
         categoriaId,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inicioDaContaFixa, inicioDaRenda, serieRepetida } from './regras';
+import { inicioDaContaFixa, inicioDaRenda, mudaOInicio, serieRepetida } from './regras';
 
 describe('inicioDaRenda', () => {
   it('sem a caixa marcada, começa neste mês, mesmo com o dia já passado (fica pendente)', () => {
@@ -39,22 +39,44 @@ describe('serieRepetida', () => {
   const nova = { tipo: 'despesa' as const, descricao: 'Aluguel', valor: 165_000, diaPreferido: 10, contaId: 'c1' };
 
   it('mesma descrição, valor, dia e conta é repetida; sem dia preferido, vale o dia do início', () => {
-    expect(serieRepetida([aluguel], nova)).toBe(true);
+    expect(serieRepetida([aluguel], nova)).toBe(aluguel);
   });
 
   it('compara o dia da série, não o dia do início: o salário do dia 31 reenviado depois da virada do mês', () => {
     // Começou num mês curto: o início diz 30, a série é do dia 31.
     const salario = { ...aluguel, tipo: 'receita' as const, descricao: 'Salário', inicio: '2027-04-30', diaPreferido: 31 };
-    expect(serieRepetida([salario], { ...nova, tipo: 'receita', descricao: 'Salário', diaPreferido: 31 })).toBe(true);
-    expect(serieRepetida([salario], { ...nova, tipo: 'receita', descricao: 'Salário', diaPreferido: 30 })).toBe(false);
+    expect(serieRepetida([salario], { ...nova, tipo: 'receita', descricao: 'Salário', diaPreferido: 31 })).toBe(salario);
+    expect(serieRepetida([salario], { ...nova, tipo: 'receita', descricao: 'Salário', diaPreferido: 30 })).toBeUndefined();
   });
 
   it('qualquer diferença cria outra série', () => {
-    expect(serieRepetida([aluguel], { ...nova, valor: 170_000 })).toBe(false);
-    expect(serieRepetida([aluguel], { ...nova, diaPreferido: 11 })).toBe(false);
-    expect(serieRepetida([aluguel], { ...nova, descricao: 'Condomínio' })).toBe(false);
-    expect(serieRepetida([aluguel], { ...nova, contaId: 'c2' })).toBe(false);
-    expect(serieRepetida([aluguel], { ...nova, tipo: 'receita' })).toBe(false);
-    expect(serieRepetida([], nova)).toBe(false);
+    expect(serieRepetida([aluguel], { ...nova, valor: 170_000 })).toBeUndefined();
+    expect(serieRepetida([aluguel], { ...nova, diaPreferido: 11 })).toBeUndefined();
+    expect(serieRepetida([aluguel], { ...nova, descricao: 'Condomínio' })).toBeUndefined();
+    expect(serieRepetida([aluguel], { ...nova, contaId: 'c2' })).toBeUndefined();
+    expect(serieRepetida([aluguel], { ...nova, tipo: 'receita' })).toBeUndefined();
+    expect(serieRepetida([], nova)).toBeUndefined();
+  });
+});
+
+describe('mudaOInicio', () => {
+  // Hoje é 15/12 e o salário cai no dia 5. O primeiro envio foi sem "Já recebi o deste mês".
+  const semACaixa = { inicio: inicioDaRenda('2026-12-15', 5, false), ocorrenciasPagas: 0 };
+
+  it('reenviar marcando a caixa passa a série para o mês seguinte: o salário de 05/12 já está no saldo', () => {
+    expect(mudaOInicio(semACaixa, inicioDaRenda('2026-12-15', 5, true))).toBe(true);
+  });
+
+  it('reenviar desmarcando a caixa traz de volta o salário deste mês', () => {
+    const comACaixa = { inicio: inicioDaRenda('2026-12-15', 5, true), ocorrenciasPagas: 0 };
+    expect(mudaOInicio(comACaixa, inicioDaRenda('2026-12-15', 5, false))).toBe(true);
+  });
+
+  it('o mesmo envio de novo não mexe na série', () => {
+    expect(mudaOInicio(semACaixa, inicioDaRenda('2026-12-15', 5, false))).toBe(false);
+  });
+
+  it('série com ocorrência paga já está em uso e fica como está', () => {
+    expect(mudaOInicio({ ...semACaixa, ocorrenciasPagas: 1 }, inicioDaRenda('2026-12-15', 5, true))).toBe(false);
   });
 });

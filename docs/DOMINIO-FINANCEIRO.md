@@ -43,8 +43,10 @@ Efetivado separa o que já aconteceu do que está previsto. Só efetivados com d
 
 ## Arquivar e excluir contas
 
-- Arquivada, a conta sai da projeção, do painel e dos formulários, e não recebe lançamentos novos. Por isso só se arquiva conta com saldo zero, cartão sem nada a pagar (parcelas futuras incluídas), sem conta fixa ativa e sem lançamento pendente. A recusa diz qual dessas condições falta.
+- Arquivada, a conta sai da projeção, do painel e dos formulários, e não recebe lançamentos novos. Por isso só se arquiva conta com saldo zero, cartão sem nada a pagar (parcelas futuras incluídas) e sem crédito de pagamento a mais, sem conta fixa ativa e sem lançamento pendente. A recusa diz qual dessas condições falta, sem mostrar valores, porque aparece mesmo com os valores ocultos.
+- Na conta, o saldo conferido é o de hoje, o mesmo da tela; um lançamento efetivado com data futura conta como pendente, porque ainda entra na projeção. No cartão, a conferência soma todos os efetivados, porque as parcelas futuras nascem efetivadas com data futura e são dívida.
 - Excluir apaga a conta e todos os lançamentos dela, com os estornos. Transferências com outras contas impedem a exclusão, porque apagar uma perna mudaria o saldo da outra conta; nesse caso, o caminho é arquivar. Um estorno de compra desta conta lançado em outra conta também impede.
+- Uma meta guardada na conta, ativa ou não, também impede a exclusão: sem conta, a meta passaria a contar como guardada no dia a dia e a descontar do livre para gastar. A recusa nomeia a meta.
 - As contas fixas da conta excluída saem junto. Se uma delas mudou de conta antes, as ocorrências que ficaram na conta anterior continuam lá, desligadas da série.
 
 Código: `src/servidor/casos-de-uso/contas.ts`.
@@ -62,7 +64,7 @@ Código: `src/servidor/casos-de-uso/contas.ts`.
 - O crédito de uma fatura (pagamento a mais ou estorno maior que o total) abate a fatura seguinte, como no banco. A fatura que passou o crédito fica com saldo zero; só a última fatura fica negativa, com o crédito que sobrou (a atual, se nenhuma fatura seguinte tem lançamentos).
 - Pagamento parcial deixa saldo na fatura, que fica "vencida" depois do vencimento. "Levar o saldo para a próxima fatura", só em fatura fechada ou vencida, cria dois ajustes que se anulam na dívida total. Juros e encargos o usuário lança como despesa, com o valor que o banco cobrou; o app não inventa juros.
 - Estorno de compra no cartão entra na fatura da data do estorno. As regras gerais estão em [Estorno](#estorno).
-- Cancelar parcelas futuras remove as parcelas da fatura atual e das futuras; as de faturas já fechadas ficam e pedem estorno. Num parcelamento em conta, saem as parcelas pendentes de hoje em diante.
+- Cancelar parcelas futuras remove as parcelas da fatura atual e das futuras, com os estornos delas; as de faturas já fechadas ficam e pedem estorno. Num parcelamento em conta, saem as parcelas pendentes de hoje em diante.
 - Limite usado = dívida total efetivada (inclui parcelas futuras de compras já feitas). Limite disponível = limite − usado. O limite usado é também o "Total a pagar" do cartão na tela de contas. Com limite usado zero e saldo positivo, a tela de contas mostra o crédito no cartão.
 
 Situação da fatura: futura (depois da atual), aberta (a atual), fechada (anterior à atual, com saldo, antes do vencimento), vencida (anterior, com saldo, depois do vencimento) ou paga (anterior, com saldo zero ou negativo).
@@ -72,18 +74,18 @@ Código: `src/dominio/cartao.ts` (propriedade testada: toda compra fica entre o 
 ## Estorno
 
 - Estorno é uma despesa com valor positivo, na mesma categoria e na mesma conta da compra, ligada a ela. A compra continua no histórico; relatórios e orçamentos mostram o gasto líquido.
-- Só recebe estorno despesa já paga ou compra no cartão, inclusive de fatura futura. Despesa em conta ainda pendente não recebe: o estorno entraria no saldo na hora e criaria dinheiro que não existe. Nesse caso, corrige-se o valor ou exclui-se a despesa.
+- Só recebe estorno despesa já paga ou compra no cartão já feita, inclusive a parcela de uma fatura futura. Despesa em conta ainda pendente não recebe, nem compra no cartão com data futura: o estorno entraria no saldo na hora e criaria dinheiro que não existe. Nesse caso, corrige-se o valor ou exclui-se a despesa.
 - A soma dos estornos não passa do valor da compra. Editar um estorno respeita esse teto, e editar a compra não deixa o valor dela abaixo dos estornos já lançados (com "esta e as próximas", vale para cada parcela).
 - Despesa paga com estorno não volta a pendente, porque o estorno continuaria no saldo. É preciso excluir o estorno antes.
 - Compra com estorno não muda de conta, e o estorno também não: separados, o crédito ficaria onde a compra não está.
-- Excluir a compra exclui os estornos dela.
+- Excluir a compra exclui os estornos dela. O mesmo vale para as parcelas canceladas e para as ocorrências que saem ao pausar, encerrar, mudar a regra ou excluir uma conta fixa.
 - Estorno não pode ser duplicado: a cópia seria uma despesa negativa solta. Para outro estorno, usa-se "Estornar" na compra.
 
 ## Edição de lançamentos
 
 - A data muda só a linha editada. Em compra parcelada, "esta e as próximas" leva descrição, categoria, valor, observações e etiquetas às parcelas seguintes; as anteriores ficam como estavam. Parcelas não mudam de conta.
 - Na transferência, as duas pernas mudam juntas. Origem e destino podem mudar, desde que sejam contas diferentes, a origem não seja cartão e a conta nova esteja ativa.
-- No pagamento de fatura, o cartão e a fatura ficam. Mudam a conta de origem, o valor, a data e a descrição; a data decide se o pagamento já foi feito ou está agendado.
+- No pagamento de fatura, o cartão e a fatura ficam. Mudam a conta de origem, o valor, a data e a descrição; a data decide se o pagamento já foi feito ou está agendado. Por isso o pagamento feito não é marcado como pendente: para agendar, muda-se a data.
 - Uma transferência comum não vira pagamento de fatura pela edição: o destino não pode passar a ser um cartão. Para isso, exclui-se a transferência e registra-se o pagamento.
 
 Código: `src/servidor/casos-de-uso/lancamentos.ts`.
@@ -92,12 +94,13 @@ Código: `src/servidor/casos-de-uso/lancamentos.ts`.
 
 - A regra fica na tabela `recorrencia`; as ocorrências existem como lançamentos pendentes até 12 meses à frente.
 - O dia das séries mensais e maiores é o do início. Quando o início cai num mês curto, a série guarda o dia preferido: um salário do dia 31 que começa em 30/04 cai em 31/05, 30/06 e 31/07, em vez de ficar preso no dia 30. As boas-vindas guardam o dia digitado; nos outros formulários, vale o dia do início. A edição mantém o dia guardado enquanto o início não muda.
+- Nas boas-vindas, o salário com "Já recebi o deste mês" começa no mês seguinte, porque já está no saldo informado. Reenviar o passo com a mesma renda não cria outra série; se a caixa mudou, a série existente muda de início (como numa edição de regra), e a ocorrência deste mês sai da conta ou volta a ela. Série com ocorrência paga fica como está.
 - Na criação, só nascem ocorrências do mês atual em diante: o passado vem dos lançamentos reais. "Repetir" no formulário de lançamento cria a série a partir do lançamento; com data de mês anterior, o lançamento informado é gravado à parte, já ligado à série, para não sumir do saldo e do histórico.
 - Uma rotina diária (no primeiro acesso de cada dia) estende as séries ativas até o horizonte; efetiva os pagamentos de fatura agendados cuja data chegou, nas duas pernas (efetivar só a do cartão quitaria a dívida sem tirar o dinheiro da conta); efetiva as cobranças no cartão cuja data chegou (assinaturas e compras com data futura); e efetiva os débitos automáticos vencidos. É idempotente.
 - `gerada_ate` marca até onde a série foi gerada: excluir uma ocorrência ("pular este mês") não faz ela voltar.
 - As próximas datas que a tela da conta fixa mostra vêm das ocorrências pendentes reais, mesmo movidas ou puladas; só depois de `gerada_ate` entram as datas da regra.
 - Editar a série vale de hoje em diante, e o que foi pago não muda. Mudar valor, descrição, categoria, forma de pagamento ou observações atualiza no lugar as pendentes de hoje em diante. Mudar a regra (frequência, início, fim ou conta) recria as pendentes desde o início do mês atual: a cobrança do mês continua devida (atrasada, se a nova data já passou), e o mês que já tem ocorrência paga não ganha outra. Numa série pausada ou encerrada, a mudança de regra só remove as pendentes de hoje em diante, sem gerar outras. Nas séries semanais e quinzenais, o que conta é o intervalo que começa na ocorrência paga.
-- Pausar remove as pendentes de hoje em diante (as atrasadas continuam devidas); retomar volta a gerar a partir de hoje.
+- Pausar remove as pendentes de hoje em diante (as atrasadas continuam devidas); retomar volta a gerar a partir de hoje, e o mês que já tem ocorrência, paga ou atrasada, não ganha outra, mesmo que a regra tenha mudado durante a pausa. Série cuja conta foi arquivada não é retomada: antes, reativa-se a conta ou troca-se a conta da série.
 - Encerrar define a data final e remove o que estava previsto depois dela. Com data final antes de hoje, a série fica encerrada; de hoje em diante, mantém a situação até essa data (ativa, a rotina diária segue gerando as ocorrências que faltam; pausada, continua pausada). Encerrar não estende uma data final já definida; a edição da série faz isso.
 - Excluir mantém o que foi pago, desligado da série.
 - Custo mensal e anual equivalentes: séries mensais e maiores são exatas; semanais e quinzenais usam ano de 365 dias e são marcadas como aproximadas.
@@ -160,9 +163,9 @@ Código: `src/servidor/casos-de-uso/calendario.ts`.
 
 ## Importação e exportação
 
-- A importação de OFX ou CSV mostra uma prévia antes de gravar. Cada transação é comparada com os lançamentos da conta, e cada lançamento absorve no máximo uma transação: duas compras iguais no mesmo dia continuam sendo duas. Primeiro casa o FITID; depois data, valor e descrição. Transferência, como um pagamento de fatura já registrado, casa só por data e valor, porque a descrição gravada pelo app não bate com a do banco.
+- A importação de OFX ou CSV mostra uma prévia antes de gravar. Cada transação é comparada com os lançamentos da conta, e cada lançamento absorve no máximo uma transação: duas compras iguais no mesmo dia continuam sendo duas. Primeiro casa o FITID; depois data, valor e descrição. Transferência, como um pagamento de fatura já registrado, casa por data e valor, porque a descrição gravada pelo app não bate com a do banco, e só com linha que tenha cara de transferência (PIX, TED, DOC, transferência, pagamento, fatura, boleto, aplicação, resgate, saque, depósito). Uma compra no débito com a data e o valor de um pagamento agendado entra como despesa e não efetiva o pagamento (o "PAG*" das maquininhas do PagSeguro não conta como pagamento); um PIX ou um boleto nas mesmas condições ainda casa com ele.
 - Transação que casa com um lançamento efetivado é duplicada e não entra. Se casa com um pendente (uma conta fixa, por exemplo), a importação efetiva o pendente, nas duas pernas se for transferência, em vez de criar outro lançamento.
-- FITID repetido dentro do arquivo é duplicada. FITID igual ao de um lançamento existente, mas com outra data ou outro valor, é outra transação (há banco que numera o FITID por arquivo) e entra sem o FITID.
+- FITID repetido dentro do arquivo é duplicada. FITID igual ao de um lançamento existente é a mesma transação quando a data e o valor batem (a pessoa pode ter renomeado o lançamento) ou quando a descrição bate e as datas ficam a até 7 dias uma da outra (pode ter corrigido a data ou o valor). Fora disso é outra transação (há banco que numera o FITID por arquivo, e a cobrança do mês seguinte pode repetir o FITID e a descrição) e entra sem o FITID.
 - No cartão, crédito (pagamento da fatura ou estorno) fica de fora: o pagamento se registra como transferência da conta que pagou, e o estorno pela própria compra. As compras importadas recebem a fatura pela data.
 - No CSV, a pessoa escolhe as colunas: valor com sinal, ou débito e crédito separados. A opção de inverter o sinal serve para arquivo que traz a saída positiva, como a fatura de cartão de alguns bancos.
 - As transações novas entram efetivadas e num mesmo lote. Desfazer a importação apaga o lote e os estornos ligados a ele; os pendentes que a importação efetivou continuam efetivados.

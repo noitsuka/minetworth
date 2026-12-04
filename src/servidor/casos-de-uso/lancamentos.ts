@@ -364,6 +364,10 @@ export async function definirEfetivado(
   const c = await obterConta(escopo, atual.contaId);
   if (c.cartao) throw new ErroDeNegocio('Compras no cartão são pagas pela fatura.');
   if (atual.efetivado && !efetivado) await exigirSemEstorno(escopo, id);
+  // Pendente, o pagamento devolveria a dívida ao cartão com a fatura ainda paga, e a rotina diária o efetivaria de novo.
+  if (atual.transferenciaId && !efetivado && (await pernasDaTransferencia(escopo, atual.transferenciaId)).entrada.fatura) {
+    throw new ErroDeNegocio('Pagamento de fatura não fica pendente: a data diz se ele já foi feito. Para agendar, mude a data; se não houve pagamento, exclua.');
+  }
 
   const alvo = atual.transferenciaId ? eq(lancamento.transferenciaId, atual.transferenciaId) : eq(lancamento.id, id);
   await tx
@@ -505,10 +509,8 @@ async function editarTransferencia(escopo: Escopo, perna: Lancamento, dados: Edi
   const comum = { descricao: dados.descricao, data: dados.data, efetivado, observacoes: dados.observacoes, atualizadoEm: new Date() };
 
   await tx.update(lancamento).set({ ...comum, contaId: origem.id, valor: -Math.abs(dados.valor) }).where(eq(lancamento.id, saida.id));
-  await tx
-    .update(lancamento)
-    .set({ ...comum, contaId: destino.id, valor: Math.abs(dados.valor), ...(destino.cartao && dados.fatura && { fatura: dados.fatura }) })
-    .where(eq(lancamento.id, entrada.id));
+  // A fatura paga não muda: a edição não abre caminho para pagar uma fatura futura.
+  await tx.update(lancamento).set({ ...comum, contaId: destino.id, valor: Math.abs(dados.valor) }).where(eq(lancamento.id, entrada.id));
 }
 
 // Correções
@@ -579,10 +581,14 @@ export async function estornarLancamento(
   if (original.tipo !== 'despesa' || original.valor >= 0) throw new ErroDeNegocio('Só despesas podem ser estornadas.');
 
   const c = await obterConta(escopo, original.contaId);
-  // Fora do cartão, o estorno entra no saldo na hora; o de uma despesa que ainda não saiu da
-  // conta criaria dinheiro. No cartão, a compra futura já está na fatura e o crédito também.
-  if (!original.efetivado && !c.cartao) {
-    throw new ErroDeNegocio('Essa despesa ainda não foi paga. Para um desconto, corrija o valor; se foi cancelada, exclua.');
+  // O estorno vale na hora: o de uma despesa que ainda não saiu da conta, ou de uma compra no
+  // cartão com data futura, criaria dinheiro. Parcela futura de compra já feita está efetivada.
+  if (!original.efetivado) {
+    throw new ErroDeNegocio(
+      c.cartao
+        ? 'Essa compra ainda não aconteceu. Para um desconto, corrija o valor; se foi cancelada, exclua.'
+        : 'Essa despesa ainda não foi paga. Para um desconto, corrija o valor; se foi cancelada, exclua.',
+    );
   }
   if (dados.valor > -original.valor - (await totalEstornado(escopo, id))) {
     throw new ErroDeNegocio('O estorno não pode passar do valor da compra que ainda não foi estornado.');

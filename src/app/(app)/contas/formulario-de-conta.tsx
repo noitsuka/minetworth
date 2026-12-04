@@ -91,7 +91,9 @@ export function FormularioDeConta({
         defaultValue={anterior('nome') ?? conta?.nome}
         erro={erro('nome')}
       />
+      {/* O select só lê defaultValue ao montar: a chave mantém o tipo escolhido depois de um erro. */}
       <CampoSelecao
+        key={`tipo:${anterior('tipo') ?? ''}`}
         rotulo="Tipo"
         name="tipo"
         defaultValue={anterior('tipo') ?? conta?.tipo ?? 'corrente'}
