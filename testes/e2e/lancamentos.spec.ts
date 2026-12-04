@@ -21,6 +21,8 @@ test('boas-vindas completas, despesa, compra parcelada, edição e exclusão', a
   await expect(page.getByText('Cartão de teste')).toBeVisible();
   await expect(page.getByText('Aluguel, todo dia')).toBeVisible();
   await page.getByRole('button', { name: 'Ir para o painel' }).click();
+  // Espera o redirecionamento da ação: sem isso, ele chega depois e tira a página do formulário.
+  await expect(page).toHaveURL(/\/painel/);
 
   // Despesa paga na conta
   await page.goto('/lancamentos/novo');
@@ -50,8 +52,15 @@ test('boas-vindas completas, despesa, compra parcelada, edição e exclusão', a
   await expect(page.getByRole('status')).toContainText('Alterações salvas.');
   await expect(page.getByText('−R$ 95,50')).toBeVisible();
 
-  // Exclusão com confirmação
+  // Cancelar a exclusão não apaga nada (já houve um Cancelar que disparava a ação).
   await page.getByRole('link', { name: 'Farmácia' }).click();
+  await page.getByRole('button', { name: 'Excluir', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await page.reload();
+  await expect(page.getByLabel('Descrição')).toHaveValue('Farmácia');
+
+  // Exclusão com confirmação
   await page.getByRole('button', { name: 'Excluir', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Excluir' }).click();
   await expect(page.getByRole('link', { name: 'Farmácia' })).toHaveCount(0);

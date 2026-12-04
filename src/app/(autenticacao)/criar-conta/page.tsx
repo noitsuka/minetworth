@@ -1,11 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { obterSessao } from '@/servidor/sessao';
 import estilos from '../autenticacao.module.css';
 import { FormularioDeCadastro } from '../formularios';
 
 export const metadata: Metadata = { title: 'Criar conta' };
 
-export default function PaginaDeCadastro() {
+export default async function PaginaDeCadastro() {
+  // Quem já entrou não precisa desta tela.
+  if (await obterSessao()) redirect('/painel');
   return (
     <section className={estilos.cartao} aria-labelledby="titulo">
       <header>

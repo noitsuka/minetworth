@@ -9,7 +9,16 @@ import { consumirTentativa, ipDaRequisicao } from '@/servidor/limite-de-taxa';
 import { registrarFalha } from '@/servidor/registro';
 import { errosPorCampo, lerFormulario } from '@/servidor/validacao';
 
-export type EstadoDaAutenticacao = { erro?: string; campos?: Record<string, string>; enviadoPara?: string; email?: string } | null;
+/** `email`, `nome`, `termos` e `lembrar` voltam ao formulário depois de uma recusa; senhas não voltam. */
+export type EstadoDaAutenticacao = {
+  erro?: string;
+  campos?: Record<string, string>;
+  enviadoPara?: string;
+  email?: string;
+  nome?: string;
+  termos?: boolean;
+  lembrar?: boolean;
+} | null;
 
 const zEmail = z.email('Informe um e-mail válido.').trim().toLowerCase().max(254);
 const zSenhaNova = z
@@ -18,6 +27,21 @@ const zSenhaNova = z
   .max(128, 'Use no máximo 128 caracteres.');
 
 const MUITAS_TENTATIVAS = 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.';
+
+/** Destino do link de confirmação: a entrada, que pede a senha antes de abrir as boas-vindas. */
+const DEPOIS_DA_CONFIRMACAO = '/entrar?email=confirmado&para=/boas-vindas';
+
+/**
+ * Teto por e-mail no mesmo IP, e um teto por e-mail bem mais alto contra ataque vindo de
+ * muitos IPs. Sem o IP na chave, qualquer pessoa bloquearia a entrada de outra só sabendo o
+ * e-mail. O teto global só conta quem ainda está abaixo do próprio teto por IP.
+ */
+async function dentroDoLimitePorEmail(prefixo: string, email: string, ip: string, limites: { porIp: number; global: number; janela: number }) {
+  return (
+    (await consumirTentativa(`${prefixo}:email:${email}:ip:${ip}`, limites.porIp, limites.janela)) &&
+    (await consumirTentativa(`${prefixo}:email:${email}`, limites.global, limites.janela))
+  );
+}
 
 /** Só caminhos internos: um "para=https://site-falso" não pode virar redirecionamento. */
 function destinoSeguro(para: unknown): string {
@@ -50,25 +74,29 @@ function mensagemDoBetterAuth(erro: unknown): string | null {
 
 export async function entrar(_: EstadoDaAutenticacao, dados: FormData): Promise<EstadoDaAutenticacao> {
   const campos = lerFormulario(dados);
+  const preenchido = { email: campos.email, lembrar: campos.lembrar === 'on' };
   const resultado = z.object({ email: zEmail, senha: z.string().min(1, 'Informe a senha.').max(128) }).safeParse(campos);
-  if (!resultado.success) return { campos: errosPorCampo(resultado.error), email: campos.email };
+  if (!resultado.success) return { campos: errosPorCampo(resultado.error), ...preenchido };
   const { email, senha } = resultado.data;
 
   const ip = await ipDaRequisicao();
-  if (!(await consumirTentativa(`entrar:ip:${ip}`, 30, 15 * 60)) || !(await consumirTentativa(`entrar:email:${email}`, 8, 15 * 60))) {
-    return { erro: MUITAS_TENTATIVAS, email };
+  if (
+    !(await consumirTentativa(`entrar:ip:${ip}`, 30, 15 * 60)) ||
+    !(await dentroDoLimitePorEmail('entrar', email, ip, { porIp: 8, global: 50, janela: 15 * 60 }))
+  ) {
+    return { erro: MUITAS_TENTATIVAS, ...preenchido };
   }
 
   let resposta: unknown;
   try {
     resposta = await autenticacao().api.signInEmail({
-      body: { email, password: senha, rememberMe: campos.lembrar === 'on' },
+      body: { email, password: senha, rememberMe: preenchido.lembrar, callbackURL: DEPOIS_DA_CONFIRMACAO },
       headers: await headers(),
     });
   } catch (erro) {
     const mensagem = mensagemDoBetterAuth(erro);
     if (!mensagem) registrarFalha('autenticacao', erro);
-    return { erro: mensagem ?? 'Não foi possível entrar agora. Tente de novo em instantes.', email };
+    return { erro: mensagem ?? 'Não foi possível entrar agora. Tente de novo em instantes.', ...preenchido };
   }
 
   if (resposta && typeof resposta === 'object' && 'twoFactorRedirect' in resposta) {
@@ -79,6 +107,7 @@ export async function entrar(_: EstadoDaAutenticacao, dados: FormData): Promise<
 
 export async function criarConta(_: EstadoDaAutenticacao, dados: FormData): Promise<EstadoDaAutenticacao> {
   const campos = lerFormulario(dados);
+  const preenchido = { email: campos.email, nome: campos.nome, termos: campos.termos === 'on' };
   const resultado = z
     .object({
       nome: z.string().trim().min(1, 'Informe como quer ser chamado.').max(60, 'Use no máximo 60 caracteres.'),
@@ -87,32 +116,37 @@ export async function criarConta(_: EstadoDaAutenticacao, dados: FormData): Prom
       termos: z.literal('on', 'É preciso aceitar os termos e a política de privacidade.'),
     })
     .safeParse(campos);
-  if (!resultado.success) return { campos: errosPorCampo(resultado.error), email: campos.email };
+  if (!resultado.success) return { campos: errosPorCampo(resultado.error), ...preenchido };
   const { nome, email, senha } = resultado.data;
 
-  if (!(await consumirTentativa(`cadastro:ip:${await ipDaRequisicao()}`, 5, 60 * 60))) return { erro: MUITAS_TENTATIVAS, email };
+  if (!(await consumirTentativa(`cadastro:ip:${await ipDaRequisicao()}`, 5, 60 * 60))) return { erro: MUITAS_TENTATIVAS, ...preenchido };
 
   try {
     await autenticacao().api.signUpEmail({
-      body: { name: nome, email, password: senha, callbackURL: '/boas-vindas' },
+      body: { name: nome, email, password: senha, callbackURL: DEPOIS_DA_CONFIRMACAO },
       headers: await headers(),
     });
   } catch (erro) {
     const mensagem = mensagemDoBetterAuth(erro);
     if (!mensagem) registrarFalha('autenticacao', erro);
-    return { erro: mensagem ?? 'Não foi possível criar a conta agora. Tente de novo em instantes.', email };
+    return { erro: mensagem ?? 'Não foi possível criar a conta agora. Tente de novo em instantes.', ...preenchido };
   }
   // Mesma resposta para e-mail novo ou já cadastrado: quem já tem conta recebe um aviso por e-mail.
   return { enviadoPara: email };
 }
 
 export async function pedirNovaSenha(_: EstadoDaAutenticacao, dados: FormData): Promise<EstadoDaAutenticacao> {
-  const resultado = z.object({ email: zEmail }).safeParse(lerFormulario(dados));
-  if (!resultado.success) return { campos: errosPorCampo(resultado.error) };
+  const campos = lerFormulario(dados);
+  const resultado = z.object({ email: zEmail }).safeParse(campos);
+  if (!resultado.success) return { campos: errosPorCampo(resultado.error), email: campos.email };
   const { email } = resultado.data;
 
-  if (!(await consumirTentativa(`senha:ip:${await ipDaRequisicao()}`, 10, 60 * 60)) || !(await consumirTentativa(`senha:email:${email}`, 3, 60 * 60))) {
-    return { erro: MUITAS_TENTATIVAS };
+  const ip = await ipDaRequisicao();
+  if (
+    !(await consumirTentativa(`senha:ip:${ip}`, 10, 60 * 60)) ||
+    !(await dentroDoLimitePorEmail('senha', email, ip, { porIp: 3, global: 10, janela: 60 * 60 }))
+  ) {
+    return { erro: MUITAS_TENTATIVAS, email };
   }
   try {
     await autenticacao().api.requestPasswordReset({ body: { email, redirectTo: '/redefinir-senha' }, headers: await headers() });

@@ -6,8 +6,11 @@ import { useActionState } from 'react';
 import { Aviso } from '@/componentes/basicos';
 import { Botao } from '@/componentes/botao';
 import { CaixaDeMarcacao, CampoTexto } from '@/componentes/campos';
+import { useFocoNoErro } from '@/componentes/foco-no-erro';
 import { criarConta, entrar, type EstadoDaAutenticacao, pedirNovaSenha, redefinirSenha, verificarCodigo } from './acoes';
 import estilos from './autenticacao.module.css';
+
+const recusado = (estado: EstadoDaAutenticacao) => Boolean(estado?.erro || estado?.campos);
 
 function Enviado({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
@@ -21,8 +24,9 @@ function Enviado({ titulo, children }: { titulo: string; children: React.ReactNo
 
 export function FormularioDeEntrada({ para }: { para?: string }) {
   const [estado, acao, pendente] = useActionState<EstadoDaAutenticacao, FormData>(entrar, null);
+  const formulario = useFocoNoErro(estado, recusado(estado));
   return (
-    <form action={acao} className={estilos.formulario} noValidate>
+    <form ref={formulario} action={acao} className={estilos.formulario} noValidate>
       {estado?.erro && (
         <Aviso tom="alerta" papel="alert">
           {estado.erro}
@@ -32,7 +36,7 @@ export function FormularioDeEntrada({ para }: { para?: string }) {
       <CampoTexto rotulo="E-mail" name="email" type="email" autoComplete="email" defaultValue={estado?.email} erro={estado?.campos?.email} autoFocus />
       <CampoTexto rotulo="Senha" name="senha" type="password" autoComplete="current-password" erro={estado?.campos?.senha} />
       <div className={estilos.linha}>
-        <CaixaDeMarcacao rotulo="Manter conectado" name="lembrar" defaultChecked />
+        <CaixaDeMarcacao rotulo="Manter conectado" name="lembrar" defaultChecked={estado?.lembrar ?? true} />
         <Link href="/recuperar-senha">Esqueci a senha</Link>
       </div>
       <Botao type="submit" largo disabled={pendente}>
@@ -44,6 +48,7 @@ export function FormularioDeEntrada({ para }: { para?: string }) {
 
 export function FormularioDeCadastro() {
   const [estado, acao, pendente] = useActionState<EstadoDaAutenticacao, FormData>(criarConta, null);
+  const formulario = useFocoNoErro(estado, recusado(estado));
   if (estado?.enviadoPara) {
     return (
       <Enviado titulo="Confira seu e-mail">
@@ -52,13 +57,21 @@ export function FormularioDeCadastro() {
     );
   }
   return (
-    <form action={acao} className={estilos.formulario} noValidate>
+    <form ref={formulario} action={acao} className={estilos.formulario} noValidate>
       {estado?.erro && (
         <Aviso tom="alerta" papel="alert">
           {estado.erro}
         </Aviso>
       )}
-      <CampoTexto rotulo="Como quer ser chamado" name="nome" autoComplete="given-name" maxLength={60} erro={estado?.campos?.nome} autoFocus />
+      <CampoTexto
+        rotulo="Como quer ser chamado"
+        name="nome"
+        autoComplete="given-name"
+        maxLength={60}
+        defaultValue={estado?.nome}
+        erro={estado?.campos?.nome}
+        autoFocus
+      />
       <CampoTexto rotulo="E-mail" name="email" type="email" autoComplete="email" defaultValue={estado?.email} erro={estado?.campos?.email} />
       <CampoTexto
         rotulo="Senha"
@@ -72,13 +85,14 @@ export function FormularioDeCadastro() {
       />
       <CaixaDeMarcacao
         name="termos"
+        defaultChecked={estado?.termos}
+        erro={estado?.campos?.termos}
         rotulo={
           <>
             Li e aceito os <Link href="/termos">termos de uso</Link> e a <Link href="/privacidade">política de privacidade</Link>.
           </>
         }
       />
-      {estado?.campos?.termos && <p role="alert" className={estilos.erroDoTermo}>{estado.campos.termos}</p>}
       <Botao type="submit" largo disabled={pendente}>
         {pendente ? 'Criando conta…' : 'Criar conta'}
       </Botao>
@@ -88,6 +102,7 @@ export function FormularioDeCadastro() {
 
 export function FormularioDeRecuperacao() {
   const [estado, acao, pendente] = useActionState<EstadoDaAutenticacao, FormData>(pedirNovaSenha, null);
+  const formulario = useFocoNoErro(estado, recusado(estado));
   if (estado?.enviadoPara) {
     return (
       <Enviado titulo="Confira seu e-mail">
@@ -96,13 +111,13 @@ export function FormularioDeRecuperacao() {
     );
   }
   return (
-    <form action={acao} className={estilos.formulario} noValidate>
+    <form ref={formulario} action={acao} className={estilos.formulario} noValidate>
       {estado?.erro && (
         <Aviso tom="alerta" papel="alert">
           {estado.erro}
         </Aviso>
       )}
-      <CampoTexto rotulo="E-mail da conta" name="email" type="email" autoComplete="email" erro={estado?.campos?.email} autoFocus />
+      <CampoTexto rotulo="E-mail da conta" name="email" type="email" autoComplete="email" defaultValue={estado?.email} erro={estado?.campos?.email} autoFocus />
       <Botao type="submit" largo disabled={pendente}>
         {pendente ? 'Enviando…' : 'Enviar link'}
       </Botao>
@@ -112,8 +127,9 @@ export function FormularioDeRecuperacao() {
 
 export function FormularioDeNovaSenha({ token }: { token: string }) {
   const [estado, acao, pendente] = useActionState<EstadoDaAutenticacao, FormData>(redefinirSenha, null);
+  const formulario = useFocoNoErro(estado, recusado(estado));
   return (
-    <form action={acao} className={estilos.formulario} noValidate>
+    <form ref={formulario} action={acao} className={estilos.formulario} noValidate>
       {estado?.erro && (
         <Aviso tom="alerta" papel="alert">
           {estado.erro} <Link href="/recuperar-senha">Pedir novo link</Link>
@@ -131,8 +147,9 @@ export function FormularioDeNovaSenha({ token }: { token: string }) {
 
 export function FormularioDeVerificacao({ para }: { para?: string }) {
   const [estado, acao, pendente] = useActionState<EstadoDaAutenticacao, FormData>(verificarCodigo, null);
+  const formulario = useFocoNoErro(estado, recusado(estado));
   return (
-    <form action={acao} className={estilos.formulario} noValidate>
+    <form ref={formulario} action={acao} className={estilos.formulario} noValidate>
       {estado?.erro && (
         <Aviso tom="alerta" papel="alert">
           {estado.erro}

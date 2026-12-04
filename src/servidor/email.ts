@@ -13,11 +13,11 @@ export interface Email {
 /**
  * Envia pela API HTTP da Resend quando RESEND_API_KEY existe. Sem a chave, fora de
  * produção, grava o e-mail em .dados/emails para o desenvolvimento e os testes E2E
- * lerem o link de confirmação. Em produção sem a chave, falha: melhor recusar o
- * cadastro do que deixar alguém esperando um e-mail que nunca sai.
+ * lerem o link de confirmação. Em produção sem a chave, falha. O Better Auth envia depois
+ * da resposta (backgroundTasks), então a falha vai para o log em vez de recusar o cadastro.
  */
 export async function enviarEmail(email: Email): Promise<void> {
-  const { RESEND_API_KEY, EMAIL_REMETENTE, NODE_ENV } = ambiente();
+  const { RESEND_API_KEY, EMAIL_REMETENTE, NODE_ENV, EMAIL_EM_ARQUIVO_SO_PARA_TESTES } = ambiente();
 
   if (RESEND_API_KEY) {
     const resposta = await fetch('https://api.resend.com/emails', {
@@ -37,7 +37,7 @@ export async function enviarEmail(email: Email): Promise<void> {
   }
 
   // Os testes E2E rodam o build de produção e leem o link de confirmação do arquivo.
-  if (NODE_ENV === 'production' && process.env.EMAIL_EM_ARQUIVO_SO_PARA_TESTES !== 'sim') {
+  if (NODE_ENV === 'production' && EMAIL_EM_ARQUIVO_SO_PARA_TESTES !== 'sim') {
     throw new Error('RESEND_API_KEY não configurada em produção.');
   }
 
@@ -56,12 +56,12 @@ function montar(para: string, assunto: string, paragrafos: string[], acao?: { ro
   const texto = [...paragrafos, ...(acao ? [`${acao.rotulo}: ${acao.url}`] : []), '', 'MiNetworth'].join('\n\n');
   const corpo = paragrafos.map((p) => `<p style="margin:0 0 16px">${escaparHtml(p)}</p>`).join('');
   const botao = acao
-    ? `<p style="margin:24px 0"><a href="${escaparHtml(acao.url)}" style="background:#1d4b3f;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;display:inline-block">${escaparHtml(acao.rotulo)}</a></p>
-       <p style="margin:0 0 16px;font-size:13px;color:#5b6660">Se o botão não abrir, copie este endereço no navegador:<br>${escaparHtml(acao.url)}</p>`
+    ? `<p style="margin:24px 0"><a href="${escaparHtml(acao.url)}" style="background:#12754e;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;display:inline-block">${escaparHtml(acao.rotulo)}</a></p>
+       <p style="margin:0 0 16px;font-size:13px;color:#4f5b55">Se o botão não abrir, copie este endereço no navegador:<br><span style="word-break:break-all">${escaparHtml(acao.url)}</span></p>`
     : '';
-  const html = `<!doctype html><html lang="pt-BR"><body style="margin:0;padding:32px 16px;background:#f4f3ef;font-family:system-ui,sans-serif;color:#1c2420;line-height:1.5">
+  const html = `<!doctype html><html lang="pt-BR"><body style="margin:0;padding:32px 16px;background:#f4f6f5;font-family:system-ui,sans-serif;color:#131a17;line-height:1.5">
 <div style="max-width:520px;margin:0 auto;background:#fff;border-radius:12px;padding:32px">${corpo}${botao}
-<p style="margin:24px 0 0;font-size:13px;color:#5b6660">MiNetworth</p></div></body></html>`;
+<p style="margin:24px 0 0;font-size:13px;color:#4f5b55">MiNetworth</p></div></body></html>`;
   return { para, assunto, texto, html };
 }
 

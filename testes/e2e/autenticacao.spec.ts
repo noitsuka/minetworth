@@ -1,4 +1,6 @@
-import { cadastrarEEntrar, expect, linkDoEmail, novoEmail, SENHA, test } from './apoio';
+import { Client } from 'pg';
+import { BANCO } from './ambiente';
+import { cadastrarEEntrar, expect, ipDeTeste, linkDoEmail, novoEmail, SENHA, test } from './apoio';
 
 test('área logada sem sessão leva para a entrada e volta depois', async ({ page }) => {
   await page.goto('/lancamentos');
@@ -88,4 +90,48 @@ test('excluir a conta apaga os dados e impede nova entrada', async ({ page }) =>
   await page.getByLabel('Senha', { exact: true }).fill(SENHA);
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page.getByRole('main').getByRole('alert')).toHaveText('E-mail ou senha incorretos.');
+});
+
+test('as rotas HTTP do Better Auth não aceitam POST: só as Server Actions gravam', async ({ request }) => {
+  for (const rota of ['sign-in/email', 'sign-up/email', 'delete-user', 'change-password', 'request-password-reset']) {
+    const resposta = await request.post(`/api/auth/${rota}`, { data: {} });
+    expect(resposta.status(), rota).toBe(405);
+  }
+});
+
+test('senhas erradas de outro IP não bloqueiam a entrada do dono da conta', async ({ page, browser }) => {
+  const email = novoEmail('bloqueio');
+  await cadastrarEEntrar(page, email);
+  await page.context().clearCookies();
+
+  const atacante = await browser.newContext({ extraHTTPHeaders: { 'x-forwarded-for': ipDeTeste() } });
+  const pagina = await atacante.newPage();
+  for (let tentativa = 0; tentativa < 9; tentativa++) {
+    await pagina.goto('/entrar');
+    await pagina.getByLabel('E-mail').fill(email);
+    await pagina.getByLabel('Senha', { exact: true }).fill('senha errada de proposito');
+    await pagina.getByRole('button', { name: 'Entrar' }).click();
+    await expect(pagina.getByRole('main').getByRole('alert')).toHaveText(tentativa < 8 ? 'E-mail ou senha incorretos.' : /Muitas tentativas/);
+  }
+  await atacante.close();
+
+  await page.goto('/entrar');
+  await page.getByLabel('E-mail').fill(email);
+  await page.getByLabel('Senha', { exact: true }).fill(SENHA);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page).toHaveURL(/\/painel/);
+});
+
+test('configurações abre com uma sessão criada há mais de 15 minutos', async ({ page }) => {
+  // A lista de sessões já dependeu de uma API que exige sessão recente e derrubava a tela.
+  const email = novoEmail('sessao-antiga');
+  await cadastrarEEntrar(page, email);
+  const cliente = new Client({ connectionString: BANCO });
+  await cliente.connect();
+  await cliente.query(`update session set created_at = now() - interval '1 hour' where user_id = (select id from "user" where email = $1)`, [email]);
+  await cliente.end();
+
+  const resposta = await page.goto('/configuracoes');
+  expect(resposta?.status()).toBe(200);
+  await expect(page.getByText('Sessões abertas', { exact: true })).toBeVisible();
 });

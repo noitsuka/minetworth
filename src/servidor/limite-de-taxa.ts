@@ -10,19 +10,19 @@ import { ErroDeNegocio } from './erros';
  * Limite de tentativas em janela fixa, guardado no Postgres. Em funções serverless
  * cada instância tem a própria memória, então um contador em memória não limitaria nada.
  *
- * O Better Auth já limita as próprias rotas HTTP (/api/auth/*); este limitador cobre as
- * Server Actions, que chamam a API do Better Auth direto, sem passar por aquelas rotas.
+ * As Server Actions chamam a API do Better Auth direto, sem passar pelo limite dele, que só
+ * vale para as rotas HTTP (/api/auth/*, onde só ficaram os links dos e-mails).
  * As chaves são HMAC de IP e e-mail: o banco guarda contagens, não endereços.
  */
-export async function consumirTentativa(chave: string, limite: number, janelaEmSegundos: number): Promise<boolean> {
+export async function consumirTentativa(chave: string, limite: number, janelaEmSegundos: number, peso = 1): Promise<boolean> {
   const hash = createHmac('sha256', ambiente().BETTER_AUTH_SECRET).update(chave).digest('base64url');
   const { rows } = await banco().execute<{ contagem: number }>(sql`
     insert into limite_de_taxa (chave, contagem, janela_iniciada_em)
-    values (${hash}, 1, now())
+    values (${hash}, ${peso}, now())
     on conflict (chave) do update set
       contagem = case
-        when limite_de_taxa.janela_iniciada_em < now() - make_interval(secs => ${janelaEmSegundos}) then 1
-        else limite_de_taxa.contagem + 1
+        when limite_de_taxa.janela_iniciada_em < now() - make_interval(secs => ${janelaEmSegundos}) then ${peso}
+        else limite_de_taxa.contagem + ${peso}
       end,
       janela_iniciada_em = case
         when limite_de_taxa.janela_iniciada_em < now() - make_interval(secs => ${janelaEmSegundos}) then now()
@@ -40,8 +40,8 @@ export async function consumirTentativa(chave: string, limite: number, janelaEmS
  * Teto de gravações por usuário: 60 por minuto. Uso normal não chega perto; o limite
  * existe para um script com sessão válida não encher o banco nem a conta da hospedagem.
  */
-export async function limitarEscritas(usuarioId: string): Promise<void> {
-  if (!(await consumirTentativa(`escrita:usuario:${usuarioId}`, 60, 60))) {
+export async function limitarEscritas(usuarioId: string, peso = 1): Promise<void> {
+  if (!(await consumirTentativa(`escrita:usuario:${usuarioId}`, 60, 60, peso))) {
     throw new ErroDeNegocio('Muitas gravações seguidas. Espere um minuto e tente de novo.');
   }
 }

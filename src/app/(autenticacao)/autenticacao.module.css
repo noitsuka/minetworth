@@ -11,6 +11,7 @@
   display: flex;
   align-items: center;
   gap: var(--espaco-2);
+  min-height: var(--alvo-minimo);
   font-size: 1.25rem;
   font-weight: 800;
   letter-spacing: -0.02em;
@@ -53,6 +54,11 @@
   gap: var(--espaco-4);
 }
 
+/* Abaixo do h1 do cartão. */
+.formulario h2 {
+  font-size: var(--tamanho-medio);
+}
+
 .linha {
   display: flex;
   justify-content: space-between;
@@ -60,6 +66,12 @@
   gap: var(--espaco-3);
   flex-wrap: wrap;
   font-size: var(--tamanho-pequeno);
+}
+
+.linha a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-minimo);
 }
 
 .rodape {
@@ -79,10 +91,4 @@
   width: 32px;
   height: 32px;
   color: var(--marca);
-}
-
-.erroDoTermo {
-  color: var(--alerta);
-  font-size: var(--tamanho-pequeno);
-  font-weight: 600;
 }

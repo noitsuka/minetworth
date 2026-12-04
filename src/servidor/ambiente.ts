@@ -9,6 +9,12 @@ const esquema = z.object({
   /** Sem chave, os e-mails são gravados em .dados/emails (só fora de produção). */
   RESEND_API_KEY: z.string().min(1).optional(),
   EMAIL_REMETENTE: z.string().min(3).default('MiNetworth <nao-responda@minetworth.localhost>'),
+  /** Só no E2E: build de produção gravando os e-mails em arquivo. */
+  EMAIL_EM_ARQUIVO_SO_PARA_TESTES: z.literal('sim').optional(),
+}).refine((v) => v.NODE_ENV !== 'production' || v.RESEND_API_KEY || v.EMAIL_EM_ARQUIVO_SO_PARA_TESTES, {
+  // O envio roda em segundo plano: sem a chave, o cadastro pareceria funcionar e nenhum e-mail sairia.
+  message: 'RESEND_API_KEY é obrigatória em produção.',
+  path: ['RESEND_API_KEY'],
 });
 
 export type Ambiente = z.infer<typeof esquema>;

@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test as testeBase, expect, type Page } from '@playwright/test';
 
@@ -35,7 +35,8 @@ export function novoEmail(prefixo: string): string {
 export async function linkDoEmail(para: string, assunto: RegExp): Promise<string> {
   const pasta = path.join(process.cwd(), '.dados', 'emails');
   for (let tentativa = 0; tentativa < 20; tentativa++) {
-    const arquivos = readdirSync(pasta)
+    // O e-mail sai depois da resposta: no primeiro envio a pasta pode ainda não existir.
+    const arquivos = (existsSync(pasta) ? readdirSync(pasta) : [])
       .filter((a) => a.includes(para.replace(/[^a-z0-9@._-]/gi, '_')))
       .sort()
       .reverse();
@@ -51,7 +52,10 @@ export async function linkDoEmail(para: string, assunto: RegExp): Promise<string
   throw new Error(`Nenhum e-mail "${assunto}" para ${para}.`);
 }
 
-/** Cadastro completo: formulário, confirmação por e-mail e boas-vindas até o painel. */
+/**
+ * Cadastro completo: formulário, confirmação por e-mail, entrada com a senha e boas-vindas
+ * até o painel. O link de confirmação não abre sessão: quem o abre ainda precisa da senha.
+ */
 export async function cadastrarEEntrar(pagina: Page, email: string, opcoes: { pularBoasVindas?: boolean } = {}) {
   await pagina.goto('/criar-conta');
   await pagina.getByLabel('Como quer ser chamado').fill('Pessoa de teste');
@@ -62,6 +66,12 @@ export async function cadastrarEEntrar(pagina: Page, email: string, opcoes: { pu
   await expect(pagina.getByRole('heading', { name: 'Confira seu e-mail' })).toBeVisible();
 
   await pagina.goto(await linkDoEmail(email, /Confirme seu e-mail/));
+  await expect(pagina).toHaveURL(/\/entrar\?/);
+  await expect(pagina.getByText('E-mail confirmado. Entre com sua senha para começar.')).toBeVisible();
+  expect((await pagina.context().cookies()).some((c) => c.name.endsWith('session_token'))).toBe(false);
+  await pagina.getByLabel('E-mail').fill(email);
+  await pagina.getByLabel('Senha', { exact: true }).fill(SENHA);
+  await pagina.getByRole('button', { name: 'Entrar' }).click();
   await expect(pagina).toHaveURL(/\/boas-vindas/);
 
   await pagina.getByLabel('Saldo de hoje').fill('2.500,00');

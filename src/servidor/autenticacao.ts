@@ -3,11 +3,13 @@ import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { nextCookies } from 'better-auth/next-js';
 import { haveIBeenPwned, twoFactor } from 'better-auth/plugins';
+import { waitUntil } from '@vercel/functions';
 import { ambiente } from './ambiente';
 import { banco } from './banco/cliente';
 import * as esquema from './banco/esquema';
 import { prepararNovoUsuario } from './casos-de-uso/novo-usuario';
 import { emailDeCadastroRepetido, emailDeConfirmacao, emailDeRedefinicao, enviarEmail } from './email';
+import { registrarFalha } from './registro';
 import { gerarHashDeSenha, verificarSenha } from './senha';
 
 const MINUTO = 60;
@@ -52,7 +54,9 @@ function criarAutenticacao() {
     emailVerification: {
       sendOnSignUp: true,
       sendOnSignIn: true,
-      autoSignInAfterVerification: true,
+      // Quem abre o link não prova que sabe a senha: com sessão automática, um cadastro feito
+      // por outra pessoa com o e-mail da vítima viraria uma conta que as duas usam.
+      autoSignInAfterVerification: false,
       expiresIn: DIA,
       sendVerificationEmail: async ({ user, url }) => {
         await enviarEmail(emailDeConfirmacao(user.email, user.name, url));
@@ -64,20 +68,13 @@ function criarAutenticacao() {
       // Trocar senha, desativar 2FA e excluir a conta exigem login recente.
       freshAge: 15 * MINUTO,
     },
+    // Só os links dos e-mails (GET) chegam pela rota HTTP; os formulários são Server Actions,
+    // limitadas em limite-de-taxa.ts.
     rateLimit: {
       enabled: true,
       storage: 'database',
       window: MINUTO,
       max: 60,
-      customRules: {
-        '/sign-in/email': { window: MINUTO, max: 5 },
-        '/sign-up/email': { window: HORA, max: 5 },
-        '/request-password-reset': { window: HORA, max: 5 },
-        '/reset-password': { window: HORA, max: 10 },
-        '/send-verification-email': { window: HORA, max: 5 },
-        '/two-factor/verify-totp': { window: MINUTO, max: 5 },
-        '/two-factor/verify-backup-code': { window: MINUTO, max: 5 },
-      },
     },
     user: {
       deleteUser: { enabled: true },
@@ -94,6 +91,18 @@ function criarAutenticacao() {
     advanced: {
       cookiePrefix: 'minetworth',
       useSecureCookies: env.NODE_ENV === 'production',
+      // O e-mail sai depois da resposta: esperar a Resend só quando a conta existe revelaria,
+      // pelo tempo, quem tem conta no pedido de nova senha.
+      backgroundTasks: { handler: waitUntil },
+    },
+    // O logger padrão imprime o erro inteiro, e o do Drizzle traz os parâmetros da consulta
+    // (token de redefinição, e-mail, nome).
+    logger: {
+      log: (nivel, mensagem, ...detalhes) => {
+        // String(): há chamadas do Better Auth que passam o próprio erro como mensagem.
+        console.error(`[better-auth] ${nivel}: ${String(mensagem).split('\nparams:')[0]}`);
+        for (const detalhe of detalhes) if (detalhe instanceof Error) registrarFalha('better-auth', detalhe);
+      },
     },
     plugins: [
       twoFactor({ issuer: 'MiNetworth' }),
