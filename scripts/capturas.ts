@@ -48,14 +48,18 @@ const telas: { nome: string; preparar: (p: Page) => Promise<void> }[] = [
       await p.getByRole('button', { name: 'Compra parcelada' }).click();
       await p.getByLabel('Valor total').fill('3.600,00');
       await p.getByLabel('Descrição').fill('Notebook');
-      await p.locator('#titulo-do-simulador').scrollIntoViewIfNeeded();
-      await p.evaluate(() => window.scrollBy(0, -24));
+      // O simulador no topo da imagem, sem pedaço do gráfico de cima.
+      await p.evaluate(() => {
+        const secao = document.getElementById('titulo-do-simulador')?.closest('section');
+        if (secao) window.scrollTo(0, secao.getBoundingClientRect().top + window.scrollY - 24);
+      });
     },
   },
   { nome: 'calendario', preparar: (p) => p.goto(`${base}/calendario`).then(() => undefined) },
 ];
 
-const navegador = await chromium.launch();
+// O campo de data segue o idioma do navegador, não o da página: sem isto sai 12/04/2026.
+const navegador = await chromium.launch({ args: ['--lang=pt-BR'] });
 for (const tema of ['claro', 'escuro'] as const) {
   const contexto = await navegador.newContext({ viewport: { width: largura, height: altura }, colorScheme: tema === 'claro' ? 'light' : 'dark', locale: 'pt-BR' });
   const pagina = await contexto.newPage();
