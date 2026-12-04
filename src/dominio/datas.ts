@@ -147,6 +147,12 @@ export function formatarData(data: string, estilo: EstiloDeData = 'curta'): stri
   return formatos[estilo].format(new Date(Date.UTC(ano, mes - 1, dia))).replace(/\.$/, '');
 }
 
+/** Data curta das listas: "3 de dez" no ano de hoje, "3 de dez de 2027" fora dele. */
+export function formatarDataCurta(data: string, hoje: string): string {
+  const ano = data.slice(0, 4);
+  return ano === hoje.slice(0, 4) ? formatarData(data, 'diaMes') : `${formatarData(data, 'diaMes')} de ${ano}`;
+}
+
 export function formatarMes(mes: string, estilo: 'mes' | 'mesCurto' | 'nomeDoMes' = 'mes'): string {
   return formatarData(primeiroDiaDoMes(mes), estilo);
 }

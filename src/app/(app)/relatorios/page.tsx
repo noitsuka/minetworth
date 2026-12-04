@@ -88,10 +88,10 @@ export default async function PaginaDeRelatorios({ searchParams }: { searchParam
             <GraficoDeColunas
               rotulo={`Receitas e despesas por mês, ${filtros.regime === 'caixa' ? 'pelo que saiu da conta' : 'pela data da compra'}, de ${intervalo}`}
               meses={meses}
-              // Séries fora da paleta das categorias, que aparecem logo abaixo: despesas em tinta, e as partes delas em tons dessa tinta.
+              // Despesas em cinza, sem cor como as saídas no resto do app e longe das cores das categorias logo abaixo; o nome e o total na legenda dizem qual é qual.
               series={[
                 { nome: 'Receitas', cor: 'var(--entrada)', valores: receitas },
-                { nome: 'Despesas', cor: 'var(--texto)', valores: despesas },
+                { nome: 'Despesas', cor: 'var(--borda-controle)', valores: despesas },
               ]}
               oculto={oculto}
               extras={
@@ -184,9 +184,10 @@ export default async function PaginaDeRelatorios({ searchParams }: { searchParam
             <GraficoDeColunas
               rotulo={`Contas fixas, parcelas e gastos avulsos por mês, de ${intervalo}`}
               meses={meses}
+              // Do mais fixo ao mais avulso, do cinza mais forte ao mais fraco, sem passar do tom do texto terciário no escuro; o meio é a mistura dos vizinhos.
               series={[
-                { nome: 'Contas fixas e assinaturas', cor: 'var(--texto)', valores: d.fixos.map((m) => m.recorrentes) },
-                { nome: 'Parcelas', cor: 'var(--texto-secundario)', valores: d.fixos.map((m) => m.parceladas) },
+                { nome: 'Contas fixas e assinaturas', cor: 'var(--texto-terciario)', valores: d.fixos.map((m) => m.recorrentes) },
+                { nome: 'Parcelas', cor: 'color-mix(in oklab, var(--texto-terciario), var(--borda-controle))', valores: d.fixos.map((m) => m.parceladas) },
                 { nome: 'Gastos avulsos', cor: 'var(--borda-controle)', valores: d.fixos.map((m) => m.avulsas) },
               ]}
               empilhado

@@ -1,5 +1,5 @@
 import { textoDoValor } from '@/componentes/valor';
-import { adicionarDias, ehDataValida, formatarData } from '@/dominio/datas';
+import { adicionarDias, ehDataValida, formatarDataCurta } from '@/dominio/datas';
 import { distribuirParcelas, ehValorValido } from '@/dominio/dinheiro';
 import type { Movimento } from '@/dominio/projecao';
 import type { CartaoSimulado, Hipotese, RecorrenciaSimulada, ResultadoDaSimulacao } from '@/dominio/simulacao';
@@ -79,17 +79,11 @@ export type Montagem = { ok: true; hipotese: Hipotese } | { ok: false; campo: Ca
 
 const falha = (campo: Campo, mensagem: string): Montagem => ({ ok: false, campo, mensagem });
 
-/** "6 de dez" no ano de hoje e "10 de jan de 2027" fora dele: o formato das datas na projeção. */
-export function dataCurta(data: string, hoje: string): string {
-  const texto = formatarData(data, 'diaMes');
-  return data.slice(0, 4) === hoje.slice(0, 4) ? texto : `${texto} de ${data.slice(0, 4)}`;
-}
-
 /** "hoje" ou "em 6 de dez". */
-export const emQuando = (data: string, hoje: string) => (data === hoje ? 'hoje' : `em ${dataCurta(data, hoje)}`);
+export const emQuando = (data: string, hoje: string) => (data === hoje ? 'hoje' : `em ${formatarDataCurta(data, hoje)}`);
 
 const noPeriodo = (data: string, { hoje, ate }: DadosDoSimulador) => ehDataValida(data) && data >= hoje && data <= ate;
-const mensagemDoPeriodo = ({ hoje, ate }: DadosDoSimulador) => `Escolha uma data entre hoje e ${dataCurta(ate, hoje)}.`;
+const mensagemDoPeriodo = ({ hoje, ate }: DadosDoSimulador) => `Escolha uma data entre hoje e ${formatarDataCurta(ate, hoje)}.`;
 
 function valorPositivo(valor: number | null): number | Montagem {
   if (valor === null) return falha('valor', 'Informe o valor.');
@@ -131,7 +125,7 @@ export function montarHipotese(r: Rascunho, dados: DadosDoSimulador): Montagem {
       if (!movimento) return falha('movimentoId', 'Escolha um recebimento.');
       const minimo = primeiraDataParaAdiar(movimento, hoje);
       if (!ehDataValida(r.novaData) || r.novaData < minimo) {
-        return falha('novaData', `Escolha uma data a partir de ${dataCurta(minimo, hoje)}.`);
+        return falha('novaData', `Escolha uma data a partir de ${formatarDataCurta(minimo, hoje)}.`);
       }
       return { ok: true, hipotese: { tipo: r.tipo, movimentoId: movimento.id, novaData: r.novaData } };
     }
@@ -168,7 +162,7 @@ export const textoDasIncompletas = (quantidade: number) =>
 /** Frase do resultado para leitores de tela, sem valores quando a pessoa escolheu ocultá-los. */
 export function resumoDoResultado({ base, cenario, diferenca }: ResultadoDaSimulacao, oculto: boolean, incompletas: number): string {
   const { hoje } = base;
-  const fim = dataCurta(cenario.ate, hoje);
+  const fim = formatarDataCurta(cenario.ate, hoje);
   const frases = oculto
     ? [`Com as hipóteses, o saldo em ${fim} fica ${diferenca === 0 ? 'igual' : diferenca > 0 ? 'maior' : 'menor'}.`]
     : [

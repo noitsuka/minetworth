@@ -6,6 +6,7 @@ import { Botao } from '@/componentes/botao';
 import { SimboloDaMarca } from '@/componentes/marca';
 import { Valor } from '@/componentes/valor';
 import { ehContaDoDiaADia } from '@/dominio/contas';
+import { descreverFrequencia } from '@/dominio/recorrencia';
 import { type ContaComSaldo, listarContas } from '@/servidor/casos-de-uso/contas';
 import { listarRecorrencias, type ResumoDaRecorrencia } from '@/servidor/casos-de-uso/recorrencias';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
@@ -57,7 +58,7 @@ function LinhaDaSerie({ serie }: { serie: ResumoDaRecorrencia }) {
   return (
     <li>
       <span>
-        {serie.descricao}, todo dia {Number(serie.inicio.slice(8))}
+        {serie.descricao}, {descreverFrequencia(serie)}
       </span>
       <Valor centavos={serie.tipo === 'despesa' ? -serie.valor : serie.valor} sinal="sempre" colorir />
     </li>
@@ -128,7 +129,7 @@ export default async function PaginaDeBoasVindas({ searchParams }: Props) {
         {passo === 1 && <PassoDaConta />}
         {passo === 2 && <PassoDaRenda contas={contasSimples} />}
         {passo === 3 && <PassoDasContasFixas contas={contasSimples} />}
-        {passo === 4 && <PassoDoCartao />}
+        {passo === 4 && <PassoDoCartao hoje={contexto.hoje} />}
         {passo === 5 && (
           <form action={concluir} className={estilos.formulario}>
             <ul className={estilos.resumo}>

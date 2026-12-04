@@ -8,6 +8,7 @@ import { CampoTexto, CampoValor } from '@/componentes/campos';
 import { Folha, MenuDeAcoes } from '@/componentes/dialogo';
 import estilosDoDialogo from '@/componentes/dialogo.module.css';
 import { useFocoNoErro } from '@/componentes/foco-no-erro';
+import { textoDoValor } from '@/componentes/valor';
 import estilos from '../../contas/contas.module.css';
 import { lerRetorno } from '../../contas/formulario-de-conta';
 import type { EstadoDoFormulario } from '../../resultado';
@@ -15,13 +16,14 @@ import { cancelarParcelas, estornarCompra } from '../acoes';
 
 /** Menu de uma compra da fatura: editar, estornar (total ou parcial) e cancelar as parcelas futuras. */
 export function AcoesDaCompra({
-  compra: { id, descricao, valor, parcelamentoId },
+  compra: { id, descricao, aEstornar, parcelamentoId },
   cartaoId,
   fatura,
   hoje,
   editar,
 }: {
-  compra: { id: string; descricao: string; valor: number; parcelamentoId: string | null };
+  /** `aEstornar`: o valor da compra menos os estornos já registrados. */
+  compra: { id: string; descricao: string; aEstornar: number; parcelamentoId: string | null };
   cartaoId: string;
   fatura: string;
   hoje: string;
@@ -56,10 +58,12 @@ export function AcoesDaCompra({
           <Pencil aria-hidden />
           Editar compra
         </Link>
-        <button type="button" onClick={() => setAberta('estorno')}>
-          <Undo2 aria-hidden />
-          Estornar
-        </button>
+        {aEstornar > 0 && (
+          <button type="button" onClick={() => setAberta('estorno')}>
+            <Undo2 aria-hidden />
+            Estornar
+          </button>
+        )}
         {parcelamentoId && (
           <button type="button" className={estilosDoDialogo.perigoso} onClick={() => setAberta('cancelamento')}>
             <CalendarX2 aria-hidden />
@@ -82,9 +86,9 @@ export function AcoesDaCompra({
               <CampoValor
                 rotulo="Valor estornado"
                 name="valor"
-                valorInicial={-valor}
+                valorInicial={aEstornar}
                 erro={estorno.erro('valor')}
-                ajuda="Pode ser parcial, até o valor da compra."
+                ajuda={`Pode ser parcial, até ${textoDoValor(aEstornar)}.`}
               />
               <CampoTexto rotulo="Data do estorno" name="data" type="date" defaultValue={estorno.anterior('data') ?? hoje} erro={estorno.erro('data')} />
               <div className={estilosDoDialogo.acoes}>

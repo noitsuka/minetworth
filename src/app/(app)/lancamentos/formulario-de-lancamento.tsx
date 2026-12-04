@@ -8,7 +8,7 @@ import { useFocoNoErro } from '@/componentes/foco-no-erro';
 import { textoDoValor } from '@/componentes/valor';
 import { type CicloDoCartao, datasDaFatura, faturaDaCompra } from '@/dominio/cartao';
 import { FORMAS_DE_PAGAMENTO, ROTULOS_DAS_FORMAS } from '@/dominio/contas';
-import { adicionarDias, adicionarMeses, formatarData, formatarMes, mesDaData } from '@/dominio/datas';
+import { adicionarDias, adicionarMeses, formatarDataCurta, formatarMes, mesDaData } from '@/dominio/datas';
 import { distribuirParcelas } from '@/dominio/dinheiro';
 import { FREQUENCIAS, LISTA_DE_FREQUENCIAS } from '@/dominio/recorrencia';
 import type { EstadoDoFormulario } from '../resultado';
@@ -108,11 +108,7 @@ export function FormularioDeLancamento({
   const origemPadrao = contas.find((c) => !c.ciclo)?.id;
   const efetivadoPadrao = (padrao: boolean) => (anterior && anterior.data === data ? anterior.efetivado === 'on' : padrao);
   const valorDasParcelas = valorDigitado && parcelas > 1 ? distribuirParcelas(valorDigitado, parcelas) : null;
-  // "10 de jan", e com o ano só quando não é o corrente.
-  const vencimento = (fatura: string) => {
-    const dia = datasDaFatura(conta!.ciclo!, fatura).vencimento;
-    return `${formatarData(dia, 'diaMes')}${dia.slice(0, 4) === hoje.slice(0, 4) ? '' : ` de ${dia.slice(0, 4)}`}`;
-  };
+  const vencimento = (fatura: string) => formatarDataCurta(datasDaFatura(conta!.ciclo!, fatura).vencimento, hoje);
 
   const rotuloDoBotao = edicao
     ? 'Salvar alterações'

@@ -104,7 +104,7 @@ export default async function PaginaDoLancamento({ params, searchParams }: Props
         />
 
         <div className={estilos.acoesDoLancamento}>
-          {(l.tipo === 'receita' || l.tipo === 'despesa') && (
+          {(l.tipo === 'receita' || l.tipo === 'despesa') && !l.estornoDeId && (
             <AcaoComErro acao={duplicar} campos={{ id: l.id }}>
               <Botao type="submit" variante="secundario" pequeno>
                 <Copy aria-hidden />

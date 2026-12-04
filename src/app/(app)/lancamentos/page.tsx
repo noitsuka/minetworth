@@ -208,7 +208,7 @@ export default async function PaginaDeLancamentos({ searchParams }: { searchPara
                             <button type="submit">{l.efetivado ? 'Marcar como pendente' : l.valor > 0 ? 'Marcar como recebido' : 'Marcar como pago'}</button>
                           </AcaoComErro>
                         )}
-                        {(l.tipo === 'receita' || l.tipo === 'despesa') && (
+                        {(l.tipo === 'receita' || l.tipo === 'despesa') && !l.estornoDeId && (
                           <AcaoComErro acao={duplicar} campos={{ id: l.id }}>
                             <button type="submit">
                               <Copy aria-hidden /> Duplicar para hoje

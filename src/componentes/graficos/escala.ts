@@ -15,12 +15,14 @@ export function marcasDoEixo(minimo: number, maximo: number, quantidade = 4): { 
   return { inicio, fim, marcas };
 }
 
-/** Valor compacto para eixo: R$ 1,2 mil; R$ 35 mil. */
+/** Valor compacto para eixo: R$ 1,2 mil; R$ 35 mil; −R$ 5 mil, com o sinal de menos das outras cifras. */
 export function rotuloCompacto(centavos: number): string {
   return new Intl.NumberFormat('pt-BR', {
     style: 'currency',
     currency: 'BRL',
     notation: 'compact',
     maximumFractionDigits: 1,
-  }).format(centavos / 100);
+  })
+    .format(centavos / 100)
+    .replace('-', '−');
 }

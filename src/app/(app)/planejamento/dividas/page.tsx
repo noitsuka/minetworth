@@ -3,13 +3,14 @@ import type { Metadata } from 'next';
 import { Etiqueta, Secao, Vazio } from '@/componentes/basicos';
 import { Botao } from '@/componentes/botao';
 import { Valor } from '@/componentes/valor';
+import { formatarDataCurta } from '@/dominio/datas';
 import { listarContas } from '@/servidor/casos-de-uso/contas';
 import { type DividaResumida, listarDividas } from '@/servidor/casos-de-uso/dividas';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { ConfirmacaoComErro } from '../../contas/confirmacao-com-erro';
-import { marcarComoEfetivado } from '../../lancamentos/acoes-rapidas';
+import { AcaoComErro } from '../../lancamentos/acao-com-erro';
+import { alternarEfetivado } from '../../lancamentos/acoes-rapidas';
 import { excluirDivida } from '../acoes';
-import { dataNoAno } from '../datas';
 import { DialogoDeNovaDivida, DialogoDePagamento, DialogoDeQuitacao, DialogoDeSaldo } from '../formularios';
 import estilos from '../planejamento.module.css';
 
@@ -176,7 +177,7 @@ function CartaoDeDivida({ divida: d, contas, hoje, oculto }: { divida: DividaRes
           <div>
             <dt>Próxima parcela</dt>
             <dd>
-              <Valor centavos={proxima.valor} oculto={oculto} /> em {dataNoAno(proxima.data, hoje)}
+              <Valor centavos={proxima.valor} oculto={oculto} /> em {formatarDataCurta(proxima.data, hoje)}
             </dd>
             {proxima.data < hoje && (
               <dd>
@@ -186,20 +187,19 @@ function CartaoDeDivida({ divida: d, contas, hoje, oculto }: { divida: DividaRes
               </dd>
             )}
             <dd>
-              <form action={marcarComoEfetivado}>
-                <input type="hidden" name="id" value={proxima.id} />
+              <AcaoComErro acao={alternarEfetivado} campos={{ id: proxima.id, efetivado: 'sim' }}>
                 <Botao type="submit" variante="secundario" pequeno>
                   <Check aria-hidden />
                   Paguei<span className="so-leitor"> a parcela de {d.credor}</span>
                 </Botao>
-              </form>
+              </AcaoComErro>
             </dd>
           </div>
         )}
         {r.previsaoDeQuitacao && (
           <div>
             <dt>Quitação prevista</dt>
-            <dd>{dataNoAno(r.previsaoDeQuitacao, hoje)}</dd>
+            <dd>{formatarDataCurta(r.previsaoDeQuitacao, hoje)}</dd>
             <dd className={estilos.detalhe}>na última parcela</dd>
           </div>
         )}
@@ -278,9 +278,9 @@ function OrigemDoSaldo({ divida: d, hoje, oculto }: { divida: DividaResumida; ho
   const r = d.resumo;
   switch (r.origemDoSaldo) {
     case 'quitada':
-      return <>Quitada em {d.quitadaEm && dataNoAno(d.quitadaEm, hoje)}.</>;
+      return <>Quitada em {d.quitadaEm && formatarDataCurta(d.quitadaEm, hoje)}.</>;
     case 'informado': {
-      const quando = d.saldoInformadoEm && dataNoAno(d.saldoInformadoEm, hoje);
+      const quando = d.saldoInformadoEm && formatarDataCurta(d.saldoInformadoEm, hoje);
       const pagosDepois = (d.saldoInformado ?? 0) - r.saldoDevedor;
       if (r.saldoDevedor === 0) return <>O credor informou um saldo em {quando}, já coberto pelos pagamentos feitos depois.</>;
       return (

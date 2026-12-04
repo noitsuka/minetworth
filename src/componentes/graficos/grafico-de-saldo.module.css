@@ -33,6 +33,14 @@
   white-space: nowrap;
 }
 
+.eixoY .medida {
+  position: static;
+  display: block;
+  height: 0;
+  translate: none;
+  visibility: hidden;
+}
+
 .plano {
   position: relative;
   grid-row: 1;

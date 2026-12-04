@@ -1,11 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import { Aviso } from '@/componentes/basicos';
 import { Botao } from '@/componentes/botao';
 import { CaixaDeMarcacao, CampoSelecao, CampoTexto, CampoValor } from '@/componentes/campos';
 import { useFocoNoErro } from '@/componentes/foco-no-erro';
+import { textosDoValorInicial } from '../(app)/cartoes/formulario-de-cartao';
 import type { EstadoDoFormulario } from '../(app)/resultado';
 import { salvarCartao, salvarContaPrincipal, salvarContasFixas, salvarRenda } from './acoes';
 import estilos from './boas-vindas.module.css';
@@ -156,8 +157,11 @@ export function PassoDasContasFixas({ contas }: { contas: ContaSimples[] }) {
   );
 }
 
-export function PassoDoCartao() {
+export function PassoDoCartao({ hoje }: { hoje: string }) {
   const { estado, enviar, pendente, ref, valor, erro } = usePasso(salvarCartao);
+  const [diaFechamento, setDiaFechamento] = useState('');
+  const [diaVencimento, setDiaVencimento] = useState('');
+  const valorInicial = textosDoValorInicial(diaFechamento, diaVencimento, hoje);
   return (
     <form ref={ref} action={enviar} className={estilos.formulario} noValidate>
       <Erro estado={estado} />
@@ -172,6 +176,7 @@ export function PassoDoCartao() {
           max={31}
           inputMode="numeric"
           defaultValue={valor('diaFechamento')}
+          onChange={(e) => setDiaFechamento(e.target.value)}
           erro={erro('diaFechamento')}
           ajuda="Aparece no app do banco. Compras a partir dele vão para a fatura seguinte."
         />
@@ -183,10 +188,11 @@ export function PassoDoCartao() {
           max={31}
           inputMode="numeric"
           defaultValue={valor('diaVencimento')}
+          onChange={(e) => setDiaVencimento(e.target.value)}
           erro={erro('diaVencimento')}
         />
       </div>
-      <CampoValor rotulo="Valor já na fatura aberta" name="faturaAtual" opcional erro={erro('faturaAtual')} />
+      <CampoValor rotulo={valorInicial.rotulo} name="faturaAtual" opcional erro={erro('faturaAtual')} ajuda={valorInicial.ajuda} />
       <Rodape pular="/boas-vindas?passo=5" pendente={pendente} rotulo="Adicionar cartão" />
     </form>
   );

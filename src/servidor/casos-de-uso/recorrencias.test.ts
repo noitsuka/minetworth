@@ -71,3 +71,48 @@ describe('dia preferido da série', () => {
     ).rejects.toThrow(/dia/);
   });
 });
+
+describe('próximas datas', () => {
+  it('seguem as ocorrências pendentes, movidas ou puladas, e só depois delas a regra', async () => {
+    const hoje = '2026-12-03';
+    const usuarioId = await criarUsuarioDeTeste(banco, 'proximas-datas');
+    const como = comoUsuario(banco, usuarioId);
+    await como(hoje, (e) => garantirDadosIniciais(e.tx, usuarioId));
+    const contaId = await como(hoje, (e) => criarConta(e, { nome: 'Corrente', tipo: 'corrente', cor: 'azul', saldoInicial: 0 }));
+    const categoriaId = (await como(hoje, (e) => categoriaPeloNome(e, 'Moradia', 'despesa')))!;
+    const criar = (descricao: string, frequencia: DadosDaRecorrencia['frequencia'], inicio: string) =>
+      como(hoje, (e) =>
+        criarRecorrencia(e, {
+          tipo: 'despesa',
+          descricao,
+          valor: 100000,
+          contaId,
+          categoriaId,
+          formaDePagamento: 'boleto',
+          frequencia,
+          inicio,
+          fim: null,
+          observacoes: null,
+          primeiraJaEfetivada: false,
+        }),
+      );
+    const aluguel = await criar('Aluguel', 'mensal', '2026-12-10');
+    const ipva = await criar('IPVA', 'anual', '2027-01-20');
+    const seguro = await criar('Seguro', 'anual', '2027-03-20');
+    const ocorrencia = (serieId: string, dataPrevista: string) => and(eq(lancamento.recorrenciaId, serieId), eq(lancamento.dataPrevista, dataPrevista));
+
+    // Aluguel de dezembro movido para o dia 8 e o de janeiro pulado; IPVA de 2027 pulado; seguro de 2027 movido para o dia 15.
+    await como(hoje, async (e) => {
+      await e.tx.update(lancamento).set({ data: '2026-12-08' }).where(ocorrencia(aluguel, '2026-12-10'));
+      await e.tx.delete(lancamento).where(ocorrencia(aluguel, '2027-01-10'));
+      await e.tx.delete(lancamento).where(ocorrencia(ipva, '2027-01-20'));
+      await e.tx.update(lancamento).set({ data: '2027-03-15' }).where(ocorrencia(seguro, '2027-03-20'));
+    });
+
+    const series = await como(hoje, (e) => listarRecorrencias(e));
+    const proximas = (id: string) => series.find((s) => s.id === id);
+    expect(proximas(aluguel)).toMatchObject({ proximaData: '2026-12-08', proximasDatas: ['2026-12-08', '2027-02-10', '2027-03-10'] });
+    expect(proximas(ipva)).toMatchObject({ proximaData: '2028-01-20', proximasDatas: ['2028-01-20', '2029-01-20', '2030-01-20'] });
+    expect(proximas(seguro)).toMatchObject({ proximaData: '2027-03-15', proximasDatas: ['2027-03-15', '2028-03-20', '2029-03-20'] });
+  });
+});

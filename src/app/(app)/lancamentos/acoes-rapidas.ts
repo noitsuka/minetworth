@@ -14,11 +14,6 @@ async function definir(dados: FormData, efetivado: boolean): Promise<void> {
   revalidatePath('/', 'layout');
 }
 
-/** Botão "Pagar"/"Recebi" das listas: marca o lançamento como efetivado na data de hoje. */
-export async function marcarComoEfetivado(dados: FormData): Promise<void> {
-  await definir(dados, true);
-}
-
 /** Menu da linha em Lançamentos: marca como pago ou como pendente. Se a regra recusar, o motivo volta para a tela. */
 export async function alternarEfetivado(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
   try {

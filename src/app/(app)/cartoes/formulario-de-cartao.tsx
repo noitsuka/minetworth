@@ -7,12 +7,11 @@ import { CampoTexto, CampoValor } from '@/componentes/campos';
 import { Dialogo } from '@/componentes/dialogo';
 import { useFocoNoErro } from '@/componentes/foco-no-erro';
 import { cicloEhValido, datasDaFatura, faturaAtual, faturaDoSaldoInicial } from '@/dominio/cartao';
-import { formatarMes, mesDaData } from '@/dominio/datas';
+import { formatarDataCurta, formatarMes, mesDaData } from '@/dominio/datas';
 import estilos from '../contas/contas.module.css';
 import { BotoesDoFormulario, CampoDeCor, lerRetorno } from '../contas/formulario-de-conta';
 import type { EstadoDoFormulario } from '../resultado';
 import { salvarCartao } from './acoes';
-import { diaEMes } from './fatura';
 
 interface CartaoEmEdicao {
   id: string;
@@ -26,7 +25,7 @@ interface CartaoEmEdicao {
 const DIA = { type: 'number', min: 1, max: 31, inputMode: 'numeric' } as const;
 
 /** Rótulo e ajuda do valor inicial: entre o fechamento e o vencimento, ele vai para a fatura fechada. */
-function textosDoValorInicial(diaFechamento: string, diaVencimento: string, hoje: string) {
+export function textosDoValorInicial(diaFechamento: string, diaVencimento: string, hoje: string) {
   const ciclo = { diaFechamento: Number(diaFechamento), diaVencimento: Number(diaVencimento) };
   if (!cicloEhValido(ciclo)) {
     return {
@@ -41,7 +40,7 @@ function textosDoValorInicial(diaFechamento: string, diaVencimento: string, hoje
     ajuda:
       fatura === faturaAtual(ciclo, hoje)
         ? `Compras de antes do cadastro que estão na fatura de ${mes}, ainda aberta. Entram no saldo da fatura sem contar como gasto deste mês.`
-        : `A fatura de ${mes} já fechou e vence em ${diaEMes(datasDaFatura(ciclo, fatura).vencimento, hoje)}. Compras feitas depois do fechamento, lance como compras.`,
+        : `A fatura de ${mes} já fechou e vence em ${formatarDataCurta(datasDaFatura(ciclo, fatura).vencimento, hoje)}. Compras feitas depois do fechamento, lance como compras.`,
   };
 }
 

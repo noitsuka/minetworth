@@ -56,6 +56,8 @@ export function GraficoDeSaldo({
       <div className={estilos.area} aria-hidden>
         {!oculto && (
           <div className={estilos.eixoY}>
+            {/* Invisível e no fluxo: dá à coluna a largura do rótulo mais longo. */}
+            <span className={estilos.medida}>{marcas.map(rotuloCompacto).reduce((a, b) => (b.length > a.length ? b : a), '')}</span>
             {marcas.map((m) => (
               <span key={m} style={{ '--y': `${y(m)}%` } as CSSProperties}>
                 {rotuloCompacto(m)}

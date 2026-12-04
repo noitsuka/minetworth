@@ -4,12 +4,13 @@ import Link from 'next/link';
 import { BarraDeProgresso, CabecalhoDaPagina, EscolhaPorLink, Etiqueta, PontoDeCor, Secao, Vazio } from '@/componentes/basicos';
 import { LinkDeBotao } from '@/componentes/botao';
 import { Valor } from '@/componentes/valor';
+import { formatarDataCurta } from '@/dominio/datas';
 import { formatarPercentual } from '@/dominio/dinheiro';
 import { FREQUENCIAS } from '@/dominio/recorrencia';
 import { listarRecorrencias, type ResumoDaRecorrencia } from '@/servidor/casos-de-uso/recorrencias';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import estilos from './contas-fixas.module.css';
-import { dataCurta, ehAproximada, resumirContasFixas, SITUACOES, situacaoEfetiva } from './regras';
+import { ehAproximada, resumirContasFixas, SITUACOES, situacaoEfetiva } from './regras';
 
 export const metadata: Metadata = { title: 'Contas fixas' };
 
@@ -25,7 +26,7 @@ type Filtro = (typeof FILTROS)[number]['valor'];
 function LinhaDaSerie({ serie: s, hoje, oculto }: { serie: ResumoDaRecorrencia; hoje: string; oculto: boolean }) {
   const situacao = situacaoEfetiva(s, hoje);
   const receita = s.tipo === 'receita';
-  const quando = (data: string) => <time dateTime={data}>{dataCurta(data, hoje)}</time>;
+  const quando = (data: string) => <time dateTime={data}>{formatarDataCurta(data, hoje)}</time>;
   const cerca = ehAproximada(s.frequencia) && <span className={estilos.cerca}>cerca de </span>;
   return (
     <li className={estilos.serie}>

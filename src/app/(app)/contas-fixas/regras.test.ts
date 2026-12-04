@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { custoAnual, custoMensal, type Frequencia } from '@/dominio/recorrencia';
-import { dataCurta, proximasDatas, resumirContasFixas, situacaoEfetiva, type Situacao, venceuNesteMes } from './regras';
+import { resumirContasFixas, situacaoEfetiva, type Situacao, venceuNesteMes } from './regras';
 
 const HOJE = '2026-12-03';
 
@@ -60,22 +60,5 @@ describe('venceuNesteMes', () => {
     expect(venceuNesteMes({ inicio: '2026-10-05', frequencia: 'mensal' }, HOJE)).toBe(false);
     expect(venceuNesteMes({ inicio: '2026-10-02', frequencia: 'mensal', fim: '2026-11-30' }, HOJE)).toBe(false);
     expect(venceuNesteMes({ inicio: '', frequencia: 'mensal' }, HOJE)).toBe(false);
-  });
-});
-
-describe('dataCurta', () => {
-  it('mostra o ano só fora do ano corrente', () => {
-    expect(dataCurta('2026-12-10', HOJE)).toBe('10 de dez');
-    expect(dataCurta('2027-01-10', HOJE)).toBe('10 de jan de 2027');
-  });
-});
-
-describe('proximasDatas', () => {
-  it('começa na próxima pendente e segue a regra, mesmo depois de um mês pulado ou movido', () => {
-    const aluguel = { inicio: '2026-10-10', frequencia: 'mensal' as const };
-    expect(proximasDatas({ ...aluguel, proximaData: '2026-12-10' })).toEqual(['2026-12-10', '2027-01-10', '2027-02-10']);
-    expect(proximasDatas({ ...aluguel, proximaData: '2026-12-12' })).toEqual(['2026-12-12', '2027-01-10', '2027-02-10']);
-    expect(proximasDatas({ ...aluguel, fim: '2027-01-31', proximaData: '2026-12-10' })).toEqual(['2026-12-10', '2027-01-10']);
-    expect(proximasDatas({ ...aluguel, proximaData: null })).toEqual([]);
   });
 });

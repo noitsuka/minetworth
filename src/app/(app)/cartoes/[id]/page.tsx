@@ -6,8 +6,9 @@ import { Aviso, BarraDeProgresso, CabecalhoDaPagina, Etiqueta, LinkDeVolta, Pont
 import { classesDeBotao } from '@/componentes/botao';
 import { textoDoValor, Valor } from '@/componentes/valor';
 import { faturaAtual } from '@/dominio/cartao';
-import { adicionarMeses, formatarMes, mesDaData } from '@/dominio/datas';
+import { adicionarMeses, formatarDataCurta, formatarMes, mesDaData } from '@/dominio/datas';
 import { faturaParaPagar, type ItemDaFatura, itensDaFatura, listarFaturas, type ResumoDeFatura } from '@/servidor/casos-de-uso/cartoes';
+import { estornadoPorCompra } from '@/servidor/casos-de-uso/lancamentos';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { ArquivarOuExcluir } from '../../contas/arquivar-ou-excluir';
 import { ConfirmacaoComErro } from '../../contas/confirmacao-com-erro';
@@ -15,7 +16,7 @@ import { contasDoUsuario, tituloDaConta } from '../../contas/contas-do-usuario';
 import c from '../../contas/contas.module.css';
 import { levarSaldo } from '../acoes';
 import estilos from '../cartoes.module.css';
-import { contasParaPagar, diaEMes, EtiquetaDaFatura, nomeDaFatura } from '../fatura';
+import { contasParaPagar, EtiquetaDaFatura, nomeDaFatura } from '../fatura';
 import { EditarCartao } from '../formulario-de-cartao';
 import { AcoesDaCompra } from './acoes-da-compra';
 import { PagarFatura } from './pagar-fatura';
@@ -28,7 +29,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 const FATURAS_FUTURAS_NA_LISTA = 2;
 
 function detalhesDoItem(item: ItemDaFatura, hoje: string): string[] {
-  const partes = [diaEMes(item.data, hoje)];
+  const partes = [formatarDataCurta(item.data, hoje)];
   if (item.tipo === 'transferencia') partes.push('pagamento');
   if (item.tipo === 'ajuste') partes.push('ajuste');
   if (item.categoria) partes.push(item.categoria.nome);
@@ -53,12 +54,14 @@ export default async function PaginaDoCartao({
   const { cartao } = conta;
   if (!cartao) redirect(`/contas/${id}` as never);
 
-  const { faturas, escolhida, itens } = await noEscopoDoUsuario(async (escopo) => {
+  const { faturas, escolhida, itens, estornado } = await noEscopoDoUsuario(async (escopo) => {
     const faturas = await listarFaturas(escopo, id);
     // Sem fatura válida na URL, abre na que falta pagar; se não houver, na atual.
     const alvo = faturas.some((f) => f.fatura === pedida) ? pedida : (await faturaParaPagar(escopo, id))?.fatura;
     const escolhida = faturas.find((f) => f.fatura === alvo) ?? faturas.at(-1);
-    return { faturas, escolhida, itens: escolhida ? await itensDaFatura(escopo, id, escolhida.fatura) : [] };
+    const itens = escolhida ? await itensDaFatura(escopo, id, escolhida.fatura) : [];
+    const compras = itens.filter((i) => i.tipo === 'despesa' && i.valor < 0).map((i) => i.id);
+    return { faturas, escolhida, itens, estornado: await estornadoPorCompra(escopo, compras) };
   });
   // A lista sempre traz ao menos a fatura atual; sem ela, algo saiu do lugar.
   if (!escolhida) notFound();
@@ -121,9 +124,9 @@ export default async function PaginaDoCartao({
             <EtiquetaDaFatura situacao={escolhida.situacao} />
           </div>
           <p className={estilos.datas}>
-            {hoje < escolhida.fechamento ? 'Fecha' : 'Fechou'} em <time dateTime={escolhida.fechamento}>{diaEMes(escolhida.fechamento, hoje)}</time>
+            {hoje < escolhida.fechamento ? 'Fecha' : 'Fechou'} em <time dateTime={escolhida.fechamento}>{formatarDataCurta(escolhida.fechamento, hoje)}</time>
             {' · '}
-            {hoje > escolhida.vencimento ? 'Venceu' : 'Vence'} em <time dateTime={escolhida.vencimento}>{diaEMes(escolhida.vencimento, hoje)}</time>
+            {hoje > escolhida.vencimento ? 'Venceu' : 'Vence'} em <time dateTime={escolhida.vencimento}>{formatarDataCurta(escolhida.vencimento, hoje)}</time>
           </p>
 
           <dl className={estilos.resumo}>
@@ -200,12 +203,13 @@ export default async function PaginaDoCartao({
           {itens.length === 0 ? (
             // Só a fatura atual aparece sem lançamentos: as outras existem por causa deles.
             <Vazio icone={ReceiptText} titulo="Nenhum lançamento nesta fatura">
-              As compras feitas antes de {diaEMes(escolhida.fechamento, hoje)} entram nela.
+              As compras feitas antes de {formatarDataCurta(escolhida.fechamento, hoje)} entram nela.
             </Vazio>
           ) : (
             <ul className={c.linhas}>
               {itens.map((item) => {
                 const editar = `/lancamentos/${item.id}?voltar=${voltar}`;
+                const aEstornar = -item.valor - (estornado.get(item.id) ?? 0);
                 return (
                   <li key={item.id} className={`${c.linha} ${estilos.comMenu}`}>
                     <PontoDeCor cor={item.categoria?.cor ?? 'ardosia'} />
@@ -224,8 +228,10 @@ export default async function PaginaDoCartao({
                     </div>
                     {ativo && item.tipo === 'despesa' && item.valor < 0 && item.efetivado && (
                       <div className={estilos.menuDoItem}>
+                        {/* A chave remonta o menu, com a folha fechada, depois de cada estorno registrado. */}
                         <AcoesDaCompra
-                          compra={{ id: item.id, descricao: item.descricao, valor: item.valor, parcelamentoId: item.parcelamentoId }}
+                          key={aEstornar}
+                          compra={{ id: item.id, descricao: item.descricao, aEstornar, parcelamentoId: item.parcelamentoId }}
                           cartaoId={id}
                           fatura={escolhida.fatura}
                           hoje={hoje}
@@ -268,7 +274,7 @@ export default async function PaginaDoCartao({
                     <EtiquetaDaFatura situacao={f.situacao} />
                   </div>
                   <p className={estilos.datasDoItem}>
-                    fecha {diaEMes(f.fechamento, hoje)} · vence {diaEMes(f.vencimento, hoje)}
+                    fecha {formatarDataCurta(f.fechamento, hoje)} · vence {formatarDataCurta(f.vencimento, hoje)}
                   </p>
                   <dl className={estilos.valoresDoItem}>
                     <div>

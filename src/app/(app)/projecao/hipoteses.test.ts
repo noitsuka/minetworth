@@ -3,7 +3,6 @@ import type { Movimento } from '@/dominio/projecao';
 import { type CartaoSimulado, type RecorrenciaSimulada, simular } from '@/dominio/simulacao';
 import {
   type DadosDoSimulador,
-  dataCurta,
   linkParaRegistrar,
   montarHipotese,
   novoRascunho,
@@ -122,14 +121,6 @@ describe('simulação montada a partir do formulário', () => {
   it('avisa quantas hipóteses incompletas ficaram fora da conta', () => {
     expect(resumoDoResultado(resultado, true, 1)).toMatch(/^1 hipótese incompleta fica fora da conta\. Com as hipóteses/);
     expect(textoDasIncompletas(2)).toBe('2 hipóteses incompletas ficam fora da conta');
-  });
-});
-
-describe('dataCurta', () => {
-  it('omite o ano de hoje e mostra os outros', () => {
-    expect(dataCurta('2026-12-06', hoje)).toBe('6 de dez');
-    expect(dataCurta('2027-01-10', hoje)).toBe('10 de jan de 2027');
-    expect(dataCurta('2025-12-30', hoje)).toBe('30 de dez de 2025');
   });
 });
 

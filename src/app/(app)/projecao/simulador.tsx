@@ -7,6 +7,7 @@ import { Botao, LinkDeBotao } from '@/componentes/botao';
 import { CampoSelecao, CampoTexto, CampoValor } from '@/componentes/campos';
 import estilosDosCampos from '@/componentes/campos.module.css';
 import { textoDoValor, Valor } from '@/componentes/valor';
+import { formatarDataCurta } from '@/dominio/datas';
 import { type EntradaDaProjecao, type Movimento, resumirPorMes } from '@/dominio/projecao';
 import { FREQUENCIAS } from '@/dominio/recorrencia';
 import {
@@ -21,7 +22,6 @@ import { GraficoDaProjecao, RotuloDoMes } from './grafico-da-projecao';
 import {
   type Campo,
   type DadosDoSimulador,
-  dataCurta,
   emQuando,
   type FaturaDoCartao,
   linkParaRegistrar,
@@ -43,7 +43,7 @@ import estilos from './simulador.module.css';
 
 const ORDEM: TipoDeHipotese[] = ['gasto', 'receita', 'compra-parcelada', 'cancelar-recorrencia', 'adiar'];
 
-const dia = (data: string, hoje: string) => (data === hoje ? 'hoje' : dataCurta(data, hoje));
+const dia = (data: string, hoje: string) => (data === hoje ? 'hoje' : formatarDataCurta(data, hoje));
 
 function Diferenca({ diferenca, oculto }: { diferenca: number; oculto: boolean }) {
   if (diferenca === 0) return 'Igual à projeção';
@@ -88,7 +88,7 @@ export function Simulador({
   const incompletas = montagens.length - hipoteses.length;
   const resultado = hipoteses.length > 0 ? simular(entrada, hipoteses, ate) : null;
   const resumo = resultado ? resumoDoResultado(resultado, oculto, incompletas) : '';
-  const fim = dataCurta(ate, entrada.hoje);
+  const fim = formatarDataCurta(ate, entrada.hoje);
   const semResultado = rascunhos.length === 0 ? 'Adicione uma hipótese para comparar com a projeção.' : 'Complete a hipótese para ver o efeito.';
 
   useEffect(() => {
@@ -210,7 +210,7 @@ function rotuloDaSerie(s: RecorrenciaSimulada, oculto: boolean): string {
 }
 
 function rotuloDoRecebimento(m: Movimento, hoje: string, oculto: boolean): string {
-  const quando = m.data < hoje ? `em atraso desde ${dataCurta(m.data, hoje)}` : dia(m.data, hoje);
+  const quando = m.data < hoje ? `em atraso desde ${formatarDataCurta(m.data, hoje)}` : dia(m.data, hoje);
   return `${m.descricao} · ${quando}${oculto ? '' : ` · ${textoDoValor(m.valor)}`}`;
 }
 
@@ -352,7 +352,7 @@ export function FormularioDaHipotese({
                 {linhas.map((f) => (
                   <tr key={f.fatura}>
                     <th scope="row">
-                      <time dateTime={f.vencimento}>{dataCurta(f.vencimento, hoje)}</time>
+                      <time dateTime={f.vencimento}>{formatarDataCurta(f.vencimento, hoje)}</time>
                     </th>
                     <td>
                       <Valor centavos={f.antes} oculto={oculto} />
@@ -365,7 +365,7 @@ export function FormularioDaHipotese({
               </tbody>
             </table>
             <p className={estilos.efeito}>
-              No período da projeção, até {dataCurta(ate, hoje)}: {noPeriodo} de {linhas.length} {linhas.length === 1 ? 'parcela' : 'parcelas'}.
+              No período da projeção, até {formatarDataCurta(ate, hoje)}: {noPeriodo} de {linhas.length} {linhas.length === 1 ? 'parcela' : 'parcelas'}.
             </p>
           </>
         );
@@ -446,7 +446,7 @@ export function FormularioDaHipotese({
             value={r.novaData}
             min={movimento ? primeiraDataParaAdiar(movimento, hoje) : hoje}
             erro={erro('novaData')}
-            ajuda={r.novaData > ate ? `Depois de ${dataCurta(ate, hoje)}, sai do período da projeção.` : undefined}
+            ajuda={r.novaData > ate ? `Depois de ${formatarDataCurta(ate, hoje)}, sai do período da projeção.` : undefined}
             onChange={(e) => aoMudar({ ...r, novaData: e.target.value })}
           />
         </>
@@ -484,7 +484,7 @@ export function FormularioDaHipotese({
 
 export function Resultado({ resultado: { base, cenario, diferenca }, oculto }: { resultado: ResultadoDaSimulacao; oculto: boolean }) {
   const { hoje } = base;
-  const fim = dataCurta(cenario.ate, hoje);
+  const fim = formatarDataCurta(cenario.ate, hoje);
   const mesesDoCenario = resumirPorMes(cenario);
   return (
     <>

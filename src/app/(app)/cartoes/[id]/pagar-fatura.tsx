@@ -8,12 +8,11 @@ import { Botao } from '@/componentes/botao';
 import { CampoSelecao, CampoTexto, CampoValor } from '@/componentes/campos';
 import { Dialogo } from '@/componentes/dialogo';
 import { useFocoNoErro } from '@/componentes/foco-no-erro';
-import { formatarMes, mesDaData } from '@/dominio/datas';
+import { formatarDataCurta, formatarMes, mesDaData } from '@/dominio/datas';
 import estilos from '../../contas/contas.module.css';
 import { BotoesDoFormulario, lerRetorno } from '../../contas/formulario-de-conta';
 import type { EstadoDoFormulario } from '../../resultado';
 import { pagar } from '../acoes';
-import { diaEMes } from '../fatura';
 
 /**
  * Pagamento total ou parcial. O valor já vem com o saldo da fatura. É o mesmo controle na
@@ -54,7 +53,7 @@ export function PagarFatura({
         </>
       }
       titulo={`Pagar a fatura de ${mes}`}
-      descricao={`${cartaoNome}, ${hoje > vencimento ? 'venceu' : 'vence'} em ${diaEMes(vencimento, hoje)}.`}
+      descricao={`${cartaoNome}, ${hoje > vencimento ? 'venceu' : 'vence'} em ${formatarDataCurta(vencimento, hoje)}.`}
     >
       {(fechar) =>
         contas.length === 0 ? (

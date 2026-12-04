@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { CabecalhoDaPagina, Etiqueta, LinkDeVolta, Secao } from '@/componentes/basicos';
 import { Valor } from '@/componentes/valor';
+import { formatarDataCurta } from '@/dominio/datas';
 import { descreverFrequencia } from '@/dominio/recorrencia';
 import { listarCategorias } from '@/servidor/casos-de-uso/categorias';
 import { listarContas } from '@/servidor/casos-de-uso/contas';
@@ -12,7 +13,7 @@ import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { AcoesDaContaFixa } from '../acoes-da-conta-fixa';
 import estilos from '../contas-fixas.module.css';
 import { FormularioDeContaFixa } from '../formulario-de-conta-fixa';
-import { dataCurta, ehAproximada, proximasDatas, SITUACOES, situacaoEfetiva } from '../regras';
+import { ehAproximada, SITUACOES, situacaoEfetiva } from '../regras';
 
 const TITULO_DAS_ACOES = { ativa: 'Pausar, encerrar ou excluir', pausada: 'Retomar, encerrar ou excluir', encerrada: 'Excluir' };
 
@@ -47,7 +48,7 @@ export default async function PaginaDaContaFixa({ params }: Props) {
   const { serie: s, contas, categorias, hoje } = dados;
   const despesa = s.tipo === 'despesa';
   const situacao = situacaoEfetiva(s, hoje);
-  const dataFinal = s.fim ? `Data final: ${dataCurta(s.fim, hoje)}.` : '';
+  const dataFinal = s.fim ? `Data final: ${formatarDataCurta(s.fim, hoje)}.` : '';
   const explicacao = {
     ativa: [s.proximaData ? '' : 'Nada previsto pela frente.', dataFinal],
     pausada: ['Nada é previsto enquanto estiver pausada.'],
@@ -55,7 +56,7 @@ export default async function PaginaDaContaFixa({ params }: Props) {
   }[situacao]
     .filter(Boolean)
     .join(' ');
-  const proximas = situacao === 'ativa' ? proximasDatas(s) : [];
+  const proximas = situacao === 'ativa' ? s.proximasDatas : [];
   const cerca = ehAproximada(s.frequencia) && <span className={estilos.cerca}>cerca de </span>;
 
   return (
@@ -76,7 +77,7 @@ export default async function PaginaDaContaFixa({ params }: Props) {
                   <ul className={estilos.proximas}>
                     {proximas.map((data) => (
                       <li key={data}>
-                        <time dateTime={data}>{dataCurta(data, hoje)}</time>
+                        <time dateTime={data}>{formatarDataCurta(data, hoje)}</time>
                       </li>
                     ))}
                   </ul>
@@ -88,7 +89,7 @@ export default async function PaginaDaContaFixa({ params }: Props) {
               <dd>
                 {s.ultimoPagamento ? (
                   <>
-                    <time dateTime={s.ultimoPagamento.data}>{dataCurta(s.ultimoPagamento.data, hoje)}</time>,{' '}
+                    <time dateTime={s.ultimoPagamento.data}>{formatarDataCurta(s.ultimoPagamento.data, hoje)}</time>,{' '}
                     <Valor centavos={s.ultimoPagamento.valor} oculto={oculto} />
                   </>
                 ) : (

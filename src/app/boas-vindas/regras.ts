@@ -1,4 +1,5 @@
 import { adicionarMeses, diasNoMes, montarData, separarData } from '@/dominio/datas';
+import { diaDaSerie, type RegraDeRecorrencia } from '@/dominio/recorrencia';
 
 /*
  * Primeira data das séries criadas nas boas-vindas. O saldo informado no passo 1 já
@@ -24,18 +25,17 @@ export function inicioDaContaFixa(hoje: string, dia: number): string {
   return desteMes < hoje ? dataNoMes(hoje, dia, true) : desteMes;
 }
 
-interface SerieExistente {
+interface SerieExistente extends RegraDeRecorrencia {
   tipo: string;
   descricao: string;
   valor: number;
-  inicio: string;
   conta: { id: string };
 }
 
 /** Quem volta a um passo já salvo e envia de novo não cria a mesma série duas vezes. */
 export function serieRepetida(
   existentes: readonly SerieExistente[],
-  nova: { tipo: string; descricao: string; valor: number; inicio: string; contaId: string },
+  nova: { tipo: string; descricao: string; valor: number; diaPreferido: number; contaId: string },
 ): boolean {
   return existentes.some(
     (s) =>
@@ -43,7 +43,7 @@ export function serieRepetida(
       s.descricao === nova.descricao &&
       s.valor === nova.valor &&
       s.conta.id === nova.contaId &&
-      // O mês pode ter virado entre os dois envios; o dia é o mesmo.
-      s.inicio.slice(8) === nova.inicio.slice(8),
+      // O mês pode ter virado entre os dois envios (31/03 e 30/04); o dia da série é o mesmo.
+      diaDaSerie(s) === nova.diaPreferido,
   );
 }

@@ -273,11 +273,26 @@ export interface ResumoDaRecorrencia {
   conta: { id: string; nome: string; ehCartao: boolean };
   categoria: { id: string; nome: string; cor: string };
   proximaData: string | null;
+  /** As três próximas, como a tela de detalhe mostra. */
+  proximasDatas: string[];
   custoMensal: number;
   custoAnual: number;
   ultimoPagamento: { data: string; valor: number } | null;
   pagoNosUltimos12Meses: number;
   ocorrenciasPagas: number;
+}
+
+/**
+ * Até `geradaAte` as ocorrências já são lançamentos: valem as pendentes reais, mesmo movidas
+ * ou puladas. Depois dele, a regra.
+ */
+function proximasDatas(serie: LinhaDaSerie, pendentes: string[], hoje: string): string[] {
+  if (serie.situacao !== 'ativa') return [];
+  const datas = pendentes.slice(0, 3);
+  const desde = serie.geradaAte && serie.geradaAte >= hoje ? adicionarDias(serie.geradaAte, 1) : hoje;
+  for (let d = proximaOcorrencia(serie, desde); d && datas.length < 3; d = proximaOcorrencia(serie, adicionarDias(d, 1))) datas.push(d);
+  // Uma pendente movida para depois de geradaAte viria depois das datas da regra.
+  return datas.sort().slice(0, 3);
 }
 
 export async function listarRecorrencias(escopo: Escopo): Promise<ResumoDaRecorrencia[]> {
@@ -290,7 +305,7 @@ export async function listarRecorrencias(escopo: Escopo): Promise<ResumoDaRecorr
       contaTipo: conta.tipo,
       categoriaNome: categoria.nome,
       categoriaCor: categoria.cor,
-      proximaPendente: sql<string | null>`min(${lancamento.data}) filter (where not ${lancamento.efetivado} and ${lancamento.data} >= ${hoje})`,
+      pendentes: sql<string[] | null>`array_agg(${lancamento.data}::text order by ${lancamento.data}) filter (where not ${lancamento.efetivado} and ${lancamento.data} >= ${hoje})`,
       ultimaData: sql<string | null>`max(${lancamento.data}) filter (where ${lancamento.efetivado})`,
       pagoNoAno: sql<number>`coalesce(abs(sum(${lancamento.valor}) filter (where ${lancamento.efetivado} and ${lancamento.data} > ${umAnoAtras})), 0)`.mapWith(
         Number,
@@ -315,8 +330,9 @@ export async function listarRecorrencias(escopo: Escopo): Promise<ResumoDaRecorr
     .where(and(eq(lancamento.usuarioId, usuarioId), eq(lancamento.efetivado, true), sql`${lancamento.recorrenciaId} is not null`))
     .orderBy(lancamento.recorrenciaId, sql`${lancamento.data} desc`);
 
-  return linhas.map(({ serie, contaNome, contaTipo, categoriaNome, categoriaCor, proximaPendente, pagoNoAno, pagas }) => {
+  return linhas.map(({ serie, contaNome, contaTipo, categoriaNome, categoriaCor, pendentes, pagoNoAno, pagas }) => {
     const ultimo = ultimos.find((u) => u.recorrenciaId === serie.id);
+    const proximas = proximasDatas(serie, pendentes ?? [], hoje);
     return {
       id: serie.id,
       tipo: serie.tipo,
@@ -331,7 +347,8 @@ export async function listarRecorrencias(escopo: Escopo): Promise<ResumoDaRecorr
       observacoes: serie.observacoes,
       conta: { id: serie.contaId, nome: contaNome, ehCartao: contaTipo === 'cartao_credito' },
       categoria: { id: serie.categoriaId, nome: categoriaNome, cor: categoriaCor },
-      proximaData: serie.situacao === 'ativa' ? (proximaPendente ?? proximaOcorrencia(serie, hoje)) : null,
+      proximaData: proximas[0] ?? null,
+      proximasDatas: proximas,
       custoMensal: custoMensal(serie.valor, serie.frequencia),
       custoAnual: custoAnual(serie.valor, serie.frequencia),
       ultimoPagamento: ultimo ? { data: ultimo.data, valor: Math.abs(ultimo.valor) } : null,

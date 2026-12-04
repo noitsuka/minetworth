@@ -88,8 +88,9 @@
   stroke-width: 1;
 }
 
+/* Entre a grade e as séries (cerca de 2:1), para não se confundir com uma barra cinza encostada nela. */
 .base {
-  stroke: var(--borda-controle);
+  stroke: color-mix(in oklab, var(--borda), var(--borda-controle));
   stroke-width: 1;
 }
 

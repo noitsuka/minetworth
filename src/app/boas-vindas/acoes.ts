@@ -51,6 +51,7 @@ export async function salvarRenda(_: EstadoDoFormulario, dados: FormData): Promi
         valor: entrada.valor,
         contaId: entrada.contaId,
         inicio: inicioDaRenda(escopo.hoje, entrada.dia, entrada.jaRecebi),
+        diaPreferido: entrada.dia,
       };
       if (serieRepetida(await listarRecorrencias(escopo), serie)) return;
       await criarRecorrencia(escopo, {
@@ -58,7 +59,6 @@ export async function salvarRenda(_: EstadoDoFormulario, dados: FormData): Promi
         categoriaId,
         formaDePagamento: 'transferencia',
         frequencia: 'mensal',
-        diaPreferido: entrada.dia,
         fim: null,
         observacoes: null,
         primeiraJaEfetivada: false,
@@ -93,6 +93,7 @@ export async function salvarContasFixas(_: EstadoDoFormulario, dados: FormData):
           valor: entrada[`${item.chave}-valor`] as number,
           contaId: entrada.contaId as string,
           inicio: inicioDaContaFixa(escopo.hoje, entrada[`${item.chave}-dia`] as number),
+          diaPreferido: entrada[`${item.chave}-dia`] as number,
         };
         if (serieRepetida(existentes, serie)) continue;
         const categoriaId = await categoriaPeloNome(escopo, item.categoria, 'despesa');
@@ -102,7 +103,6 @@ export async function salvarContasFixas(_: EstadoDoFormulario, dados: FormData):
           categoriaId,
           formaDePagamento: 'boleto',
           frequencia: 'mensal',
-          diaPreferido: entrada[`${item.chave}-dia`] as number,
           fim: null,
           observacoes: null,
           primeiraJaEfetivada: false,

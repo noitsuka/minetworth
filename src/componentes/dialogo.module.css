@@ -131,7 +131,7 @@
   color: var(--texto);
   box-shadow: var(--sombra-alta);
   position-area: bottom span-left;
-  position-try-fallbacks: flip-block;
+  position-try-fallbacks: flip-block, flip-inline;
   inset: auto;
   margin-top: var(--espaco-1);
 }

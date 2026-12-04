@@ -210,8 +210,14 @@
 
 .navegadorDeMes {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--espaco-1);
+}
+
+.navegadorDeMes h1,
+.navegadorDeMes p {
+  white-space: nowrap;
 }
 
 .navegadorDeMes h1,
@@ -329,6 +335,16 @@
 
 .escolhaPorLink a[aria-current='page'] .lucide {
   color: var(--marca);
+}
+
+@media (max-width: 400px) {
+  .escolhaPorLink a {
+    padding-inline: var(--espaco-3);
+  }
+
+  .escolhaPorLink a .lucide {
+    display: none;
+  }
 }
 
 /* Aparece só se o carregamento passar de um instante: telas rápidas não piscam. */

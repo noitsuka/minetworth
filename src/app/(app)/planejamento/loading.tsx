@@ -1,16 +1,6 @@
-import estilos from '@/componentes/basicos.module.css';
+import { CarregandoPagina } from '@/componentes/basicos';
 
-/** O título e as abas ficam no layout; aqui, os mesmos blocos de CarregandoPagina, sem repetir o título. */
+// Sem título: o título e as abas ficam no layout.
 export default function CarregandoPlanejamento() {
-  return (
-    <div aria-busy="true">
-      <p className="so-leitor" role="status">
-        Carregando o planejamento…
-      </p>
-      <div className={estilos.esqueleto} aria-hidden>
-        <div className={estilos.blocoPrincipal} />
-        <div className={estilos.blocoSecundario} />
-      </div>
-    </div>
-  );
+  return <CarregandoPagina mensagem="Carregando o planejamento…" />;
 }

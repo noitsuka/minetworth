@@ -12,7 +12,10 @@ import { formatarPercentual } from '@/dominio/dinheiro';
 import { DIAS_DOS_PROXIMOS, obterPainel, type Painel } from '@/servidor/casos-de-uso/painel';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { alternarValoresOcultos } from '../acoes-da-sessao';
-import { marcarComoEfetivado } from '../lancamentos/acoes-rapidas';
+import { PagarFatura } from '../cartoes/[id]/pagar-fatura';
+import { contasParaPagar, EtiquetaDaFatura, quandoDaFatura } from '../cartoes/fatura';
+import { AcaoComErro } from '../lancamentos/acao-com-erro';
+import { alternarEfetivado } from '../lancamentos/acoes-rapidas';
 import estilos from './painel.module.css';
 
 export const metadata: Metadata = { title: 'Painel' };
@@ -85,6 +88,25 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
   const outras = p.categorias.slice(categoriasVisiveis.length);
   const totalDasOutras = outras.reduce((total, c) => total + c.total, 0);
   const gastoTotal = p.despesas.pagas;
+  // Como em /contas: só a fatura que já fechou e ainda tem saldo pode ser paga.
+  const pagarFatura = (cartaoId: string | undefined, fatura: string | undefined) => {
+    const f = p.faturas.find((g) => g.cartaoId === cartaoId && g.fatura === fatura && (g.situacao === 'fechada' || g.situacao === 'vencida') && g.saldo > 0);
+    return (
+      f && (
+        <div className={estilos.acao}>
+          <PagarFatura
+            cartaoId={f.cartaoId}
+            cartaoNome={f.cartaoNome}
+            fatura={f.fatura}
+            vencimento={f.vencimento}
+            saldo={f.saldo}
+            contas={contasParaPagar(p.contas)}
+            hoje={contexto.hoje}
+          />
+        </div>
+      )
+    );
+  };
   const comparacao =
     p.gastoNoMesmoPontoDoMesAnterior && p.gastoNoMesmoPontoDoMesAnterior > 0
       ? gastoTotal / p.gastoNoMesmoPontoDoMesAnterior - 1
@@ -172,25 +194,18 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
                     {passo.certeza === 'previsto' && passo.tipo === 'fatura' && <small>inclui cobranças previstas</small>}
                   </div>
                   <Valor centavos={passo.valor} sinal="sempre" colorir oculto={oculto} />
-                  {passo.tipo === 'fatura' && passo.cartaoId ? (
-                    <LinkDeBotao
-                      className={estilos.acao}
-                      href={`/cartoes/${passo.cartaoId}?fatura=${passo.fatura}` as never}
-                      variante="secundario"
-                      pequeno
-                    >
-                      Pagar fatura<span className="so-leitor">: {passo.descricao}</span>
-                    </LinkDeBotao>
+                  {passo.tipo === 'fatura' ? (
+                    pagarFatura(passo.cartaoId, passo.fatura)
                   ) : (
-                    !passo.id.startsWith('fatura:') &&
                     passo.certeza === 'previsto' && (
-                      <form action={marcarComoEfetivado} className={estilos.acao}>
-                        <input type="hidden" name="id" value={passo.id} />
-                        <Botao type="submit" variante="secundario" pequeno>
-                          {passo.valor > 0 ? 'Marcar como recebido' : 'Marcar como pago'}
-                          <span className="so-leitor">: {passo.descricao}</span>
-                        </Botao>
-                      </form>
+                      <div className={estilos.acao}>
+                        <AcaoComErro acao={alternarEfetivado} campos={{ id: passo.id, efetivado: 'sim' }}>
+                          <Botao type="submit" variante="secundario" pequeno>
+                            {passo.valor > 0 ? 'Marcar como recebido' : 'Marcar como pago'}
+                            <span className="so-leitor">: {passo.descricao}</span>
+                          </Botao>
+                        </AcaoComErro>
+                      </div>
                     )
                   )}
                 </li>
@@ -312,7 +327,7 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
                   <div>
                     <Link href={`/cartoes/${f.cartaoId}?fatura=${f.fatura}` as never}>{f.cartaoNome}</Link>
                     <small>
-                      {f.situacao === 'aberta' ? 'aberta' : f.situacao === 'vencida' ? 'vencida' : 'fechada'}, vence {formatarData(f.vencimento, 'diaMes')}
+                      <EtiquetaDaFatura situacao={f.situacao} /> {quandoDaFatura(f, contexto.hoje)}
                     </small>
                   </div>
                   <Valor centavos={f.saldo} oculto={oculto} />

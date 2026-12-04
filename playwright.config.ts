@@ -21,7 +21,10 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testIgnore: /navegacao-movel/ },
+    // Os fluxos principais de novo no tema escuro (a acessibilidade já cobre os dois temas).
+    { name: 'desktop-escuro', use: { ...devices['Desktop Chrome'], colorScheme: 'dark' }, testMatch: /(autenticacao|lancamentos)\.spec/ },
     { name: 'celular', use: { ...devices['Pixel 7'] }, testMatch: /navegacao-movel/ },
+    { name: 'celular-escuro', use: { ...devices['Pixel 7'], colorScheme: 'dark' }, testMatch: /navegacao-movel/ },
   ],
   webServer: [
     {

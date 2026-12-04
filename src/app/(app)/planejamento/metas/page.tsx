@@ -5,7 +5,7 @@ import { Botao } from '@/componentes/botao';
 import { MenuDeAcoes } from '@/componentes/dialogo';
 import { Valor } from '@/componentes/valor';
 import { ehContaDoDiaADia } from '@/dominio/contas';
-import { formatarMes, mesDaData } from '@/dominio/datas';
+import { formatarDataCurta, formatarMes, mesDaData } from '@/dominio/datas';
 import { formatarPercentual } from '@/dominio/dinheiro';
 import { percentualParaBaixo } from '@/dominio/planejamento';
 import { type ContaComSaldo, listarContas } from '@/servidor/casos-de-uso/contas';
@@ -13,7 +13,6 @@ import { type MetaResumida, listarMetas } from '@/servidor/casos-de-uso/metas';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { ConfirmacaoComErro } from '../../contas/confirmacao-com-erro';
 import { excluirMeta } from '../acoes';
-import { dataNoAno } from '../datas';
 import { DialogoDeMeta, DialogoDeMovimento, SituacaoDaMeta } from '../formularios';
 import estilos from '../planejamento.module.css';
 
@@ -274,7 +273,7 @@ function Andamento({ meta: m, vencida, hoje, oculto }: { meta: MetaResumida; ven
     <div className={estilos.linhas}>
       <p className={estilos.detalhe}>
         Faltam <Valor centavos={a.faltam} oculto={oculto} />
-        {m.dataAlvo && (vencida ? `. A data-alvo era ${dataNoAno(m.dataAlvo, hoje)}; edite a meta para escolher outra.` : ` até ${dataNoAno(m.dataAlvo, hoje)}.`)}
+        {m.dataAlvo && (vencida ? `. A data-alvo era ${formatarDataCurta(m.dataAlvo, hoje)}; edite a meta para escolher outra.` : ` até ${formatarDataCurta(m.dataAlvo, hoje)}.`)}
         {!m.dataAlvo && '.'}
       </p>
       {a.aporteMensalNecessario !== null && a.mesesRestantes !== null && (

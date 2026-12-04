@@ -8,6 +8,7 @@ import {
   ehDataValida,
   fimDoMes,
   formatarData,
+  formatarDataCurta,
   formatarMes,
   hojeNoFuso,
   mesesEntre,
@@ -106,5 +107,13 @@ describe('formatação', () => {
     expect(formatarData('2026-01-01', 'extensa')).toBe('1 de janeiro de 2026');
     expect(formatarMes('2026-12')).toBe('dezembro de 2026');
     expect(formatarMes('2026-03', 'nomeDoMes')).toBe('março');
+  });
+});
+
+describe('formatarDataCurta', () => {
+  it('omite o ano só quando é o de hoje', () => {
+    expect(formatarDataCurta('2026-12-03', '2026-06-01')).toBe('3 de dez');
+    expect(formatarDataCurta('2027-01-20', '2026-12-03')).toBe('20 de jan de 2027');
+    expect(formatarDataCurta('2025-12-31', '2026-01-01')).toBe('31 de dez de 2025');
   });
 });

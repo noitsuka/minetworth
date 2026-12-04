@@ -5,7 +5,7 @@ import { LinkDeBotao } from '@/componentes/botao';
 import { textoDoValor, Valor } from '@/componentes/valor';
 import { faturaAtual } from '@/dominio/cartao';
 import { ehContaDoDiaADia } from '@/dominio/contas';
-import { fimDoMes, formatarData, formatarMes, mesDaData, primeiroDiaDoMes } from '@/dominio/datas';
+import { fimDoMes, formatarData, formatarDataCurta, formatarMes, mesDaData, primeiroDiaDoMes } from '@/dominio/datas';
 import { projetarSaldo, resumirPorMes } from '@/dominio/projecao';
 import type { RecorrenciaSimulada } from '@/dominio/simulacao';
 import { listarFaturas } from '@/servidor/casos-de-uso/cartoes';
@@ -13,7 +13,7 @@ import { dadosDaProjecao } from '@/servidor/casos-de-uso/projecao';
 import { listarRecorrencias } from '@/servidor/casos-de-uso/recorrencias';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { GraficoDaProjecao, RotuloDoMes } from './grafico-da-projecao';
-import { dataCurta, emQuando, type FaturaDoCartao } from './hipoteses';
+import { emQuando, type FaturaDoCartao } from './hipoteses';
 import { fimDoHorizonte, HORIZONTES, lerHorizonte } from './horizonte';
 import estilos from './projecao.module.css';
 import { Simulador } from './simulador';
@@ -58,8 +58,8 @@ export default async function PaginaDaProjecao({ searchParams }: { searchParams:
   const recorrencias = series.flatMap((s): RecorrenciaSimulada[] => {
     const conta = contas.find((c) => c.id === s.conta.id);
     if (s.situacao !== 'ativa' || !conta || (!conta.cartao && !ehContaDoDiaADia(conta.tipo))) return [];
-    const { id, descricao, valor, tipo, inicio, frequencia, fim } = s;
-    return [{ id, descricao, valor, tipo, inicio, frequencia, fim, cartao: cartoes.find((c) => c.id === conta.id) }];
+    const { id, descricao, valor, tipo, inicio, frequencia, fim, diaPreferido } = s;
+    return [{ id, descricao, valor, tipo, inicio, frequencia, fim, diaPreferido, cartao: cartoes.find((c) => c.id === conta.id) }];
   });
 
   const projecao = projetarSaldo(entrada, ate);
@@ -67,8 +67,8 @@ export default async function PaginaDaProjecao({ searchParams }: { searchParams:
   const porMes = Map.groupBy(projecao.passos, (p) => mesDaData(p.data));
   const dataOriginal = new Map(entrada.movimentos.map((m) => [m.id, m.data]));
   const menor = projecao.menorSaldo;
-  const quando = (data: string) => (data === hoje ? 'hoje' : dataCurta(data, hoje));
-  const ultimoDia = dataCurta(ate, hoje);
+  const quando = (data: string) => (data === hoje ? 'hoje' : formatarDataCurta(data, hoje));
+  const ultimoDia = formatarDataCurta(ate, hoje);
   // No fim do mês a tabela teria uma linha só, repetindo o número em destaque.
   const comTabela = meses.length > 1;
 
@@ -201,7 +201,7 @@ export default async function PaginaDaProjecao({ searchParams }: { searchParams:
                             {p.emAtraso && (
                               <span className={estilos.marcas}>
                                 <Etiqueta tom="alerta">Em atraso</Etiqueta>
-                                <small>previsto para {dataCurta(dataOriginal.get(p.id) ?? p.data, hoje)}</small>
+                                <small>previsto para {formatarDataCurta(dataOriginal.get(p.id) ?? p.data, hoje)}</small>
                               </span>
                             )}
                             {p.tipo === 'fatura' && p.certeza === 'previsto' && (

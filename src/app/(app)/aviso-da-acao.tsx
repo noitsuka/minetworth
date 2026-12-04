@@ -50,7 +50,7 @@ export const AVISOS = {
   'meta-excluida': 'Meta excluída.',
   'aporte-registrado': 'Movimento da meta registrado.',
   'orcamento-salvo': 'Orçamento salvo.',
-  'orcamento-removido': 'Orçamento removido.',
+  'orcamento-excluido': 'Orçamento excluído.',
   'categoria-criada': 'Categoria criada.',
   'categoria-salva': 'Categoria atualizada.',
   'categoria-excluida': 'Categoria excluída.',

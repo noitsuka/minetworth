@@ -54,8 +54,7 @@ export function GraficoDaProjecao({
   const y = (saldo: number) => ((fim - saldo) / (fim - inicio)) * 100;
   const temNegativo = inicio < 0;
   const posicao = (px: number, py?: number) => ({ '--x': `${px}%`, ...(py !== undefined && { '--y': `${py}%` }) }) as CSSProperties;
-  // O sinal de menos tipográfico, como nos valores da tela (Intl usa o hífen).
-  const rotulos = marcas.map((m) => rotuloCompacto(m).replace('-', '−'));
+  const rotulos = marcas.map(rotuloCompacto);
 
   return (
     <figure className={estilos.grafico}>

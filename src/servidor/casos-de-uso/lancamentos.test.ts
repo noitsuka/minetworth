@@ -9,6 +9,7 @@ import {
   type EdicaoDeLancamento,
   type Lancamento,
   definirEfetivado,
+  duplicarLancamento,
   editarLancamento,
   estornarLancamento,
   listarLancamentos,
@@ -148,6 +149,15 @@ describe('estornos', () => {
     await expect(editar('2026-12-02', compra!, { contaId, efetivado: true, fatura: null })).rejects.toThrow(/estorno/i);
     await expect(editar('2026-12-02', estorno, { contaId, efetivado: true, fatura: null })).rejects.toThrow(/estorno/i);
     expect((await ler(compra!)).contaId).not.toBe(contaId);
+  });
+
+  it('estorno não é duplicado: a cópia viraria uma despesa negativa', async () => {
+    const { como, lancar, contaId, saldo } = await cenario('duplicar-estorno');
+    const [luz] = await lancar('2026-12-02', { contaId, valor: 10000, formaDePagamento: 'pix' });
+    const estorno = await como('2026-12-02', (e) => estornarLancamento(e, luz!, { valor: 3000, data: '2026-12-02', fatura: null }));
+
+    await expect(como('2026-12-03', (e) => duplicarLancamento(e, estorno))).rejects.toThrow(/estorno/i);
+    expect(await saldo('2026-12-03')).toBe(100000 - 10000 + 3000);
   });
 });
 

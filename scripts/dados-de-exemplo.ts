@@ -145,6 +145,9 @@ for (let m = 3; m >= 1; m--) {
   await lancar({ descricao: 'Delivery', valor: entre(4000, 7000), data: noDia(m, 25), contaId: carteira, categoriaId: ids.restaurantes });
   await lancar({ descricao: 'Farmácia', valor: entre(3000, 9000), data: noDia(m, 14), contaId: carteira, categoriaId: ids.saude });
   await lancar({ descricao: 'Cinema', valor: 6400, data: noDia(m, 21), contaId: extra, categoriaId: ids.lazer });
+  await lancar({ descricao: 'Celular', valor: 5990, data: noDia(m, 18), contaId: principal, categoriaId: ids.casa });
+  await lancar({ descricao: 'Streaming de filmes', valor: 5590, data: noDia(m, 22), contaId: principal, categoriaId: ids.assinaturas });
+  await lancar({ descricao: 'Academia', valor: 9990, data: noDia(m, 5), contaId: extra, categoriaId: ids.lazer });
   await como((e) =>
     registrarTransferencia(e, { origemId: corrente, destinoId: carteira, valor: 40000, data: noDia(m, 6), descricao: 'Recarga da carteira', efetivado: true, fatura: null }),
   );
@@ -177,7 +180,7 @@ const serie = async (s: { tipo?: 'receita' | 'despesa'; descricao: string; valor
       valor: s.valor,
       contaId: s.contaId,
       categoriaId: s.categoriaId,
-      formaDePagamento: s.contaId === corrente ? 'boleto' : null,
+      formaDePagamento: s.contaId !== corrente ? null : s.tipo === 'receita' ? 'transferencia' : 'boleto',
       frequencia: 'mensal',
       inicio: montarData(ano, mes, s.dia),
       fim: null,

@@ -62,7 +62,7 @@ export async function removerOrcamento(_: EstadoDoFormulario, dados: FormData): 
     return falha(erro);
   }
   revalidatePath('/', 'layout');
-  redirect(`/planejamento?mes=${mes}&aviso=orcamento-removido`);
+  redirect(`/planejamento?mes=${mes}&aviso=orcamento-excluido`);
 }
 
 // Metas

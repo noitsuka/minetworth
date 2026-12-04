@@ -6,10 +6,9 @@ import { Aviso, CabecalhoDaPagina, Etiqueta, LinkDeVolta, NavegadorDeMes, PontoD
 import { LinkDeBotao } from '@/componentes/botao';
 import { Valor } from '@/componentes/valor';
 import { ROTULOS_DOS_TIPOS } from '@/dominio/contas';
-import { ehMesValido, fimDoMes, formatarMes, mesDaData, primeiroDiaDoMes } from '@/dominio/datas';
+import { ehMesValido, fimDoMes, formatarDataCurta, formatarMes, mesDaData, primeiroDiaDoMes } from '@/dominio/datas';
 import { type LancamentoDetalhado, listarLancamentos } from '@/servidor/casos-de-uso/lancamentos';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
-import { diaEMes } from '../../cartoes/fatura';
 import { ArquivarOuExcluir } from '../arquivar-ou-excluir';
 import { contasDoUsuario, tituloDaConta } from '../contas-do-usuario';
 import estilos from '../contas.module.css';
@@ -21,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 function detalhesDoLancamento(l: LancamentoDetalhado, hoje: string): string[] {
-  const partes = [diaEMes(l.data, hoje)];
+  const partes = [formatarDataCurta(l.data, hoje)];
   if (l.tipo === 'transferencia' && l.contraparte) {
     partes.push(
       l.contraparte.tipo === 'cartao_credito' ? `pagamento da fatura do ${l.contraparte.nome}` : `${l.valor < 0 ? 'para' : 'de'} ${l.contraparte.nome}`,

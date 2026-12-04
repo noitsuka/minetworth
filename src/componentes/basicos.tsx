@@ -210,10 +210,10 @@ export function EscolhaPorLink({ rotulo, opcoes }: { rotulo: string; opcoes: { h
 }
 
 /** Carregamento de uma tela: o título já aparece, e blocos vazios ocupam o lugar do conteúdo. */
-export function CarregandoPagina({ titulo, mensagem }: { titulo: string; mensagem: string }) {
+export function CarregandoPagina({ titulo, mensagem }: { titulo?: string; mensagem: string }) {
   return (
     <div aria-busy="true">
-      <CabecalhoDaPagina titulo={titulo} />
+      {titulo && <CabecalhoDaPagina titulo={titulo} />}
       <p className="so-leitor" role="status">
         {mensagem}
       </p>

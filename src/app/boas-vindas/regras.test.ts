@@ -35,16 +35,23 @@ describe('inicioDaContaFixa', () => {
 });
 
 describe('serieRepetida', () => {
-  const aluguel = { tipo: 'despesa' as const, descricao: 'Aluguel', valor: 165_000, inicio: '2026-12-10', conta: { id: 'c1' } };
+  const aluguel = { tipo: 'despesa' as const, descricao: 'Aluguel', valor: 165_000, inicio: '2026-12-10', frequencia: 'mensal' as const, conta: { id: 'c1' } };
+  const nova = { tipo: 'despesa' as const, descricao: 'Aluguel', valor: 165_000, diaPreferido: 10, contaId: 'c1' };
 
-  it('mesma descrição, valor, dia e conta é repetida, mesmo com o início em outro mês', () => {
-    expect(serieRepetida([aluguel], { tipo: 'despesa', descricao: 'Aluguel', valor: 165_000, inicio: '2027-01-10', contaId: 'c1' })).toBe(true);
+  it('mesma descrição, valor, dia e conta é repetida; sem dia preferido, vale o dia do início', () => {
+    expect(serieRepetida([aluguel], nova)).toBe(true);
+  });
+
+  it('compara o dia da série, não o dia do início: o salário do dia 31 reenviado depois da virada do mês', () => {
+    // Começou num mês curto: o início diz 30, a série é do dia 31.
+    const salario = { ...aluguel, tipo: 'receita' as const, descricao: 'Salário', inicio: '2027-04-30', diaPreferido: 31 };
+    expect(serieRepetida([salario], { ...nova, tipo: 'receita', descricao: 'Salário', diaPreferido: 31 })).toBe(true);
+    expect(serieRepetida([salario], { ...nova, tipo: 'receita', descricao: 'Salário', diaPreferido: 30 })).toBe(false);
   });
 
   it('qualquer diferença cria outra série', () => {
-    const nova = { tipo: 'despesa' as const, descricao: 'Aluguel', valor: 165_000, inicio: '2026-12-10', contaId: 'c1' };
     expect(serieRepetida([aluguel], { ...nova, valor: 170_000 })).toBe(false);
-    expect(serieRepetida([aluguel], { ...nova, inicio: '2026-12-11' })).toBe(false);
+    expect(serieRepetida([aluguel], { ...nova, diaPreferido: 11 })).toBe(false);
     expect(serieRepetida([aluguel], { ...nova, descricao: 'Condomínio' })).toBe(false);
     expect(serieRepetida([aluguel], { ...nova, contaId: 'c2' })).toBe(false);
     expect(serieRepetida([aluguel], { ...nova, tipo: 'receita' })).toBe(false);

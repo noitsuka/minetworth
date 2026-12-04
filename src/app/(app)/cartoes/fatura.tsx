@@ -1,7 +1,7 @@
 import { Etiqueta } from '@/componentes/basicos';
 import type { SituacaoDaFatura } from '@/dominio/cartao';
 import { ehContaDoDiaADia } from '@/dominio/contas';
-import { formatarData, formatarMes, mesDaData } from '@/dominio/datas';
+import { formatarDataCurta, formatarMes, mesDaData } from '@/dominio/datas';
 import type { ResumoDeFatura } from '@/servidor/casos-de-uso/cartoes';
 import type { ContaComSaldo } from '@/servidor/casos-de-uso/contas';
 
@@ -21,14 +21,11 @@ export function EtiquetaDaFatura({ situacao }: { situacao: SituacaoDaFatura }) {
 
 export const nomeDaFatura = (fatura: string, estilo: 'mes' | 'nomeDoMes' = 'mes') => `Fatura de ${formatarMes(mesDaData(fatura), estilo)}`;
 
-/** "3 de dez" no ano de hoje; "3 de dez de 2027" fora dele. */
-export const diaEMes = (data: string, hoje: string) =>
-  data.slice(0, 4) === hoje.slice(0, 4) ? formatarData(data, 'diaMes') : `${formatarData(data, 'diaMes')} de ${data.slice(0, 4)}`;
 
 /** A data que importa agora: o fechamento enquanto a fatura não fechou; depois, o vencimento. */
 export function quandoDaFatura(f: Pick<ResumoDeFatura, 'situacao' | 'fechamento' | 'vencimento'>, hoje: string): string {
-  if (f.situacao === 'aberta' || f.situacao === 'futura') return `fecha ${diaEMes(f.fechamento, hoje)}`;
-  return `${f.vencimento < hoje ? 'venceu' : 'vence'} ${diaEMes(f.vencimento, hoje)}`;
+  if (f.situacao === 'aberta' || f.situacao === 'futura') return `fecha ${formatarDataCurta(f.fechamento, hoje)}`;
+  return `${f.vencimento < hoje ? 'venceu' : 'vence'} ${formatarDataCurta(f.vencimento, hoje)}`;
 }
 
 /** Contas que pagam a fatura: as do dia a dia primeiro e, entre elas, a de maior saldo, que vem sugerida. */

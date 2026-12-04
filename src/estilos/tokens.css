@@ -5,9 +5,11 @@
  * controles e cores de gráfico ≥ 3:1.
  *
  * Cores de série (--entrada e --cat-*): no escuro ficam entre L 0,58 e 0,69 em OKLCH, para
- * não brilharem sobre o fundo; os pares fixos dos gráficos (receitas × despesas; fixas,
- * parcelas e avulsos) passam no validador de paleta nos dois temas. As 10 cores de
- * categoria são escolhidas pela pessoa e sempre aparecem com o nome ao lado.
+ * não brilharem sobre o fundo. As 10 cores de categoria são escolhidas pela pessoa e sempre
+ * aparecem com o nome ao lado. Nos relatórios, o que não é categoria usa neutros: despesas
+ * em --borda-controle ao lado de receitas em --entrada (o cinza reprova de propósito no piso
+ * de croma do validador; legenda, total e tabela dão a identidade), e a rampa de texto
+ * terciário até borda de controle para fixas, parcelas e avulsos, aprovada como ordinal.
  */
 
 :root {

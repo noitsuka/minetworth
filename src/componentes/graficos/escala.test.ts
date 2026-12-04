@@ -31,4 +31,8 @@ describe('rotuloCompacto', () => {
     expect(rotuloCompacto(120000)).toMatch(/R\$\s?1,2\s?mil/);
     expect(rotuloCompacto(0)).toMatch(/R\$\s?0/);
   });
+
+  it('usa o sinal de menos tipográfico, como as outras cifras', () => {
+    expect(rotuloCompacto(-500000)).toMatch(/^−R\$\s?5\s?mil$/);
+  });
 });

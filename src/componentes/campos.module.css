@@ -52,7 +52,9 @@ select.controle {
   border-color: var(--texto-secundario);
 }
 
-.controle:focus-visible {
+/* No campo de data, o foco pode estar no botão do calendário, dentro do próprio campo. */
+.controle:focus-visible,
+input[type='date'].controle:focus-within {
   outline: none;
   border-color: var(--foco);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--foco) 25%, transparent);

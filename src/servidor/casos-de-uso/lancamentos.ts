@@ -294,12 +294,7 @@ export async function editarLancamento(escopo: Escopo, id: string, dados: Edicao
             .where(and(eq(lancamento.parcelamentoId, atual.parcelamentoId!), eq(lancamento.usuarioId, usuarioId), gte(lancamento.parcela, atual.parcela!)))
         ).map((l) => l.id)
       : [id];
-    const estornos = await tx
-      .select({ total: sql<number>`sum(${lancamento.valor})`.mapWith(Number) })
-      .from(lancamento)
-      .where(and(inArray(lancamento.estornoDeId, compras), eq(lancamento.usuarioId, usuarioId)))
-      .groupBy(lancamento.estornoDeId);
-    if (estornos.some((e) => e.total > -valor)) {
+    if ([...(await estornadoPorCompra(escopo, compras)).values()].some((total) => total > -valor)) {
       throw new ErroDeNegocio('O valor não pode ficar menor que os estornos já registrados para esta compra.');
     }
   }
@@ -388,6 +383,8 @@ export async function duplicarLancamento(escopo: Escopo, id: string): Promise<st
   if (original.tipo !== 'receita' && original.tipo !== 'despesa') {
     throw new ErroDeNegocio('Só receitas e despesas podem ser duplicadas.');
   }
+  // O estorno é um crédito gravado como despesa: copiado, viraria uma despesa negativa solta.
+  if (original.estornoDeId) throw new ErroDeNegocio('Estornos não podem ser duplicados. Para outro estorno, use "Estornar" na compra.');
   if (!original.categoriaId) throw new Error('Receita ou despesa sem categoria.');
   const [novo] = await registrarLancamento(escopo, {
     tipo: original.tipo,
@@ -554,6 +551,17 @@ export async function totalEstornado({ tx, usuarioId }: Escopo, compraId: string
     .from(lancamento)
     .where(and(eq(lancamento.estornoDeId, compraId), eq(lancamento.usuarioId, usuarioId), exceto ? ne(lancamento.id, exceto) : undefined));
   return linha?.total ?? 0;
+}
+
+/** Quanto já foi estornado de cada compra, numa consulta só. Compra sem estorno fica fora do mapa. */
+export async function estornadoPorCompra({ tx, usuarioId }: Escopo, compras: string[]): Promise<Map<string, number>> {
+  if (compras.length === 0) return new Map();
+  const linhas = await tx
+    .select({ compra: lancamento.estornoDeId, total: sql<number>`sum(${lancamento.valor})`.mapWith(Number) })
+    .from(lancamento)
+    .where(and(inArray(lancamento.estornoDeId, compras), eq(lancamento.usuarioId, usuarioId)))
+    .groupBy(lancamento.estornoDeId);
+  return new Map(linhas.map((l) => [l.compra!, l.total]));
 }
 
 /**
