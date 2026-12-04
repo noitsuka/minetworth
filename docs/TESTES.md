@@ -55,7 +55,7 @@ npm run test:e2e       # ponta a ponta (instale antes: npx playwright install ch
 
 Atualizados a cada rodada; veja a última entrada em `docs/CONTINUIDADE.md`.
 
-Em 04/12/2026, depois da última rodada de correções (commit b699e9c): `npx vitest run` passou com 38 arquivos e 334 testes; `npx tsc --noEmit` e `npx eslint .` sem erros nem avisos; `npm run test:e2e` passou com 34 execuções em 4 arquivos (21 testes, parte deles repetida nos projetos desktop-escuro, celular e celular-escuro), com o build de produção. Nenhum arquivo servido ao navegador (`.next/static`) contém `DATABASE_URL`, `BETTER_AUTH_SECRET`, `RESEND_API_KEY`, endereço `postgres://` ou o valor do segredo local.
+Em 04/12/2026, depois da última rodada de correções (commit 22bae64): `npx vitest run` passou com 38 arquivos e 335 testes; `npx tsc --noEmit` e `npx eslint .` sem erros nem avisos; `npm run test:e2e` passou com 34 execuções em 4 arquivos (21 testes, parte deles repetida nos projetos desktop-escuro, celular e celular-escuro), com o build de produção. Nenhum arquivo servido ao navegador (`.next/static`) contém `DATABASE_URL`, `BETTER_AUTH_SECRET`, `RESEND_API_KEY`, endereço `postgres://` ou o valor do segredo local.
 
 ### Desempenho
 
