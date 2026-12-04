@@ -5,11 +5,11 @@
 //
 // Todos os nomes, valores e datas são inventados. O e-mail usa o domínio reservado .test.
 
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull, lt, sql } from 'drizzle-orm';
 import { adicionarDias, adicionarMeses, hojeNoFuso, inicioDoMes, montarData, separarData } from '@/dominio/datas';
 import { autenticacao } from '@/servidor/autenticacao';
 import { banco } from '@/servidor/banco/cliente';
-import { preferencia, user } from '@/servidor/banco/esquema';
+import { lancamento, preferencia, user } from '@/servidor/banco/esquema';
 import { type Escopo, emTransacaoDoUsuario } from '@/servidor/banco/transacao';
 import type { Banco } from '@/servidor/banco/transacao';
 import { categoriaPeloNome } from '@/servidor/casos-de-uso/categorias';
@@ -68,7 +68,10 @@ const noDia = (mesesAtras: number, dia: number) => {
 const corrente = await como((e) => criarConta(e, { nome: 'Conta corrente', tipo: 'corrente', cor: 'azul', saldoInicial: 0 }));
 const carteira = await como((e) => criarConta(e, { nome: 'Carteira digital', tipo: 'carteira_digital', cor: 'violeta', saldoInicial: 0 }));
 const reserva = await como((e) => criarConta(e, { nome: 'Reserva', tipo: 'poupanca', cor: 'jade', saldoInicial: 0 }));
-await como((e) => criarConta(e, { nome: 'Tesouro Selic', tipo: 'investimento', cor: 'oliva', saldoInicial: 1230000 }));
+// O saldo inicial vale da data do escopo: o investimento já existia no começo do histórico.
+await emTransacaoDoUsuario(db, usuarioId, (tx) =>
+  criarConta({ tx, usuarioId, hoje: inicio }, { nome: 'Tesouro Selic', tipo: 'investimento', cor: 'oliva', saldoInicial: 1230000 }),
+);
 const principal = await como((e) => criarCartao(e, { nome: 'Cartão principal', cor: 'ardosia', limite: 800000, diaFechamento: 3, diaVencimento: 10 }));
 const extra = await como((e) => criarCartao(e, { nome: 'Cartão da loja', cor: 'terracota', limite: 250000, diaFechamento: 20, diaVencimento: 28 }));
 
@@ -163,10 +166,11 @@ for (const cartaoId of [principal, extra]) {
   }
 }
 
-// Contas fixas daqui em diante.
-const serie = (s: { tipo?: 'receita' | 'despesa'; descricao: string; valor: number; dia: number; contaId: string; categoriaId: string }) => {
+// Contas fixas daqui em diante. O histórico com a mesma descrição passa a ser da série,
+// como se ela tivesse gerado esses meses: relatórios e lista contam as contas fixas desde o início.
+const serie = async (s: { tipo?: 'receita' | 'despesa'; descricao: string; valor: number; dia: number; contaId: string; categoriaId: string }) => {
   const { ano, mes } = separarData(hoje);
-  return como((e) =>
+  const id = await como((e) =>
     criarRecorrencia(e, {
       tipo: s.tipo ?? 'despesa',
       descricao: s.descricao,
@@ -180,6 +184,20 @@ const serie = (s: { tipo?: 'receita' | 'despesa'; descricao: string; valor: numb
       observacoes: null,
       primeiraJaEfetivada: montarData(ano, mes, s.dia) < hoje,
     }),
+  );
+  await como((e) =>
+    e.tx
+      .update(lancamento)
+      .set({ recorrenciaId: id, dataPrevista: sql`${lancamento.data}` })
+      .where(
+        and(
+          eq(lancamento.usuarioId, usuarioId),
+          eq(lancamento.contaId, s.contaId),
+          eq(lancamento.descricao, s.descricao),
+          isNull(lancamento.recorrenciaId),
+          lt(lancamento.data, inicioDoMes(hoje)),
+        ),
+      ),
   );
 };
 await serie({ tipo: 'receita', descricao: 'Salário', valor: 520000, dia: 5, contaId: corrente, categoriaId: ids.salario });

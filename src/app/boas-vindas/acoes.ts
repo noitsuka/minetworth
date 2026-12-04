@@ -2,28 +2,25 @@
 
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { adicionarMeses, montarData, separarData, diasNoMes } from '@/dominio/datas';
 import { categoriaPeloNome } from '@/servidor/casos-de-uso/categorias';
 import { criarCartao, criarConta } from '@/servidor/casos-de-uso/contas';
 import { concluirBoasVindas } from '@/servidor/casos-de-uso/preferencias';
-import { criarRecorrencia } from '@/servidor/casos-de-uso/recorrencias';
-import { noEscopoDoUsuario } from '@/servidor/sessao';
+import { criarRecorrencia, listarRecorrencias } from '@/servidor/casos-de-uso/recorrencias';
+import { limitarEscritas } from '@/servidor/limite-de-taxa';
+import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { lerFormulario, zId, zMarcado, zTexto, zValor, zValorComSinal } from '@/servidor/validacao';
 import { type EstadoDoFormulario, falha } from '../(app)/resultado';
+import { inicioDaContaFixa, inicioDaRenda, serieRepetida } from './regras';
 import { CONTAS_SUGERIDAS } from './sugestoes';
 
-const zDia = z.coerce.number('Informe o dia.').int().min(1, 'Use um dia de 1 a 31.').max(31, 'Use um dia de 1 a 31.');
+const zDia = z.coerce.number('Informe o dia.').int('Use um dia de 1 a 31.').min(1, 'Use um dia de 1 a 31.').max(31, 'Use um dia de 1 a 31.');
 
-/** Próxima data com o dia pedido a partir do mês de hoje (dia 31 vira o último dia em meses curtos). */
-function dataNoMes(hoje: string, dia: number, proximoMes = false): string {
-  const base = proximoMes ? adicionarMeses(hoje, 1) : hoje;
-  const { ano, mes } = separarData(base);
-  return montarData(ano, mes, Math.min(dia, diasNoMes(ano, mes)));
-}
+const limitar = async () => limitarEscritas((await obterContexto()).usuarioId);
 
 export async function salvarContaPrincipal(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
   const campos = lerFormulario(dados);
   try {
+    await limitar();
     const entrada = z
       .object({
         nome: zTexto(40),
@@ -41,24 +38,26 @@ export async function salvarContaPrincipal(_: EstadoDoFormulario, dados: FormDat
 export async function salvarRenda(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
   const campos = lerFormulario(dados);
   try {
+    await limitar();
     const entrada = z
       .object({ descricao: zTexto(120), valor: zValor, dia: zDia, contaId: zId, jaRecebi: zMarcado })
       .parse(campos);
     await noEscopoDoUsuario(async (escopo) => {
       const categoriaId = await categoriaPeloNome(escopo, 'Salário', 'receita');
       if (!categoriaId) throw new Error('Categoria Salário ausente.');
-      const desteMes = dataNoMes(escopo.hoje, entrada.dia);
-      // Se o dia deste mês já passou e o dinheiro não entrou, a série começa neste mês, pendente.
-      const inicio = desteMes >= escopo.hoje || !entrada.jaRecebi ? desteMes : dataNoMes(escopo.hoje, entrada.dia, true);
-      await criarRecorrencia(escopo, {
-        tipo: 'receita',
+      const serie = {
+        tipo: 'receita' as const,
         descricao: entrada.descricao,
         valor: entrada.valor,
         contaId: entrada.contaId,
+        inicio: inicioDaRenda(escopo.hoje, entrada.dia, entrada.jaRecebi),
+      };
+      if (serieRepetida(await listarRecorrencias(escopo), serie)) return;
+      await criarRecorrencia(escopo, {
+        ...serie,
         categoriaId,
         formaDePagamento: 'transferencia',
         frequencia: 'mensal',
-        inicio,
         fim: null,
         observacoes: null,
         primeiraJaEfetivada: false,
@@ -70,30 +69,38 @@ export async function salvarRenda(_: EstadoDoFormulario, dados: FormData): Promi
   redirect('/boas-vindas?passo=3');
 }
 
-
 export async function salvarContasFixas(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
   const campos = lerFormulario(dados);
+  // Linha sem valor é conta que a pessoa não tem: o dia dela não importa.
   const escolhidas = CONTAS_SUGERIDAS.filter((c) => campos[`${c.chave}-valor`]?.trim());
   try {
-    const contaId = zId.parse(campos.contaId);
-    const itens = escolhidas.map((c) => ({
-      ...c,
-      valor: zValor.parse(campos[`${c.chave}-valor`]),
-      dia: zDia.parse(campos[`${c.chave}-dia`]),
-    }));
+    await limitar();
+    // As chaves do esquema são os nomes dos campos, para cada erro aparecer na linha certa.
+    const entrada = z
+      .object({
+        contaId: zId,
+        ...Object.fromEntries(escolhidas.flatMap((c) => [[`${c.chave}-valor`, zValor], [`${c.chave}-dia`, zDia]])),
+      })
+      .parse(campos);
     await noEscopoDoUsuario(async (escopo) => {
-      for (const item of itens) {
+      const existentes = await listarRecorrencias(escopo);
+      for (const item of escolhidas) {
+        // Chaves montadas em tempo de execução: o TypeScript não sabe o tipo de cada uma.
+        const serie = {
+          tipo: 'despesa' as const,
+          descricao: item.descricao,
+          valor: entrada[`${item.chave}-valor`] as number,
+          contaId: entrada.contaId as string,
+          inicio: inicioDaContaFixa(escopo.hoje, entrada[`${item.chave}-dia`] as number),
+        };
+        if (serieRepetida(existentes, serie)) continue;
         const categoriaId = await categoriaPeloNome(escopo, item.categoria, 'despesa');
         if (!categoriaId) throw new Error(`Categoria ${item.categoria} ausente.`);
         await criarRecorrencia(escopo, {
-          tipo: 'despesa',
-          descricao: item.descricao,
-          valor: item.valor,
-          contaId,
+          ...serie,
           categoriaId,
           formaDePagamento: 'boleto',
           frequencia: 'mensal',
-          inicio: dataNoMes(escopo.hoje, item.dia),
           fim: null,
           observacoes: null,
           primeiraJaEfetivada: false,
@@ -109,16 +116,17 @@ export async function salvarContasFixas(_: EstadoDoFormulario, dados: FormData):
 export async function salvarCartao(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
   const campos = lerFormulario(dados);
   try {
+    await limitar();
     const entrada = z
       .object({
         nome: zTexto(40),
         limite: zValor,
         diaFechamento: zDia,
         diaVencimento: zDia,
-        faturaAtual: z.string().optional(),
+        // Campo opcional: vazio ou zero quer dizer fatura sem compras.
+        faturaAtual: zValorComSinal.refine((v) => v >= 0, 'O valor da fatura não pode ser negativo.'),
       })
       .parse(campos);
-    const faturaAtual = entrada.faturaAtual?.trim() ? zValor.parse(entrada.faturaAtual) : 0;
     await noEscopoDoUsuario((escopo) =>
       criarCartao(escopo, {
         nome: entrada.nome,
@@ -126,7 +134,7 @@ export async function salvarCartao(_: EstadoDoFormulario, dados: FormData): Prom
         limite: entrada.limite,
         diaFechamento: entrada.diaFechamento,
         diaVencimento: entrada.diaVencimento,
-        saldoDaFaturaAtual: faturaAtual,
+        saldoDaFaturaAtual: entrada.faturaAtual,
       }),
     );
   } catch (erro) {
@@ -136,6 +144,7 @@ export async function salvarCartao(_: EstadoDoFormulario, dados: FormData): Prom
 }
 
 export async function concluir(): Promise<void> {
+  await limitar();
   await noEscopoDoUsuario(concluirBoasVindas);
   redirect('/painel');
 }

@@ -110,8 +110,9 @@ export function GraficoDeSaldo({
             </tr>
           </thead>
           <tbody>
+            {/* Uma linha por mudança, no dia em que o saldo muda, mais o primeiro e o último dia. */}
             {pontos
-              .filter((p, i, lista) => i === lista.length - 1 || p.saldo !== lista[i + 1]?.saldo || p.realizado !== lista[i + 1]?.realizado)
+              .filter((p, i, lista) => i === 0 || i === lista.length - 1 || p.saldo !== lista[i - 1]!.saldo || p.realizado !== lista[i - 1]!.realizado)
               .map((p) => (
                 <tr key={`${p.data}-${p.realizado}`}>
                   <td>{formatarData(p.data)}</td>

@@ -1,15 +1,15 @@
-import { CalendarClock, Check, Eye, EyeOff, Wallet } from 'lucide-react';
+import { CalendarClock, Eye, EyeOff, Wallet } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
-import { BarraDeProgresso, CabecalhoDaPagina, Etiqueta, NavegadorDeMes, PontoDeCor, Secao, Vazio } from '@/componentes/basicos';
+import { BarraDeProgresso, Etiqueta, NavegadorDeMes, PontoDeCor, Secao, Vazio } from '@/componentes/basicos';
 import { Botao, LinkDeBotao } from '@/componentes/botao';
 import { GraficoDeSaldo } from '@/componentes/graficos/grafico-de-saldo';
 import { Valor, textoDoValor } from '@/componentes/valor';
 import { ehContaDoDiaADia } from '@/dominio/contas';
-import { adicionarDias, ehMesValido, fimDoMes, formatarData, formatarMes, mesDaData, primeiroDiaDoMes } from '@/dominio/datas';
+import { ehMesValido, fimDoMes, formatarData, formatarMes, mesDaData, primeiroDiaDoMes } from '@/dominio/datas';
 import { formatarPercentual } from '@/dominio/dinheiro';
-import { obterPainel, type Painel } from '@/servidor/casos-de-uso/painel';
+import { DIAS_DOS_PROXIMOS, obterPainel, type Painel } from '@/servidor/casos-de-uso/painel';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { alternarValoresOcultos } from '../acoes-da-sessao';
 import { marcarComoEfetivado } from '../lancamentos/acoes-rapidas';
@@ -17,19 +17,21 @@ import estilos from './painel.module.css';
 
 export const metadata: Metadata = { title: 'Painel' };
 
-function explicacaoDoLivre(p: Painel, oculto: boolean): string {
+/** A conta que dá o número, com os mesmos valores: livre = saldo do dia mais apertado − reservado. */
+function explicacaoDoLivre(p: Painel, oculto: boolean, hoje: string): string {
   const projecao = p.projecao!;
-  const v = (c: number) => (oculto ? 'valores ocultos' : textoDoValor(c));
   const fim = formatarData(fimDoMes(primeiroDiaDoMes(p.mes)), 'diaMes');
-  const reserva = p.reservado > 0 ? ` e mantém ${v(p.reservado)} reservados em metas` : '';
-  if (oculto) return `Considera o saldo de hoje, o que entra e o que vence até ${fim}${p.reservado > 0 ? ' e as reservas em metas' : ''}.`;
+  if (oculto) return `É o saldo do dia mais apertado até ${fim}${p.reservado > 0 ? ', menos o que está reservado em metas' : ''}.`;
+  const { data, saldo } = projecao.menorSaldo;
+  const dia = data === hoje ? 'hoje' : formatarData(data, 'diaMes');
+  const conta = `É o saldo do dia mais apertado até ${fim} (${dia}, ${textoDoValor(saldo)})${p.reservado > 0 ? ` menos ${textoDoValor(p.reservado)} reservados em metas` : ''}.`;
   if ((p.livreParaGastar ?? 0) >= 0) {
-    return `Considera ${v(p.saldoEmContas)} nas contas hoje, ${v(projecao.entradas)} a receber e ${v(projecao.saidas)} a pagar até ${fim}${reserva}. O dia mais apertado é ${formatarData(projecao.menorSaldo.data, 'diaMes')}, com ${v(projecao.menorSaldo.saldo)}.`;
+    return `${conta} Até lá entram ${textoDoValor(projecao.entradas)} e saem ${textoDoValor(projecao.saidas)}, entre contas e faturas.`;
   }
   if (projecao.primeiroDiaNegativo) {
-    return `As contas até ${fim} passam do que entra antes delas. O saldo fica negativo em ${formatarData(projecao.primeiroDiaNegativo, 'diaMes')}.`;
+    return `${conta} As contas passam do que entra antes delas, e o saldo fica negativo em ${formatarData(projecao.primeiroDiaNegativo, 'diaMes')}.`;
   }
-  return `O saldo não fica negativo, mas para pagar tudo até ${fim} será preciso usar parte dos ${v(p.reservado)} reservados em metas.`;
+  return `${conta} O saldo não fica negativo, mas para pagar tudo será preciso usar parte da reserva.`;
 }
 
 export default async function PaginaDoPainel({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
@@ -43,17 +45,18 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
   const nomeDoMes = formatarMes(mes, 'nomeDoMes');
 
   const cabecalho = (
-    <CabecalhoDaPagina
-      titulo={<NavegadorDeMes mes={mes} mesAtual={mesAtual} caminho="/painel" titulo />}
-      acoes={
-        <form action={alternarValoresOcultos}>
-          <Botao type="submit" variante="secundario" pequeno aria-pressed={oculto}>
-            {oculto ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
-            {oculto ? 'Mostrar valores' : 'Ocultar valores'}
-          </Botao>
-        </form>
-      }
-    />
+    <header className={estilos.cabecalho}>
+      <NavegadorDeMes mes={mes} mesAtual={mesAtual} caminho="/painel" titulo />
+    </header>
+  );
+  // O rótulo muda com o estado; aria-pressed junto faria o leitor anunciar "Mostrar valores, pressionado".
+  const alternarValores = (
+    <form action={alternarValoresOcultos}>
+      <Botao type="submit" variante="fantasma" pequeno>
+        {oculto ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
+        <span className={estilos.rotuloDoAlternar}>{oculto ? 'Mostrar valores' : 'Ocultar valores'}</span>
+      </Botao>
+    </form>
   );
 
   if (p.contas.length === 0) {
@@ -73,11 +76,14 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
     );
   }
 
-  const limiteProximos = adicionarDias(contexto.hoje, 10);
-  const proximos =
-    p.projecao?.passos.filter((passo) => passo.data <= limiteProximos && (passo.emAtraso || passo.data >= contexto.hoje)).slice(0, 7) ?? [];
+  const proximos = p.proximos?.slice(0, 5) ?? [];
+  const foraDaLista = (p.proximos?.length ?? 0) - proximos.length;
   const contasDoDiaADia = p.contas.filter((c) => ehContaDoDiaADia(c.tipo));
   const maiorCategoria = Math.max(...p.categorias.map((c) => c.total), 1);
+  // Uma categoria só não vira "Outras": aparece pelo nome.
+  const categoriasVisiveis = p.categorias.length > 7 ? p.categorias.slice(0, 6) : p.categorias;
+  const outras = p.categorias.slice(categoriasVisiveis.length);
+  const totalDasOutras = outras.reduce((total, c) => total + c.total, 0);
   const gastoTotal = p.despesas.pagas;
   const comparacao =
     p.gastoNoMesmoPontoDoMesAnterior && p.gastoNoMesmoPontoDoMesAnterior > 0
@@ -91,17 +97,23 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
         <Secao className={estilos.principal}>
           {p.momento === 'atual' && p.livreParaGastar !== null ? (
             <>
-              <p className={estilos.rotuloDoNumero}>Livre para gastar até {formatarData(fimDoPeriodo, 'diaMes')}</p>
+              <div className={estilos.topoDoPrincipal}>
+                <h2 className={estilos.rotuloDoNumero}>Livre para gastar até {formatarData(fimDoPeriodo, 'diaMes')}</h2>
+                {alternarValores}
+              </div>
               <p className={`${estilos.numero} ${p.livreParaGastar < 0 ? estilos.negativo : ''}`}>
                 <Valor centavos={p.livreParaGastar} oculto={oculto} />
               </p>
-              <p className={estilos.explicacao}>{explicacaoDoLivre(p, oculto)}</p>
+              <p className={estilos.explicacao}>{explicacaoDoLivre(p, oculto, contexto.hoje)}</p>
             </>
           ) : (
             <>
-              <p className={estilos.rotuloDoNumero}>
-                {p.momento === 'passado' ? `Saldo nas contas em ${formatarData(fimDoPeriodo, 'diaMes')}` : `Saldo previsto para ${formatarData(fimDoPeriodo, 'diaMes')}`}
-              </p>
+              <div className={estilos.topoDoPrincipal}>
+                <h2 className={estilos.rotuloDoNumero}>
+                  {p.momento === 'passado' ? `Saldo nas contas em ${formatarData(fimDoPeriodo, 'diaMes')}` : `Saldo previsto para ${formatarData(fimDoPeriodo, 'diaMes')}`}
+                </h2>
+                {alternarValores}
+              </div>
               <p className={estilos.numero}>
                 <Valor centavos={p.saldoDiario.at(-1)?.saldo ?? 0} oculto={oculto} />
               </p>
@@ -133,9 +145,19 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
           </ul>
         </Secao>
 
-        <Secao titulo="Próximos dias" link={{ href: '/calendario', rotulo: 'Calendário' }} className={estilos.lateral}>
-          {proximos.length === 0 ? (
-            <Vazio icone={CalendarClock} titulo="Nada previsto para os próximos 10 dias" />
+        <Secao titulo="Vence em breve" link={{ href: '/calendario', rotulo: 'Calendário' }} className={estilos.lateral}>
+          {p.proximos === null ? (
+            <Vazio
+              icone={CalendarClock}
+              titulo="Os próximos vencimentos aparecem no mês atual"
+              acao={
+                <LinkDeBotao href="/painel" variante="secundario" pequeno>
+                  Ir para o mês atual
+                </LinkDeBotao>
+              }
+            />
+          ) : proximos.length === 0 ? (
+            <Vazio icone={CalendarClock} titulo={`Nada vence nos próximos ${DIAS_DOS_PROXIMOS} dias`} />
           ) : (
             <ul className={estilos.proximos}>
               {proximos.map((passo) => (
@@ -149,23 +171,34 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
                   </div>
                   <Valor centavos={passo.valor} sinal="sempre" colorir oculto={oculto} />
                   {passo.tipo === 'fatura' && passo.cartaoId ? (
-                    <Link className={estilos.acao} href={`/cartoes/${passo.cartaoId}?fatura=${passo.fatura}` as never}>
-                      Pagar
-                    </Link>
-                  ) : !passo.id.startsWith('fatura:') && passo.certeza === 'previsto' ? (
-                    <form action={marcarComoEfetivado}>
-                      <input type="hidden" name="id" value={passo.id} />
-                      <button type="submit" className={estilos.acao} aria-label={`${passo.valor > 0 ? 'Recebi' : 'Paguei'}: ${passo.descricao}`}>
-                        <Check aria-hidden />
-                        {passo.valor > 0 ? 'Recebi' : 'Paguei'}
-                      </button>
-                    </form>
+                    <LinkDeBotao
+                      className={estilos.acao}
+                      href={`/cartoes/${passo.cartaoId}?fatura=${passo.fatura}` as never}
+                      variante="secundario"
+                      pequeno
+                    >
+                      Pagar<span className="so-leitor">: {passo.descricao}</span>
+                    </LinkDeBotao>
                   ) : (
-                    <span />
+                    !passo.id.startsWith('fatura:') &&
+                    passo.certeza === 'previsto' && (
+                      <form action={marcarComoEfetivado} className={estilos.acao}>
+                        <input type="hidden" name="id" value={passo.id} />
+                        <Botao type="submit" variante="secundario" pequeno>
+                          {passo.valor > 0 ? 'Marcar como recebido' : 'Marcar como pago'}
+                          <span className="so-leitor">: {passo.descricao}</span>
+                        </Botao>
+                      </form>
+                    )
                   )}
                 </li>
               ))}
             </ul>
+          )}
+          {foraDaLista > 0 && (
+            <p className={estilos.semDados}>
+              Mais {foraDaLista} nos próximos {DIAS_DOS_PROXIMOS} dias. Veja todos no calendário.
+            </p>
           )}
         </Secao>
 
@@ -187,7 +220,7 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
               <dd>
                 <Valor centavos={gastoTotal} oculto={oculto} />
               </dd>
-              <dd className={estilos.detalhe}>pela data da compra, inclusive no cartão</dd>
+              <dd className={estilos.detalhe}>{p.momento === 'atual' ? 'do dia 1º até hoje, ' : ''}pela data da compra, inclusive no cartão</dd>
             </div>
             <div>
               <dt>A pagar</dt>
@@ -198,7 +231,7 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
             </div>
             {comparacao !== null && (
               <div>
-                <dt>Comparado ao mesmo ponto do mês passado</dt>
+                <dt>Comparado ao mês passado</dt>
                 <dd className={comparacao > 0 ? estilos.subiu : estilos.desceu}>
                   {comparacao > 0 ? '+' : '−'}
                   {formatarPercentual(Math.abs(comparacao))}
@@ -221,7 +254,7 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
             <p className={estilos.semDados}>Nenhum gasto registrado neste mês.</p>
           ) : (
             <ul className={estilos.listaDeCategorias}>
-              {p.categorias.slice(0, 6).map((c) => (
+              {categoriasVisiveis.map((c) => (
                 <li key={c.categoriaId}>
                   <span className={estilos.nomeDaCategoria}>
                     <PontoDeCor cor={c.cor} />
@@ -231,6 +264,20 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
                   <span className={estilos.barra} style={{ '--largura': `${(c.total / maiorCategoria) * 100}%`, '--cor': `var(--cat-${c.cor})` } as CSSProperties} aria-hidden />
                 </li>
               ))}
+              {outras.length > 0 && (
+                <li>
+                  <span className={estilos.nomeDaCategoria}>
+                    <PontoDeCor cor="ardosia" />
+                    Outras {outras.length} categorias
+                  </span>
+                  <Valor centavos={totalDasOutras} oculto={oculto} />
+                  <span
+                    className={estilos.barra}
+                    style={{ '--largura': `${Math.min(totalDasOutras / maiorCategoria, 1) * 100}%`, '--cor': 'var(--cat-ardosia)' } as CSSProperties}
+                    aria-hidden
+                  />
+                </li>
+              )}
             </ul>
           )}
         </Secao>
@@ -252,7 +299,7 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
           </ul>
           {p.faturas.length > 0 && (
             <ul className={estilos.listaDeFaturas}>
-              {p.faturas.map((f) => (
+              {p.faturas.map((f, i) => (
                 <li key={`${f.cartaoId}-${f.fatura}`}>
                   <div>
                     <Link href={`/cartoes/${f.cartaoId}?fatura=${f.fatura}` as never}>{f.cartaoNome}</Link>
@@ -261,12 +308,7 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
                     </small>
                   </div>
                   <Valor centavos={f.saldo} oculto={oculto} />
-                  {f.cartaoId && (
-                    <BarraDeProgresso
-                      proporcao={(p.contas.find((c) => c.id === f.cartaoId)?.limiteUtilizado ?? 0) / Math.max(p.contas.find((c) => c.id === f.cartaoId)?.cartao?.limite ?? 1, 1)}
-                      rotulo={`Limite usado do ${f.cartaoNome}`}
-                    />
-                  )}
+                  {p.faturas.findIndex((g) => g.cartaoId === f.cartaoId) === i && <LimiteUsado cartao={p.contas.find((c) => c.id === f.cartaoId)} />}
                 </li>
               ))}
             </ul>
@@ -274,5 +316,17 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
         </Secao>
       </div>
     </>
+  );
+}
+
+/** Uma vez por cartão, na primeira fatura dele: a barra mede o limite do cartão inteiro, não a fatura. */
+function LimiteUsado({ cartao }: { cartao: Painel['contas'][number] | undefined }) {
+  if (!cartao?.cartao) return null;
+  const usado = cartao.limiteUtilizado / Math.max(cartao.cartao.limite, 1);
+  return (
+    <div className={estilos.limite}>
+      <BarraDeProgresso proporcao={usado} rotulo={`Limite usado do ${cartao.nome}`} />
+      <small>{formatarPercentual(usado)} do limite do cartão usado</small>
+    </div>
   );
 }

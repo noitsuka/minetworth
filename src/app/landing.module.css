@@ -1,6 +1,8 @@
 .pagina {
   --largura-da-pagina: 1180px;
   min-height: 100dvh;
+  /* A captura da abertura avança além da borda direita no desktop: cortada, sem rolagem lateral. */
+  overflow-x: clip;
 }
 
 .topo {
@@ -17,6 +19,7 @@
   display: flex;
   align-items: center;
   gap: var(--espaco-2);
+  min-height: var(--alvo-minimo);
   font-size: 1.25rem;
   font-weight: 800;
   letter-spacing: -0.02em;
@@ -36,6 +39,9 @@
 }
 
 .acessos > a:first-child {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-minimo);
   color: var(--texto);
 }
 
@@ -85,10 +91,18 @@
 }
 
 /* A interface ao fundo: a captura do painel começa no fim da abertura e é cortada
-   pelo fim da seção, como uma tela vista por cima. */
+   pelo fim da seção, como uma tela vista por cima. A legenda vai para cima da imagem,
+   senão o corte a esconde. */
 .abertura .captura {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--espaco-2);
   margin-top: var(--espaco-10);
   margin-bottom: calc(var(--espaco-12) * -2);
+}
+
+.abertura .captura figcaption {
+  margin-top: 0;
 }
 
 @media (min-width: 1100px) {
@@ -103,7 +117,12 @@
   }
 
   .abertura .captura {
+    display: block;
     margin: 0 calc(var(--espaco-12) * -4) 0 0;
+  }
+
+  .abertura .captura figcaption {
+    margin-top: var(--espaco-2);
   }
 }
 
@@ -199,14 +218,16 @@
   padding: var(--espaco-12) var(--espaco-5);
 }
 
+/* As outras seções contam o próprio padding dentro da largura da página; esta tem o
+   padding por fora, no fundo de ponta a ponta. */
 .privacidade h2 {
-  max-width: var(--largura-da-pagina);
+  max-width: calc(var(--largura-da-pagina) - 2 * var(--espaco-5));
   margin: 0 auto;
   font-size: var(--tamanho-titulo-pagina);
 }
 
 .privacidade ul {
-  max-width: var(--largura-da-pagina);
+  max-width: calc(var(--largura-da-pagina) - 2 * var(--espaco-5));
   margin: var(--espaco-6) auto 0;
   padding: 0;
   list-style: none;
@@ -256,6 +277,7 @@
 .rodape {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   flex-wrap: wrap;
   gap: var(--espaco-3);
   max-width: var(--largura-da-pagina);
@@ -272,5 +294,8 @@
 }
 
 .rodape a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-minimo);
   color: var(--texto-secundario);
 }

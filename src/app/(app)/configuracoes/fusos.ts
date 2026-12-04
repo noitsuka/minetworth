@@ -1,6 +1,6 @@
 /** Fusos do Brasil na base de dados IANA, com o nome que as pessoas reconhecem. */
 export const FUSOS_DO_BRASIL = [
-  ['America/Sao_Paulo', 'Horário de Brasília (Sudeste, Sul, GO e DF)'],
+  ['America/Sao_Paulo', 'Brasília (Sudeste, Sul, GO e DF)'],
   ['America/Bahia', 'Bahia'],
   ['America/Fortaleza', 'Ceará, Rio Grande do Norte, Paraíba, Piauí e Maranhão'],
   ['America/Recife', 'Pernambuco'],

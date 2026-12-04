@@ -1,34 +1,33 @@
-.pagina {
-  display: grid;
-  gap: var(--espaco-5);
-}
-
-/* Exportar */
-
 .exportacoes {
   display: grid;
-  gap: var(--espaco-4);
 }
 
-@media (min-width: 900px) {
-  .exportacoes {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
+/* Blocos separados por linha, como as listas das configurações: cartão dentro de cartão, não. */
 .exportacao {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
   gap: var(--espaco-3);
-  padding: var(--espaco-4);
-  border: 1px solid var(--borda);
-  border-radius: var(--raio);
+  padding: var(--espaco-4) 0;
+  border-top: 1px solid var(--borda);
+}
+
+.exportacao:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.exportacao:last-child {
+  padding-bottom: 0;
 }
 
 .exportacao > svg {
   width: 24px;
   height: 24px;
   color: var(--marca);
+}
+
+.exportacao > :not(svg) {
+  grid-column: 2;
 }
 
 .exportacao h3 {
@@ -42,22 +41,18 @@
   font-size: var(--tamanho-pequeno);
 }
 
-/* O botão fica no pé do cartão, alinhado entre os dois lado a lado. */
-.exportacao > :is(a, button) {
-  margin-top: auto;
-  align-self: stretch;
-}
-
 @media (min-width: 640px) {
   .exportacao > :is(a, button) {
-    align-self: flex-start;
+    justify-self: start;
   }
 }
 
+/* O campo de data do Chromium não encolhe abaixo de ~170 px: no celular, um embaixo do outro. */
 .periodo {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
   gap: var(--espaco-3);
+  max-width: 30rem;
 }
 
 /* Importar */

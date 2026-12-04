@@ -33,8 +33,16 @@ export interface CategoriaDaImportacao {
 type Etapa =
   | { nome: 'escolha' }
   | { nome: 'colunas'; linhas: string[][] }
-  | { nome: 'previa'; previa: TransacaoNaPrevia[]; erros: ErroDeLeitura[] }
-  | { nome: 'concluida'; loteId: string; importadas: number; ignoradas: number };
+  | { nome: 'previa'; previa: TransacaoNaPrevia[]; erros: ErroDeLeitura[]; unidade: Unidade }
+  | { nome: 'concluida'; loteId: string; importadas: number; efetivadas: number; ignoradas: number };
+
+/** Como o arquivo conta as posições dos erros: o OFX por transação, o CSV por linha. */
+interface Unidade {
+  nome: string;
+  plural: string;
+}
+const POR_TRANSACAO: Unidade = { nome: 'Transação', plural: 'transações' };
+const POR_LINHA: Unidade = { nome: 'Linha', plural: 'linhas' };
 
 const quantos = (n: number, um: string, varios: string) => `${n.toLocaleString('pt-BR')} ${n === 1 ? um : varios}`;
 
@@ -81,11 +89,11 @@ export function Importacao({
     setEtapa({ nome: 'escolha' });
   }
 
-  async function conferir(transacoes: TransacaoImportada[], erros: ErroDeLeitura[]) {
+  async function conferir(transacoes: TransacaoImportada[], erros: ErroDeLeitura[], unidade: Unidade) {
     const resposta = await enviar(() => prepararPrevia(contaId, JSON.stringify(transacoes)));
     if (!resposta.ok) return setErro(resposta.erro);
     setErro(null);
-    setEtapa({ nome: 'previa', previa: resposta.previa, erros });
+    setEtapa({ nome: 'previa', previa: resposta.previa, erros, unidade });
   }
 
   function lerArquivo(evento: FormEvent<HTMLFormElement>) {
@@ -103,7 +111,7 @@ export function Importacao({
         if (ehOfx) {
           const leitura = lerOfx(bytes);
           if (leitura.transacoes.length === 0) return setErro('Não achamos transações legíveis nesse arquivo.');
-          return await conferir(leitura.transacoes, leitura.erros);
+          return await conferir(leitura.transacoes, leitura.erros, POR_TRANSACAO);
         }
         const linhas = lerCsv(bytes);
         if (!linhas.some((l) => l.some((c) => c.trim()))) return setErro('O arquivo está vazio.');
@@ -120,7 +128,13 @@ export function Importacao({
       const resposta = await enviar(() => importar({ contaId, json, categoriaDeDespesaId, categoriaDeReceitaId }));
       if (!resposta.ok) return setErro(resposta.erro);
       setErro(null);
-      setEtapa({ nome: 'concluida', loteId: resposta.loteId, importadas: resposta.importadas, ignoradas: selecionadas.length - resposta.importadas });
+      setEtapa({
+        nome: 'concluida',
+        loteId: resposta.loteId,
+        importadas: resposta.importadas,
+        efetivadas: resposta.efetivadas,
+        ignoradas: selecionadas.length - resposta.importadas - resposta.efetivadas,
+      });
       roteador.replace('/configuracoes/dados?aviso=importacao-concluida' as never, { scroll: false });
     });
   }
@@ -199,9 +213,10 @@ export function Importacao({
       {etapa.nome === 'colunas' && (
         <Colunas
           linhas={etapa.linhas}
+          cartao={Boolean(conta?.cartao)}
           pendente={pendente}
           titulo={tituloDaEtapa('Quais colunas são o quê')}
-          aoConferir={(transacoes, erros) => iniciar(() => conferir(transacoes, erros))}
+          aoConferir={(transacoes, erros) => iniciar(() => conferir(transacoes, erros, POR_LINHA))}
           aoVoltar={recomecar}
         />
       )}
@@ -210,6 +225,7 @@ export function Importacao({
         <Previa
           previa={etapa.previa}
           erros={etapa.erros}
+          unidade={etapa.unidade}
           conta={conta}
           categorias={categorias}
           oculto={oculto}
@@ -226,7 +242,9 @@ export function Importacao({
           <Aviso tom="sucesso">
             {etapa.importadas > 0
               ? `${quantos(etapa.importadas, 'lançamento entrou', 'lançamentos entraram')} em ${conta?.nome ?? 'sua conta'}.`
-              : 'Nenhum lançamento novo entrou: tudo já estava na conta.'}
+              : 'Nenhum lançamento novo entrou.'}
+            {etapa.efetivadas > 0 &&
+              ` ${quantos(etapa.efetivadas, 'lançamento previsto passou', 'lançamentos previstos passaram')} a contar no saldo.`}
             {etapa.ignoradas > 0 &&
               ` ${quantos(etapa.ignoradas, 'transação já estava', 'transações já estavam')} na conta e ${etapa.ignoradas === 1 ? 'ficou' : 'ficaram'} de fora.`}
           </Aviso>
@@ -252,7 +270,7 @@ export function Importacao({
                 }
                 botaoPequeno={false}
                 titulo="Desfazer esta importação?"
-                descricao={`${quantos(etapa.importadas, 'lançamento sai', 'lançamentos saem')} de ${conta?.nome ?? 'sua conta'}, com os estornos ligados a eles. O que você editou neles depois da importação também sai.`}
+                descricao={`${quantos(etapa.importadas, 'lançamento sai', 'lançamentos saem')} de ${conta?.nome ?? 'sua conta'}, com os estornos ligados a eles. O que você editou neles depois da importação também sai.${etapa.efetivadas > 0 ? ' Os lançamentos previstos que ela confirmou continuam confirmados.' : ''}`}
               >
                 {(fechar) => (
                   <form
@@ -319,12 +337,14 @@ function sugerirColunas(cabecalho: string[]) {
 
 function Colunas({
   linhas,
+  cartao,
   pendente,
   titulo,
   aoConferir,
   aoVoltar,
 }: {
   linhas: string[][];
+  cartao: boolean;
   pendente: boolean;
   titulo: ReactNode;
   aoConferir: (transacoes: TransacaoImportada[], erros: ErroDeLeitura[]) => void;
@@ -334,9 +354,15 @@ function Colunas({
   const [sugestao] = useState(() => sugerirColunas(cabecalho));
   const [colunas, setColunas] = useState(sugestao.colunas);
   const [separadas, setSeparadas] = useState(sugestao.separadas);
+  // A fatura em CSV de alguns bancos traz a compra positiva: no cartão, com maioria positiva, o sinal já vem invertido.
+  const [inverter, setInverter] = useState(() => {
+    if (!cartao || sugestao.separadas) return false;
+    const { transacoes } = mapearCsv(linhas, { data: sugestao.colunas.data, descricao: sugestao.colunas.descricao, valor: sugestao.colunas.valor });
+    return transacoes.filter((t) => t.valor > 0).length > transacoes.length / 2;
+  });
   const mapa: MapeamentoDoCsv = separadas
     ? { data: colunas.data, descricao: colunas.descricao, debito: colunas.debito, credito: colunas.credito }
-    : { data: colunas.data, descricao: colunas.descricao, valor: colunas.valor };
+    : { data: colunas.data, descricao: colunas.descricao, valor: colunas.valor, inverter };
   const leitura = mapearCsv(linhas, mapa);
   const largura = Math.max(...linhas.slice(0, 50).map((l) => l.length));
   const indices = Array.from({ length: largura }, (_, i) => i);
@@ -405,14 +431,21 @@ function Colunas({
           {seletor('Entradas (crédito)', 'credito')}
         </div>
       ) : (
-        seletor('Valor', 'valor')
+        <>
+          {seletor('Valor', 'valor')}
+          <CaixaDeMarcacao
+            rotulo="Inverter o sinal (o arquivo traz as saídas positivas)"
+            checked={inverter}
+            onChange={(e) => setInverter(e.target.checked)}
+          />
+        </>
       )}
 
       <p role="status" className={estilos.contagem}>
         {quantos(leitura.transacoes.length, 'transação reconhecida', 'transações reconhecidas')}
         {leitura.erros.length > 0 && `; ${quantos(leitura.erros.length, 'linha não pôde ser lida', 'linhas não puderam ser lidas')}`}.
       </p>
-      <ListaDeErros erros={leitura.erros} unidade="Linha" />
+      <ListaDeErros erros={leitura.erros} unidade={POR_LINHA.nome} />
 
       <div className={estilos.botoes}>
         <Botao variante="secundario" onClick={aoVoltar} disabled={pendente}>
@@ -426,14 +459,18 @@ function Colunas({
   );
 }
 
-const MOTIVOS: Record<Exclude<TransacaoNaPrevia['situacao'], 'nova'>, { etiqueta: string; texto: string }> = {
-  duplicada: { etiqueta: 'Já está na conta', texto: 'Igual a um lançamento que já existe nesta conta.' },
-  credito_no_cartao: { etiqueta: 'Fica de fora', texto: 'Crédito no cartão: pagamento de fatura ou estorno.' },
+const MOTIVOS: Record<Exclude<TransacaoNaPrevia['situacao'], 'nova'>, { etiqueta: string; texto: string; tom: 'marca' | 'previsto' | 'atencao' }> = {
+  prevista: { etiqueta: 'Previsto', texto: 'Confirma um lançamento pendente desta conta, que passa a contar no saldo.', tom: 'marca' },
+  duplicada: { etiqueta: 'Já está na conta', texto: 'Igual a um lançamento que já existe nesta conta.', tom: 'previsto' },
+  credito_no_cartao: { etiqueta: 'Fica de fora', texto: 'Crédito no cartão: pagamento de fatura ou estorno.', tom: 'atencao' },
 };
+
+const entra = (t: TransacaoNaPrevia) => t.situacao === 'nova' || t.situacao === 'prevista';
 
 function Previa({
   previa,
   erros,
+  unidade,
   conta,
   categorias,
   oculto,
@@ -444,6 +481,7 @@ function Previa({
 }: {
   previa: TransacaoNaPrevia[];
   erros: ErroDeLeitura[];
+  unidade: Unidade;
   conta: ContaDaImportacao | undefined;
   categorias: CategoriaDaImportacao[];
   oculto: boolean;
@@ -453,14 +491,18 @@ function Previa({
   aoVoltar: () => void;
 }) {
   const prefixo = useId();
-  const novas = previa.flatMap((t, i) => (t.situacao === 'nova' ? [i] : []));
-  const [marcadas, setMarcadas] = useState(() => new Set(novas));
+  const selecionaveis = previa.flatMap((t, i) => (entra(t) ? [i] : []));
+  const [marcadas, setMarcadas] = useState(() => new Set(selecionaveis));
   const doTipo = (tipo: CategoriaDaImportacao['tipo']) => categorias.filter((c) => c.tipo === tipo);
   const padrao = (tipo: CategoriaDaImportacao['tipo'], nome: string) => (doTipo(tipo).find((c) => c.nome === nome) ?? doTipo(tipo)[0])?.id ?? '';
   const [despesaId, setDespesaId] = useState(() => padrao('despesa', 'Outras despesas'));
   const [receitaId, setReceitaId] = useState(() => padrao('receita', 'Outras receitas'));
 
   const selecionadas = previa.filter((_, i) => marcadas.has(i)).map(({ situacao: _situacao, ...t }) => t);
+  // Só as novas precisam de categoria; a prevista já tem a do lançamento que confirma.
+  const novasMarcadas = previa.filter((t, i) => marcadas.has(i) && t.situacao === 'nova');
+  const novas = previa.filter((t) => t.situacao === 'nova').length;
+  const previstas = previa.filter((t) => t.situacao === 'prevista').length;
   const duplicadas = previa.filter((t) => t.situacao === 'duplicada').length;
   const creditos = previa.filter((t) => t.situacao === 'credito_no_cartao').length;
 
@@ -471,7 +513,7 @@ function Previa({
   }
 
   const seletorDeCategoria = (rotulo: string, tipo: CategoriaDaImportacao['tipo'], valor: string, mudar: (id: string) => void) => (
-    <CampoSelecao rotulo={rotulo} value={valor} onChange={(e) => mudar(e.target.value)} ajuda="Dá para trocar a de cada lançamento depois.">
+    <CampoSelecao rotulo={rotulo} value={valor} onChange={(e) => mudar(e.target.value)} ajuda="Dá para trocar a categoria de cada lançamento depois.">
       {doTipo(tipo).map((c) => (
         <option key={c.id} value={c.id}>
           {c.nome}
@@ -490,13 +532,17 @@ function Previa({
     >
       {titulo}
       <p className={estilos.contagem}>
-        {quantos(previa.length, 'transação', 'transações')} para {conta?.nome ?? 'a conta escolhida'}: {quantos(novas.length, 'nova', 'novas')}
+        {quantos(previa.length, 'transação', 'transações')} para {conta?.nome ?? 'a conta escolhida'}: {quantos(novas, 'nova', 'novas')}
+        {previstas > 0 && `, ${quantos(previstas, 'confirma', 'confirmam')} ${previstas === 1 ? 'um lançamento previsto' : 'lançamentos previstos'}`}
         {duplicadas > 0 && `, ${quantos(duplicadas, 'já está', 'já estão')} na conta`}
         {creditos > 0 && `, ${quantos(creditos, 'crédito', 'créditos')} no cartão`}.
       </p>
       {erros.length > 0 && (
-        <Aviso tom="atencao" titulo={quantos(erros.length, 'transação do arquivo não pôde ser lida', 'transações do arquivo não puderam ser lidas')}>
-          <ListaDeErros erros={erros} unidade="Transação" />
+        <Aviso
+          tom="atencao"
+          titulo={quantos(erros.length, `${unidade.nome.toLowerCase()} do arquivo não pôde ser lida`, `${unidade.plural} do arquivo não puderam ser lidas`)}
+        >
+          <ListaDeErros erros={erros} unidade={unidade.nome} />
         </Aviso>
       )}
       {creditos > 0 && (
@@ -504,30 +550,30 @@ function Previa({
           Pagamento de fatura e estorno não entram pela importação. Registre o pagamento como transferência da conta que pagou, e o estorno pela própria compra.
         </Aviso>
       )}
-      {novas.length === 0 ? (
+      {selecionaveis.length === 0 ? (
         <Aviso tom="info" titulo="Nada novo para importar">
           Tudo neste arquivo já está na conta ou fica de fora.
         </Aviso>
       ) : (
         <div className={estilos.duplo}>
-          {selecionadas.some((t) => t.valor < 0) && seletorDeCategoria('Categoria das despesas', 'despesa', despesaId, setDespesaId)}
-          {selecionadas.some((t) => t.valor > 0) && seletorDeCategoria('Categoria das receitas', 'receita', receitaId, setReceitaId)}
+          {novasMarcadas.some((t) => t.valor < 0) && seletorDeCategoria('Categoria das despesas', 'despesa', despesaId, setDespesaId)}
+          {novasMarcadas.some((t) => t.valor > 0) && seletorDeCategoria('Categoria das receitas', 'receita', receitaId, setReceitaId)}
         </div>
       )}
 
       <div className={estilos.selecao}>
-        {novas.length > 0 && (
+        {selecionaveis.length > 0 && (
           <CaixaDeMarcacao
-            rotulo={`Todas as novas (${novas.length.toLocaleString('pt-BR')})`}
-            checked={marcadas.size === novas.length}
-            onChange={(e) => setMarcadas(new Set(e.target.checked ? novas : []))}
+            rotulo={`Todas as que podem entrar (${selecionaveis.length.toLocaleString('pt-BR')})`}
+            checked={marcadas.size === selecionaveis.length}
+            onChange={(e) => setMarcadas(new Set(e.target.checked ? selecionaveis : []))}
           />
         )}
         <div className={estilos.botoes}>
           <Botao variante="secundario" onClick={aoVoltar} disabled={pendente}>
             Escolher outro arquivo
           </Botao>
-          {novas.length > 0 && (
+          {selecionaveis.length > 0 && (
             <Botao type="submit" disabled={pendente || selecionadas.length === 0}>
               {pendente ? 'Importando…' : `Importar ${quantos(selecionadas.length, 'lançamento', 'lançamentos')}`}
             </Botao>
@@ -540,10 +586,10 @@ function Previa({
           const motivo = t.situacao === 'nova' ? null : MOTIVOS[t.situacao];
           const idDoMotivo = `${prefixo}-motivo-${i}`;
           return (
-            <li key={i} className={motivo ? `${estilos.transacao} ${estilos.bloqueada}` : estilos.transacao}>
+            <li key={i} className={entra(t) ? estilos.transacao : `${estilos.transacao} ${estilos.bloqueada}`}>
               <CaixaDeMarcacao
                 checked={marcadas.has(i)}
-                disabled={Boolean(motivo)}
+                disabled={!entra(t)}
                 onChange={() => alternar(i)}
                 aria-describedby={motivo ? idDoMotivo : undefined}
                 rotulo={
@@ -556,7 +602,7 @@ function Previa({
               />
               {motivo && (
                 <p id={idDoMotivo} className={estilos.motivo}>
-                  <Etiqueta tom={t.situacao === 'duplicada' ? 'previsto' : 'atencao'}>{motivo.etiqueta}</Etiqueta>
+                  <Etiqueta tom={motivo.tom}>{motivo.etiqueta}</Etiqueta>
                   {motivo.texto}
                 </p>
               )}

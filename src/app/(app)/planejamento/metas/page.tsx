@@ -4,8 +4,11 @@ import { BarraDeProgresso, Etiqueta, PontoDeCor, Secao, Vazio } from '@/componen
 import { Botao } from '@/componentes/botao';
 import { ConfirmarAcao, MenuDeAcoes } from '@/componentes/dialogo';
 import { Valor } from '@/componentes/valor';
+import { ehContaDoDiaADia } from '@/dominio/contas';
 import { formatarData, formatarMes, mesDaData } from '@/dominio/datas';
 import { formatarPercentual } from '@/dominio/dinheiro';
+import { percentualParaBaixo } from '@/dominio/planejamento';
+import { type ContaComSaldo, listarContas } from '@/servidor/casos-de-uso/contas';
 import { type MetaResumida, listarMetas } from '@/servidor/casos-de-uso/metas';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { alterarSituacaoDaMeta, excluirMeta } from '../acoes';
@@ -14,13 +17,24 @@ import estilos from '../planejamento.module.css';
 
 export const metadata: Metadata = { title: 'Metas' };
 
-const percentual = (proporcao: number) => formatarPercentual(Math.floor(proporcao * 100) / 100);
+const percentual = (proporcao: number) => formatarPercentual(percentualParaBaixo(proporcao));
+
+interface Opcao {
+  id: string;
+  nome: string;
+}
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 export default async function PaginaDeMetas() {
   const { hoje, ocultarValores: oculto } = await obterContexto();
-  const metas = await noEscopoDoUsuario(listarMetas);
+  const { metas, todasAsContas } = await noEscopoDoUsuario(async (escopo) => ({
+    metas: await listarMetas(escopo),
+    todasAsContas: await listarContas(escopo, { incluirArquivadas: true }),
+  }));
+  // Conta arquivada só aparece se alguma meta já estiver nela.
+  const contas = todasAsContas.filter((c) => !c.cartao && (!c.arquivada || metas.some((m) => m.contaId === c.id)));
+  const opcoes = contas.map(({ id, nome }) => ({ id, nome }));
   const ativas = metas.filter((m) => m.situacao === 'ativa');
   const encerradas = metas.filter((m) => m.situacao !== 'ativa');
   // Mesma regra do painel: uma meta com saldo negativo não desconta das outras.
@@ -28,6 +42,7 @@ export default async function PaginaDeMetas() {
   const nova = (rotulo: string) => (
     <DialogoDeMeta
       hoje={hoje}
+      contas={opcoes}
       variante="primario"
       rotulo={
         <>
@@ -62,7 +77,9 @@ export default async function PaginaDeMetas() {
               'Nenhuma meta ativa'
             )}
           </p>
-          <p className={estilos.nota}>O dinheiro reservado continua nas contas. Ele só deixa de contar no livre para gastar do painel.</p>
+          <p className={estilos.nota}>
+            O dinheiro reservado continua nas contas. O que está nas contas do dia a dia deixa de contar no livre para gastar do painel.
+          </p>
         </div>
         {nova('Nova meta')}
       </div>
@@ -74,7 +91,7 @@ export default async function PaginaDeMetas() {
           </h2>
           <ul className={estilos.cartoes}>
             {ativas.map((m) => (
-              <CartaoDeMeta key={m.id} meta={m} hoje={hoje} oculto={oculto} />
+              <CartaoDeMeta key={m.id} meta={m} contas={contas} opcoes={opcoes} hoje={hoje} oculto={oculto} />
             ))}
           </ul>
         </section>
@@ -88,7 +105,7 @@ export default async function PaginaDeMetas() {
           <p className={estilos.nota}>Não contam como reservado nem recebem aportes. Reative uma meta para voltar a usá-la.</p>
           <ul className={estilos.cartoes}>
             {encerradas.map((m) => (
-              <CartaoDeMeta key={m.id} meta={m} hoje={hoje} oculto={oculto} />
+              <CartaoDeMeta key={m.id} meta={m} contas={contas} opcoes={opcoes} hoje={hoje} oculto={oculto} />
             ))}
           </ul>
         </section>
@@ -97,8 +114,22 @@ export default async function PaginaDeMetas() {
   );
 }
 
-function CartaoDeMeta({ meta: m, hoje, oculto }: { meta: MetaResumida; hoje: string; oculto: boolean }) {
+function CartaoDeMeta({
+  meta: m,
+  contas,
+  opcoes,
+  hoje,
+  oculto,
+}: {
+  meta: MetaResumida;
+  contas: ContaComSaldo[];
+  opcoes: Opcao[];
+  hoje: string;
+  oculto: boolean;
+}) {
   const ativa = m.situacao === 'ativa';
+  const guardadaEm = contas.find((c) => c.id === m.contaId);
+  const investida = guardadaEm !== undefined && !ehContaDoDiaADia(guardadaEm.tipo);
   const vencida = ativa && !m.avaliacao.concluida && m.dataAlvo !== null && m.dataAlvo < hoje;
   const opcao = { id: m.id, nome: m.nome };
   return (
@@ -130,6 +161,12 @@ function CartaoDeMeta({ meta: m, hoje, oculto }: { meta: MetaResumida; hoje: str
         <span>{percentual(m.avaliacao.progresso)}</span>
       </p>
       <BarraDeProgresso proporcao={m.avaliacao.progresso} rotulo={`Progresso de ${m.nome}`} cor={`var(--cat-${m.cor})`} />
+      {guardadaEm && (
+        <p className={estilos.detalhe}>
+          Guardada em {guardadaEm.nome}
+          {investida ? ', fora do livre para gastar.' : '.'}
+        </p>
+      )}
       {ativa && <Andamento meta={m} vencida={vencida} oculto={oculto} />}
       <div className={estilos.acoesDoCartao}>
         {ativa ? (
@@ -138,6 +175,7 @@ function CartaoDeMeta({ meta: m, hoje, oculto }: { meta: MetaResumida; hoje: str
               meta={opcao}
               tipo="aporte"
               hoje={hoje}
+              investida={investida}
               rotulo={
                 <>
                   <Plus aria-hidden />
@@ -150,6 +188,7 @@ function CartaoDeMeta({ meta: m, hoje, oculto }: { meta: MetaResumida; hoje: str
                 meta={opcao}
                 tipo="retirada"
                 hoje={hoje}
+                investida={investida}
                 variante="fantasma"
                 rotulo={
                   <>
@@ -160,7 +199,8 @@ function CartaoDeMeta({ meta: m, hoje, oculto }: { meta: MetaResumida; hoje: str
               />
             )}
             <DialogoDeMeta
-              meta={{ id: m.id, nome: m.nome, valorAlvo: m.valorAlvo, dataAlvo: m.dataAlvo, cor: m.cor }}
+              meta={{ id: m.id, nome: m.nome, valorAlvo: m.valorAlvo, dataAlvo: m.dataAlvo, cor: m.cor, contaId: m.contaId }}
+              contas={opcoes}
               hoje={hoje}
               variante="fantasma"
               rotulo={

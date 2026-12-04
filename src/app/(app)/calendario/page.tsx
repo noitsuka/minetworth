@@ -2,6 +2,7 @@ import { CalendarDays, CircleAlert } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CabecalhoDaPagina, Etiqueta, NavegadorDeMes, PontoDeCor, Secao, Vazio } from '@/componentes/basicos';
+import { LinkDeBotao } from '@/componentes/botao';
 import { Valor } from '@/componentes/valor';
 import { diaDaSemana, diasNoMes, ehMesValido, formatarData, formatarMes, mesDaData, montarData, primeiroDiaDoMes, separarData } from '@/dominio/datas';
 import { type EventoDoCalendario, eventosDoMes } from '@/servidor/casos-de-uso/calendario';
@@ -13,13 +14,13 @@ export const metadata: Metadata = { title: 'Calendário' };
 
 const DIAS_DA_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
-function Evento({ evento, hoje, oculto }: { evento: EventoDoCalendario; hoje: string; oculto: boolean }) {
+function Evento({ evento, hoje, oculto, voltar }: { evento: EventoDoCalendario; hoje: string; oculto: boolean; voltar: string }) {
   const atrasado = estaAtrasado(evento, hoje);
   const detalhe = detalheDoEvento(evento, hoje);
   const href =
     evento.tipo === 'fatura' && evento.cartaoId
       ? `/cartoes/${evento.cartaoId}?fatura=${evento.fatura}`
-      : evento.lancamentoId && `/lancamentos/${evento.lancamentoId}`;
+      : evento.lancamentoId && `/lancamentos/${evento.lancamentoId}?voltar=${voltar}`;
   // Os espaços entre as partes não aparecem na grade, mas separam as palavras no leitor de tela.
   const conteudo = (
     <>
@@ -60,7 +61,7 @@ function Evento({ evento, hoje, oculto }: { evento: EventoDoCalendario; hoje: st
   );
 }
 
-function Dia({ data, eventos, hoje, oculto }: { data: string; eventos: EventoDoCalendario[]; hoje: string; oculto: boolean }) {
+function Dia({ data, eventos, hoje, oculto, voltar }: { data: string; eventos: EventoDoCalendario[]; hoje: string; oculto: boolean; voltar: string }) {
   const ehHoje = data === hoje;
   const vazio = eventos.length === 0;
   const extenso = formatarData(data, 'semana');
@@ -85,11 +86,12 @@ function Dia({ data, eventos, hoje, oculto }: { data: string; eventos: EventoDoC
       ) : (
         <ul className={estilos.eventos}>
           {eventos.map((e) => (
-            <Evento key={e.lancamentoId ?? `${e.cartaoId}-${e.fatura}`} evento={e} hoje={hoje} oculto={oculto} />
+            <Evento key={e.lancamentoId ?? `${e.cartaoId}-${e.fatura}`} evento={e} hoje={hoje} oculto={oculto} voltar={voltar} />
           ))}
         </ul>
       )}
-      {eventos.length > 1 && (
+      {/* Total só quando soma mais de um valor: transferência entre contas e fatura quitada não contam. */}
+      {eventos.filter((e) => e.valor !== 0 && !e.interna).length > 1 && (
         <p className={estilos.totais}>
           {entradas > 0 && (
             <span>
@@ -119,6 +121,7 @@ export default async function PaginaDoCalendario({ searchParams }: { searchParam
   const porDia = Map.groupBy(eventos, (e) => e.data);
   const antes = diaDaSemana(dias[0]!);
   const depois = (7 - ((antes + dias.length) % 7)) % 7;
+  const voltar = encodeURIComponent(mes === mesAtual ? '/calendario' : `/calendario?mes=${mes}`);
   const foraDoMes = (quantidade: number, lado: string) =>
     Array.from({ length: quantidade }, (_, i) => <li key={`${lado}-${i}`} className={estilos.foraDoMes} aria-hidden />);
 
@@ -130,7 +133,11 @@ export default async function PaginaDoCalendario({ searchParams }: { searchParam
       />
       {eventos.length === 0 ? (
         <Secao>
-          <Vazio icone={CalendarDays} titulo={`Nada registrado em ${formatarMes(mes, 'nomeDoMes')}`}>
+          <Vazio
+            icone={CalendarDays}
+            titulo={`Nada registrado em ${formatarMes(mes, 'nomeDoMes')}`}
+            acao={<LinkDeBotao href={`/lancamentos/novo?voltar=${voltar}` as never}>Registrar um lançamento</LinkDeBotao>}
+          >
             Receitas, despesas e vencimentos de fatura aparecem aqui no dia em que acontecem.
           </Vazio>
         </Secao>
@@ -144,7 +151,7 @@ export default async function PaginaDoCalendario({ searchParams }: { searchParam
           <ol className={estilos.dias}>
             {foraDoMes(antes, 'antes')}
             {dias.map((data) => (
-              <Dia key={data} data={data} eventos={porDia.get(data) ?? []} hoje={contexto.hoje} oculto={contexto.ocultarValores} />
+              <Dia key={data} data={data} eventos={porDia.get(data) ?? []} hoje={contexto.hoje} oculto={contexto.ocultarValores} voltar={voltar} />
             ))}
             {foraDoMes(depois, 'depois')}
           </ol>

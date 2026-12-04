@@ -80,7 +80,8 @@
   display: grid;
   grid-template-columns: 1fr 1.4fr 5rem;
   gap: var(--espaco-3);
-  align-items: end;
+  /* Pelo topo: um erro embaixo de um campo não desloca o outro. */
+  align-items: start;
   margin: 0;
   padding: 0 0 var(--espaco-3);
   border: 0;
@@ -115,8 +116,21 @@
 }
 
 .pular {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-minimo);
   font-weight: 650;
   color: var(--texto-secundario);
+}
+
+.jaCadastrado h2 {
+  font-size: var(--tamanho-pequeno);
+  font-weight: 650;
+  color: var(--texto-secundario);
+}
+
+.jaCadastrado ul {
+  margin-top: var(--espaco-1);
 }
 
 .resumo {

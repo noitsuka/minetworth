@@ -54,6 +54,16 @@ describe('mapearCsv', () => {
     });
   });
 
+  it('inverte o sinal quando o arquivo traz a compra positiva, como a fatura do cartão de alguns bancos', () => {
+    const linhas = [
+      ['date', 'title', 'amount'],
+      ['2026-12-01', 'Mercado', '214.70'],
+      ['2026-12-02', 'Pagamento recebido', '-800.00'],
+    ];
+    const { transacoes } = mapearCsv(linhas, { data: 0, descricao: 1, valor: 2, inverter: true });
+    expect(transacoes.map((t) => t.valor)).toEqual([-21470, 80000]);
+  });
+
   it('lê débito e crédito em colunas separadas, com ou sem sinal no débito', () => {
     const linhas = [
       ['Data', 'Descrição', 'Débito', 'Crédito'],

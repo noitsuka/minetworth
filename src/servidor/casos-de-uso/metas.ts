@@ -1,11 +1,13 @@
 import 'server-only';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import type { Cor } from '@/dominio/categorias';
+import { ehContaDoDiaADia } from '@/dominio/contas';
 import { adicionarMeses } from '@/dominio/datas';
 import { type AvaliacaoDaMeta, avaliarMeta } from '@/dominio/planejamento';
-import { meta, movimentoDeMeta } from '../banco/esquema';
+import { conta, meta, movimentoDeMeta } from '../banco/esquema';
 import type { Escopo } from '../banco/transacao';
 import { ErroDeNegocio, naoEncontrado } from '../erros';
+import { obterConta } from './contas';
 
 export type Meta = typeof meta.$inferSelect;
 
@@ -14,6 +16,8 @@ export interface DadosDaMeta {
   valorAlvo: number;
   dataAlvo: string | null;
   cor: Cor;
+  /** Onde o dinheiro está guardado; sem conta, nas contas do dia a dia. */
+  contaId?: string | null;
 }
 
 export interface MetaResumida extends Meta {
@@ -25,19 +29,30 @@ export interface MetaResumida extends Meta {
 
 const daMeta = (id: string, usuarioId: string) => and(eq(meta.id, id), eq(meta.usuarioId, usuarioId));
 
-export async function criarMeta({ tx, usuarioId }: Escopo, dados: DadosDaMeta): Promise<string> {
+/** A conta precisa ser da pessoa (obterConta já recusa a de outro usuário) e não pode ser cartão. */
+async function contaDaMeta(escopo: Escopo, contaId: string | null | undefined): Promise<string | null> {
+  if (!contaId) return null;
+  if ((await obterConta(escopo, contaId)).cartao) throw new ErroDeNegocio('Escolha uma conta, não um cartão de crédito.');
+  return contaId;
+}
+
+export async function criarMeta(escopo: Escopo, dados: DadosDaMeta): Promise<string> {
+  const { tx, usuarioId } = escopo;
+  const contaId = await contaDaMeta(escopo, dados.contaId);
   const [criada] = await tx
     .insert(meta)
-    .values({ usuarioId, nome: dados.nome, valorAlvo: dados.valorAlvo, dataAlvo: dados.dataAlvo, cor: dados.cor })
+    .values({ usuarioId, nome: dados.nome, valorAlvo: dados.valorAlvo, dataAlvo: dados.dataAlvo, cor: dados.cor, contaId })
     .returning({ id: meta.id });
   if (!criada) throw new Error('Meta não criada.');
   return criada.id;
 }
 
-export async function editarMeta({ tx, usuarioId }: Escopo, id: string, dados: DadosDaMeta): Promise<void> {
+export async function editarMeta(escopo: Escopo, id: string, dados: DadosDaMeta): Promise<void> {
+  const { tx, usuarioId } = escopo;
+  const contaId = await contaDaMeta(escopo, dados.contaId);
   const alteradas = await tx
     .update(meta)
-    .set({ nome: dados.nome, valorAlvo: dados.valorAlvo, dataAlvo: dados.dataAlvo, cor: dados.cor })
+    .set({ nome: dados.nome, valorAlvo: dados.valorAlvo, dataAlvo: dados.dataAlvo, cor: dados.cor, contaId })
     .where(daMeta(id, usuarioId))
     .returning({ id: meta.id });
   if (alteradas.length === 0) naoEncontrado('essa meta');
@@ -122,13 +137,19 @@ export async function listarMetas({ tx, usuarioId, hoje }: Escopo): Promise<Meta
   });
 }
 
-/** Dinheiro separado nas metas ativas. Uma meta com saldo negativo não desconta das outras. */
+/**
+ * Dinheiro separado nas metas ativas que ainda está nas contas do dia a dia: é o que o
+ * livre para gastar do painel desconta. A reserva guardada num investimento já saiu do
+ * saldo dessas contas e não é descontada de novo. Uma meta com saldo negativo não
+ * desconta das outras.
+ */
 export async function totalReservado({ tx, usuarioId }: Escopo): Promise<number> {
   const porMeta = await tx
-    .select({ acumulado: sql<number>`sum(${movimentoDeMeta.valor})`.mapWith(Number) })
+    .select({ acumulado: sql<number>`sum(${movimentoDeMeta.valor})`.mapWith(Number), tipo: conta.tipo })
     .from(movimentoDeMeta)
     .innerJoin(meta, eq(meta.id, movimentoDeMeta.metaId))
+    .leftJoin(conta, eq(conta.id, meta.contaId))
     .where(and(eq(meta.usuarioId, usuarioId), eq(meta.situacao, 'ativa')))
-    .groupBy(meta.id);
-  return porMeta.reduce((total, m) => total + Math.max(m.acumulado, 0), 0);
+    .groupBy(meta.id, conta.id);
+  return porMeta.reduce((total, m) => (m.tipo === null || ehContaDoDiaADia(m.tipo) ? total + Math.max(m.acumulado, 0) : total), 0);
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { Ellipsis, X } from 'lucide-react';
-import { type CSSProperties, type ReactNode, type Ref, useId, useRef } from 'react';
+import { type CSSProperties, type ReactNode, type Ref, useEffect, useId, useRef } from 'react';
 import { Botao, type VarianteDeBotao } from './botao';
 import estilos from './dialogo.module.css';
 
@@ -26,7 +26,6 @@ export function Dialogo({
   children: ReactNode | ((fechar: () => void) => ReactNode);
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const idTitulo = useId();
   const idDoDialogo = useId();
   // Pelo id, e não pela ref: a função pode ser entregue aos filhos durante a renderização.
   const fechar = () => (document.getElementById(idDoDialogo) as HTMLDialogElement | null)?.close();
@@ -35,27 +34,78 @@ export function Dialogo({
       <Botao variante={varianteDoBotao} pequeno={botaoPequeno} onClick={() => ref.current?.showModal()} aria-haspopup="dialog">
         {rotuloDoBotao}
       </Botao>
-      <dialog
-        ref={ref}
-        id={idDoDialogo}
-        className={estilos.dialogo}
-        aria-labelledby={idTitulo}
-        onClick={(e) => {
-          if (e.target === e.currentTarget) fechar();
-        }}
-      >
-        <div className={estilos.conteudo}>
-          <header className={estilos.topo}>
-            <h2 id={idTitulo}>{titulo}</h2>
-            <button type="button" className={estilos.fechar} onClick={fechar} aria-label="Fechar">
-              <X aria-hidden />
-            </button>
-          </header>
-          {descricao && <p className={estilos.descricao}>{descricao}</p>}
+      <dialog ref={ref} id={idDoDialogo} className={estilos.dialogo} {...rotulosDoDialogo(idDoDialogo, Boolean(descricao))} onClick={fecharPeloFundo}>
+        <Conteudo id={idDoDialogo} titulo={titulo} descricao={descricao} fechar={fechar}>
           {typeof children === 'function' ? children(fechar) : children}
-        </div>
+        </Conteudo>
       </dialog>
     </>
+  );
+}
+
+/**
+ * Diálogo aberto por um item de menu ou por estado: existe só enquanto está aberto. Fechar
+ * (Esc, fundo, X ou um botão que chame `fechar`) dispara aoFechar depois que o diálogo
+ * deixa de ser modal, quando já dá para devolver o foco a quem o abriu.
+ */
+export function Folha({
+  titulo,
+  descricao,
+  aoFechar,
+  children,
+}: {
+  titulo: string;
+  descricao?: ReactNode;
+  aoFechar: () => void;
+  children: (fechar: () => void) => ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const idDoDialogo = useId();
+  const fechar = () => (document.getElementById(idDoDialogo) as HTMLDialogElement | null)?.close();
+  useEffect(() => {
+    if (ref.current && !ref.current.open) ref.current.showModal();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      id={idDoDialogo}
+      className={estilos.dialogo}
+      {...rotulosDoDialogo(idDoDialogo, Boolean(descricao))}
+      onClose={aoFechar}
+      onClick={fecharPeloFundo}
+    >
+      <Conteudo id={idDoDialogo} titulo={titulo} descricao={descricao} fechar={fechar}>
+        {children(fechar)}
+      </Conteudo>
+    </dialog>
+  );
+}
+
+// O título nomeia o diálogo e a descrição (o efeito da ação) é lida junto ao abrir.
+function rotulosDoDialogo(id: string, comDescricao: boolean) {
+  return { 'aria-labelledby': `${id}-titulo`, 'aria-describedby': comDescricao ? `${id}-descricao` : undefined };
+}
+
+function fecharPeloFundo(e: React.MouseEvent<HTMLDialogElement>) {
+  if (e.target === e.currentTarget) e.currentTarget.close();
+}
+
+function Conteudo({ id, titulo, descricao, fechar, children }: { id: string; titulo: string; descricao?: ReactNode; fechar: () => void; children: ReactNode }) {
+  return (
+    <div className={estilos.conteudo}>
+      <header className={estilos.topo}>
+        <h2 id={`${id}-titulo`}>{titulo}</h2>
+        <button type="button" className={estilos.fechar} onClick={fechar} aria-label="Fechar">
+          <X aria-hidden />
+        </button>
+      </header>
+      {descricao && (
+        <p id={`${id}-descricao`} className={estilos.descricao}>
+          {descricao}
+        </p>
+      )}
+      {children}
+    </div>
   );
 }
 

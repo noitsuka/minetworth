@@ -5,6 +5,8 @@ import { Aviso } from '@/componentes/basicos';
 import { Botao } from '@/componentes/botao';
 import { CampoSelecao, CampoTexto } from '@/componentes/campos';
 import { Dialogo } from '@/componentes/dialogo';
+import estilosDoDialogo from '@/componentes/dialogo.module.css';
+import { useFocoNoErro } from '@/componentes/foco-no-erro';
 import { MOEDAS } from '@/dominio/dinheiro';
 import type { EstadoDoFormulario } from '../resultado';
 import {
@@ -27,14 +29,22 @@ function Retorno({ estado }: { estado: EstadoDoFormulario }) {
 }
 
 const erroDe = (estado: EstadoDoFormulario, campo: string) => (estado && !estado.ok ? estado.campos?.[campo] : undefined);
+const anteriorDe = (estado: EstadoDoFormulario, campo: string) => (estado && !estado.ok ? estado.valores?.[campo] : undefined);
+const recusado = (estado: EstadoDoFormulario) => Boolean(estado && !estado.ok);
 
 export function FormularioDePerfil({ nome, email }: { nome: string; email: string }) {
   const [estado, acao, pendente] = useActionState(salvarPerfil, null);
+  const formulario = useFocoNoErro(estado, recusado(estado));
   return (
-    <form action={acao} className={estilos.formulario}>
+    <form ref={formulario} action={acao} className={estilos.formulario}>
       <Retorno estado={estado} />
-      <CampoTexto rotulo="Nome" name="nome" defaultValue={nome} maxLength={60} autoComplete="given-name" erro={erroDe(estado, 'nome')} />
-      <CampoTexto rotulo="E-mail" name="email-exibido" value={email} readOnly opcional ajuda="O e-mail de acesso não pode ser trocado por aqui." />
+      <CampoTexto rotulo="Nome" name="nome" defaultValue={anteriorDe(estado, 'nome') ?? nome} maxLength={60} autoComplete="given-name" erro={erroDe(estado, 'nome')} />
+      <div className={estilos.linha}>
+        <p>
+          <strong>E-mail de acesso</strong>
+          {email}
+        </p>
+      </div>
       <div className={estilos.acoes}>
         <Botao type="submit" variante="secundario" disabled={pendente}>
           {pendente ? 'Salvando…' : 'Salvar nome'}
@@ -46,18 +56,34 @@ export function FormularioDePerfil({ nome, email }: { nome: string; email: strin
 
 export function FormularioDePreferencias({ moeda, fuso }: { moeda: string; fuso: string }) {
   const [estado, acao, pendente] = useActionState(salvarPreferencias, null);
+  const formulario = useFocoNoErro(estado, recusado(estado));
+  // O React limpa o formulário depois do envio e o select volta ao valor com que foi montado:
+  // a chave remonta cada um com o valor salvo ou, depois de um erro, com o enviado.
+  const valorDe = (campo: string, salvo: string) => anteriorDe(estado, campo) ?? salvo;
   return (
-    <form action={acao} className={estilos.formulario}>
+    <form ref={formulario} action={acao} className={estilos.formulario}>
       <Retorno estado={estado} />
       <div className={estilos.duplo}>
-        <CampoSelecao rotulo="Moeda" name="moeda" defaultValue={moeda} ajuda="Muda só a exibição. Os valores não são convertidos.">
+        <CampoSelecao
+          key={`moeda:${valorDe('moeda', moeda)}`}
+          rotulo="Moeda"
+          name="moeda"
+          defaultValue={valorDe('moeda', moeda)}
+          ajuda="Muda só a exibição. Os valores não são convertidos."
+        >
           {MOEDAS.map((m) => (
             <option key={m} value={m}>
               {{ BRL: 'Real (R$)', USD: 'Dólar americano (US$)', EUR: 'Euro (€)' }[m]}
             </option>
           ))}
         </CampoSelecao>
-        <CampoSelecao rotulo="Fuso horário" name="fuso" defaultValue={fuso} ajuda="Define quando um dia termina e uma conta vence.">
+        <CampoSelecao
+          key={`fuso:${valorDe('fuso', fuso)}`}
+          rotulo="Fuso horário"
+          name="fuso"
+          defaultValue={valorDe('fuso', fuso)}
+          ajuda="Define quando um dia termina e uma conta vence."
+        >
           {FUSOS_DO_BRASIL.map(([id, rotulo]) => (
             <option key={id} value={id}>
               {rotulo}
@@ -76,8 +102,9 @@ export function FormularioDePreferencias({ moeda, fuso }: { moeda: string; fuso:
 
 export function FormularioDeSenha() {
   const [estado, acao, pendente] = useActionState(trocarSenha, null);
+  const formulario = useFocoNoErro(estado, recusado(estado));
   return (
-    <form action={acao} className={estilos.formulario}>
+    <form ref={formulario} action={acao} className={estilos.formulario}>
       <Retorno estado={estado} />
       <CampoTexto rotulo="Senha atual" name="atual" type="password" autoComplete="current-password" erro={erroDe(estado, 'atual')} />
       <div className={estilos.duplo}>
@@ -97,12 +124,15 @@ export function FormularioDeSenha() {
 export function AtivarDoisFatores() {
   const [inicio, iniciar, iniciando] = useActionState<EstadoDoDoisFatores, FormData>(iniciarDoisFatores, null);
   const [erroDaConfirmacao, confirmar, confirmando] = useActionState<string | null, FormData>(confirmarDoisFatores, null);
+  const formularioDoInicio = useFocoNoErro(inicio, inicio?.etapa === 'erro');
+  // O erro é texto: o mesmo código errado duas vezes devolve a mesma string. O fim do envio é o que muda a cada tentativa.
+  const formularioDaConfirmacao = useFocoNoErro(confirmando, !confirmando && Boolean(erroDaConfirmacao));
   const atual = inicio;
 
   return (
     <Dialogo rotuloDoBotao="Ativar" varianteDoBotao="primario" titulo="Verificação em duas etapas">
       {atual?.etapa === 'confirmar' ? (
-        <form action={confirmar} className={estilos.formulario}>
+        <form ref={formularioDaConfirmacao} action={confirmar} className={estilos.formulario}>
           <p>Abra um app autenticador (Google Authenticator, Microsoft Authenticator, 1Password, Aegis) e leia o código abaixo.</p>
           <svg className={estilos.qr} viewBox={`0 0 ${atual.qr.tamanho} ${atual.qr.tamanho}`} role="img" aria-label="Código QR para o app autenticador" shapeRendering="crispEdges">
             <rect width={atual.qr.tamanho} height={atual.qr.tamanho} fill="#fff" />
@@ -129,7 +159,7 @@ export function AtivarDoisFatores() {
           </Botao>
         </form>
       ) : (
-        <form action={iniciar} className={estilos.formulario}>
+        <form ref={formularioDoInicio} action={iniciar} className={estilos.formulario}>
           <p>Além da senha, o acesso vai pedir um código do app autenticador no celular.</p>
           {atual?.etapa === 'erro' && <Aviso tom="alerta" papel="alert">{atual.erro}</Aviso>}
           <CampoTexto rotulo="Sua senha" name="senha" type="password" autoComplete="current-password" />
@@ -144,21 +174,30 @@ export function AtivarDoisFatores() {
 
 export function DesativarDoisFatores() {
   const [estado, acao, pendente] = useActionState(desativarDoisFatores, null);
+  const formulario = useFocoNoErro(estado, recusado(estado));
   return (
     <Dialogo rotuloDoBotao="Desativar" varianteDoBotao="secundario" titulo="Desativar verificação em duas etapas" descricao="O acesso volta a pedir só a senha.">
-      <form action={acao} className={estilos.formulario}>
-        <Retorno estado={estado} />
-        <CampoTexto rotulo="Sua senha" name="senha" type="password" autoComplete="current-password" erro={erroDe(estado, 'senha')} />
-        <Botao type="submit" variante="perigo" disabled={pendente}>
-          {pendente ? 'Desativando…' : 'Desativar'}
-        </Botao>
-      </form>
+      {(fechar) => (
+        <form ref={formulario} action={acao} className={estilos.formulario}>
+          <Retorno estado={estado} />
+          <CampoTexto rotulo="Sua senha" name="senha" type="password" autoComplete="current-password" erro={erroDe(estado, 'senha')} />
+          <div className={estilosDoDialogo.acoes}>
+            <Botao variante="secundario" onClick={fechar}>
+              Cancelar
+            </Botao>
+            <Botao type="submit" variante="perigo" disabled={pendente}>
+              {pendente ? 'Desativando…' : 'Desativar'}
+            </Botao>
+          </div>
+        </form>
+      )}
     </Dialogo>
   );
 }
 
 export function ExcluirConta() {
   const [estado, acao, pendente] = useActionState(excluirConta, null);
+  const formulario = useFocoNoErro(estado, recusado(estado));
   return (
     <Dialogo
       rotuloDoBotao="Excluir minha conta"
@@ -166,14 +205,21 @@ export function ExcluirConta() {
       titulo="Excluir a conta"
       descricao="Contas, lançamentos, cartões, metas e todo o resto são apagados na hora. Isso não pode ser desfeito. Se quiser guardar uma cópia, exporte seus dados antes."
     >
-      <form action={acao} className={estilos.formulario}>
-        <Retorno estado={estado} />
-        <CampoTexto rotulo="Sua senha" name="senha" type="password" autoComplete="current-password" erro={erroDe(estado, 'senha')} />
-        <CampoTexto rotulo="Digite EXCLUIR para confirmar" name="confirmacao" autoComplete="off" erro={erroDe(estado, 'confirmacao')} />
-        <Botao type="submit" variante="perigo" disabled={pendente}>
-          {pendente ? 'Excluindo…' : 'Excluir definitivamente'}
-        </Botao>
-      </form>
+      {(fechar) => (
+        <form ref={formulario} action={acao} className={estilos.formulario}>
+          <Retorno estado={estado} />
+          <CampoTexto rotulo="Sua senha" name="senha" type="password" autoComplete="current-password" erro={erroDe(estado, 'senha')} />
+          <CampoTexto rotulo="Digite EXCLUIR para confirmar" name="confirmacao" autoComplete="off" erro={erroDe(estado, 'confirmacao')} />
+          <div className={estilosDoDialogo.acoes}>
+            <Botao variante="secundario" onClick={fechar}>
+              Cancelar
+            </Botao>
+            <Botao type="submit" variante="perigo" disabled={pendente}>
+              {pendente ? 'Excluindo…' : 'Excluir definitivamente'}
+            </Botao>
+          </div>
+        </form>
+      )}
     </Dialogo>
   );
 }

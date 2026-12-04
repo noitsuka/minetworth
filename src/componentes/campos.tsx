@@ -170,12 +170,21 @@ export function CampoValor({
   );
 }
 
-export function CaixaDeMarcacao({ rotulo, ...props }: { rotulo: ReactNode } & ComponentProps<'input'>) {
+export function CaixaDeMarcacao({ rotulo, erro, ...props }: { rotulo: ReactNode; erro?: string | undefined } & ComponentProps<'input'>) {
+  const id = useId();
   return (
-    <label className={estilos.marcacao}>
-      <input type="checkbox" {...props} />
-      <span>{rotulo}</span>
-    </label>
+    <>
+      <label className={estilos.marcacao}>
+        <input type="checkbox" aria-invalid={erro ? true : undefined} aria-describedby={erro ? `${id}-erro` : undefined} {...props} />
+        <span>{rotulo}</span>
+      </label>
+      {erro && (
+        <p id={`${id}-erro`} className={estilos.erro}>
+          <CircleAlert aria-hidden />
+          {erro}
+        </p>
+      )}
+    </>
   );
 }
 

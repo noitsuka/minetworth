@@ -70,6 +70,8 @@ export default async function PaginaDeRelatorios({ searchParams }: { searchParam
     valores: d.faturas.map((m) => m.faturas.find((f) => f.cartaoId === c.cartaoId)?.total ?? 0),
   }));
   const { renda } = d;
+  // Antes do primeiro registro não havia patrimônio zero: o app ainda não sabia dele.
+  const patrimonio = d.patrimonio.slice(Math.max(0, d.patrimonio.findIndex((m) => m.contas || m.investimentos || m.cartoes || m.dividas)));
 
   return (
     <>
@@ -94,7 +96,7 @@ export default async function PaginaDeRelatorios({ searchParams }: { searchParam
               ]}
             />
             <p>
-              Pela data da compra, o gasto no cartão conta no mês em que foi feito, cada parcela no seu mês; pelo que saiu da conta, conta no mês em que
+              Pela data da compra, o gasto no cartão entra no mês em que foi feito, cada parcela no seu mês; pelo que saiu da conta, entra no mês em que
               a fatura foi paga.
             </p>
           </div>
@@ -170,22 +172,22 @@ export default async function PaginaDeRelatorios({ searchParams }: { searchParam
           rotuloId="relatorio-patrimonio"
           descricao="Contas e investimentos menos o que se deve nos cartões e em dívidas. No mês atual, a posição de hoje."
         >
-          {d.patrimonio.every((m) => m.contas === 0 && m.investimentos === 0 && m.cartoes === 0 && m.dividas === 0) ? (
+          {patrimonio.every((m) => m.contas === 0 && m.investimentos === 0 && m.cartoes === 0 && m.dividas === 0) ? (
             <Vazio icone={TrendingUp} titulo="Nenhum saldo registrado">
               O patrimônio aparece quando houver contas com saldo.
             </Vazio>
           ) : (
             <div className={estilos.pilha}>
               <GraficoDeLinha
-                rotulo={`Patrimônio líquido no fim de cada mês, de ${intervalo}`}
-                meses={meses}
-                valores={d.patrimonio.map((m) => m.patrimonioLiquido)}
+                rotulo={`Patrimônio líquido no fim de cada mês, de ${formatarMes(patrimonio[0]!.mes)} a ${formatarMes(periodo.ate)}`}
+                meses={patrimonio.map((m) => m.mes)}
+                valores={patrimonio.map((m) => m.patrimonioLiquido)}
                 oculto={oculto}
               />
               <TabelaPorMes
                 titulo="Composição do patrimônio no fim de cada mês"
                 colunas={[{ nome: 'Contas' }, { nome: 'Investimentos' }, { nome: 'Cartões' }, { nome: 'Dívidas' }, { nome: 'Patrimônio líquido' }]}
-                linhas={d.patrimonio.map((m) => ({ mes: m.mes, valores: [m.contas, m.investimentos, -m.cartoes, -m.dividas, m.patrimonioLiquido] }))}
+                linhas={patrimonio.map((m) => ({ mes: m.mes, valores: [m.contas, m.investimentos, -m.cartoes, -m.dividas, m.patrimonioLiquido] }))}
                 oculto={oculto}
                 mesAtual={mesAtual}
                 notaDoMesAtual="hoje"
@@ -257,6 +259,7 @@ export default async function PaginaDeRelatorios({ searchParams }: { searchParam
                 })}
                 oculto={oculto}
                 mesAtual={mesAtual}
+                notaDoMesAtual={null}
               />
             </GraficoDeColunas>
           )}

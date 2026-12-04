@@ -22,6 +22,13 @@
       "when": 1796302626218,
       "tag": "0002_rotina_diaria",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796352214034,
+      "tag": "0003_meta_guardada_em_conta",
+      "breakpoints": true
     }
   ]
 }

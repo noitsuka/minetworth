@@ -1,14 +1,16 @@
 import 'server-only';
-import { and, desc, eq, getTableColumns, gte, ilike, inArray, lte, ne, or, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, gte, ilike, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { faturaDaCompra } from '@/dominio/cartao';
-import { adicionarMeses, mesesEntre, separarData } from '@/dominio/datas';
+import { adicionarMeses, inicioDoMes, mesesEntre, separarData } from '@/dominio/datas';
 import { distribuirParcelas } from '@/dominio/dinheiro';
 import type { FormaDePagamento, TipoDeConta } from '@/dominio/contas';
+import type { Frequencia } from '@/dominio/recorrencia';
 import { categoria, conta, lancamento } from '../banco/esquema';
 import type { Escopo } from '../banco/transacao';
 import { ErroDeNegocio, naoEncontrado } from '../erros';
 import { exigirCategoria, type TipoDeCategoria } from './categorias';
 import { type Conta, obterConta } from './contas';
+import { criarRecorrencia } from './recorrencias';
 
 export type Lancamento = typeof lancamento.$inferSelect;
 
@@ -89,7 +91,9 @@ export async function listarLancamentos(
             or(ne(lancamento.tipo, 'transferencia'), sql`${lancamento.valor} < 0`),
         filtro.categoriaId ? eq(lancamento.categoriaId, filtro.categoriaId) : undefined,
         filtro.tipo ? eq(lancamento.tipo, filtro.tipo) : undefined,
-        filtro.situacao ? eq(lancamento.efetivado, filtro.situacao === 'efetivados') : undefined,
+        // Compra no cartão não fica pendente: quem paga é a fatura, como no "A pagar" do painel.
+        filtro.situacao === 'efetivados' ? eq(lancamento.efetivado, true) : undefined,
+        filtro.situacao === 'pendentes' ? and(eq(lancamento.efetivado, false), isNull(lancamento.fatura)) : undefined,
         busca ? ilike(lancamento.descricao, `%${busca}%`) : undefined,
         filtro.etiqueta ? sql`${lancamento.etiquetas} @> array[${filtro.etiqueta}]::text[]` : undefined,
       ),
@@ -137,6 +141,8 @@ export interface NovoLancamento {
   observacoes: string | null;
   etiquetas: string[];
   dividaId?: string | null;
+  /** Ocorrência de uma conta fixa gravada fora da geração da série (uma parcela só). */
+  recorrenciaId?: string | null;
 }
 
 /**
@@ -178,12 +184,42 @@ export async function registrarLancamento(escopo: Escopo, dados: NovoLancamento)
     parcela: parcelamentoId ? i + 1 : null,
     totalDeParcelas: parcelamentoId ? dados.parcelas : null,
     dividaId: dados.dividaId ?? null,
+    recorrenciaId: dados.recorrenciaId ?? null,
+    dataPrevista: dados.recorrenciaId ? dados.data : null,
     observacoes: dados.observacoes,
     etiquetas: dados.etiquetas,
   }));
 
   const criados = await tx.insert(lancamento).values(linhas).returning({ id: lancamento.id });
   return criados.map((c) => c.id);
+}
+
+/**
+ * "Repetir" no formulário de lançamento cria uma conta fixa a partir do lançamento informado.
+ * A série só gera ocorrências do mês atual em diante; um lançamento de mês anterior é
+ * gravado à parte, já ligado a ela, para não sumir do saldo e do histórico.
+ */
+export async function registrarComRepeticao(
+  escopo: Escopo,
+  dados: Omit<NovoLancamento, 'parcelas'>,
+  frequencia: Frequencia,
+): Promise<string> {
+  const doPassado = dados.data < inicioDoMes(escopo.hoje);
+  const serieId = await criarRecorrencia(escopo, {
+    tipo: dados.tipo,
+    descricao: dados.descricao,
+    valor: dados.valor,
+    contaId: dados.contaId,
+    categoriaId: dados.categoriaId,
+    formaDePagamento: dados.formaDePagamento,
+    frequencia,
+    inicio: dados.data,
+    fim: null,
+    observacoes: dados.observacoes,
+    primeiraJaEfetivada: !doPassado && dados.efetivado && dados.data <= escopo.hoje,
+  });
+  if (doPassado) await registrarLancamento(escopo, { ...dados, parcelas: 1, recorrenciaId: serieId });
+  return serieId;
 }
 
 export interface EdicaoDeLancamento {
@@ -227,11 +263,43 @@ export async function editarLancamento(escopo: Escopo, id: string, dados: Edicao
 
   const valor =
     atual.tipo === 'ajuste' ? dados.valor : atual.estornoDeId || atual.tipo === 'receita' ? Math.abs(dados.valor) : -Math.abs(dados.valor);
+  const proximas = Boolean(atual.parcelamentoId && atual.parcela && dados.aplicarAsProximas);
 
+  if (atual.estornoDeId) {
+    const compra = await obterLancamento(escopo, atual.estornoDeId);
+    if (valor > -compra.valor - (await totalEstornado(escopo, compra.id, atual.id))) {
+      throw new ErroDeNegocio('O estorno não pode passar do valor da compra que ainda não foi estornado.');
+    }
+  } else if (atual.tipo === 'despesa') {
+    const compras = proximas
+      ? (
+          await tx
+            .select({ id: lancamento.id })
+            .from(lancamento)
+            .where(and(eq(lancamento.parcelamentoId, atual.parcelamentoId!), eq(lancamento.usuarioId, usuarioId), gte(lancamento.parcela, atual.parcela!)))
+        ).map((l) => l.id)
+      : [id];
+    const estornos = await tx
+      .select({ total: sql<number>`sum(${lancamento.valor})`.mapWith(Number) })
+      .from(lancamento)
+      .where(and(inArray(lancamento.estornoDeId, compras), eq(lancamento.usuarioId, usuarioId)))
+      .groupBy(lancamento.estornoDeId);
+    if (estornos.some((e) => e.total > -valor)) {
+      throw new ErroDeNegocio('O valor não pode ficar menor que os estornos já registrados para esta compra.');
+    }
+  }
+
+  // A fatura gravada vale enquanto a compra fica na mesma data e no mesmo cartão. Mudou, a
+  // fatura é recalculada, mesmo que o formulário reenvie a antiga.
+  const mesmaCompra = atual.contaId === destino.id && atual.data === dados.data;
+  const escolhida = dados.fatura && (mesmaCompra || dados.fatura !== atual.fatura) ? dados.fatura : null;
   const fatura = destino.cartao
-    ? dados.fatura ?? (atual.fatura && atual.contaId === destino.id && atual.data === dados.data ? atual.fatura : faturaDaCompra(destino.cartao, dados.data))
+    ? escolhida
+      ? faturaEscolhida(destino, dados.data, escolhida)
+      : mesmaCompra && atual.fatura
+        ? atual.fatura
+        : faturaDaCompra(destino.cartao, dados.data)
     : null;
-  if (destino.cartao && fatura) faturaEscolhida(destino, dados.data, dados.fatura ? fatura : null);
 
   await tx
     .update(lancamento)
@@ -443,6 +511,15 @@ export async function ajustarSaldo(escopo: Escopo, contaId: string, saldoReal: n
   return diferenca;
 }
 
+/** Quanto já foi estornado de uma compra. `exceto` deixa de fora o estorno que está sendo editado. */
+export async function totalEstornado({ tx, usuarioId }: Escopo, compraId: string, exceto?: string): Promise<number> {
+  const [linha] = await tx
+    .select({ total: sql<number>`coalesce(sum(${lancamento.valor}), 0)`.mapWith(Number) })
+    .from(lancamento)
+    .where(and(eq(lancamento.estornoDeId, compraId), eq(lancamento.usuarioId, usuarioId), exceto ? ne(lancamento.id, exceto) : undefined));
+  return linha?.total ?? 0;
+}
+
 /**
  * Estorno de uma despesa: crédito ligado à original, na mesma categoria, para que os
  * relatórios mostrem o gasto líquido. A original nunca é apagada. Estornos somados não
@@ -457,16 +534,16 @@ export async function estornarLancamento(
   const original = await obterLancamento(escopo, id);
   if (original.tipo !== 'despesa' || original.valor >= 0) throw new ErroDeNegocio('Só despesas podem ser estornadas.');
 
-  const [ja] = await tx
-    .select({ total: sql<number>`coalesce(sum(${lancamento.valor}), 0)`.mapWith(Number) })
-    .from(lancamento)
-    .where(and(eq(lancamento.estornoDeId, id), eq(lancamento.usuarioId, usuarioId)));
-  const disponivel = -original.valor - (ja?.total ?? 0);
-  if (dados.valor > disponivel) {
+  const c = await obterConta(escopo, original.contaId);
+  // Fora do cartão, o estorno entra no saldo na hora; o de uma despesa que ainda não saiu da
+  // conta criaria dinheiro. No cartão, a compra futura já está na fatura e o crédito também.
+  if (!original.efetivado && !c.cartao) {
+    throw new ErroDeNegocio('Essa despesa ainda não foi paga. Para um desconto, corrija o valor; se foi cancelada, exclua.');
+  }
+  if (dados.valor > -original.valor - (await totalEstornado(escopo, id))) {
     throw new ErroDeNegocio('O estorno não pode passar do valor da compra que ainda não foi estornado.');
   }
 
-  const c = await obterConta(escopo, original.contaId);
   const [criado] = await tx
     .insert(lancamento)
     .values({

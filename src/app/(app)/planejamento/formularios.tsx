@@ -6,6 +6,7 @@ import { Botao, type VarianteDeBotao } from '@/componentes/botao';
 import { CaixaDeMarcacao, CampoSelecao, CampoTexto, CampoValor, GrupoDeOpcoes } from '@/componentes/campos';
 import estilosDosCampos from '@/componentes/campos.module.css';
 import { Dialogo } from '@/componentes/dialogo';
+import { useFocoNoErro } from '@/componentes/foco-no-erro';
 import { CORES, type Cor, ROTULOS_DAS_CORES } from '@/dominio/categorias';
 import { adicionarMesesAoMes, formatarMes } from '@/dominio/datas';
 import type { EstadoDoFormulario } from '../resultado';
@@ -26,6 +27,11 @@ interface Gatilho {
 
 const erroDe = (estado: EstadoDoFormulario, campo: string) => (estado && !estado.ok ? estado.campos?.[campo] : undefined);
 const enviado = (estado: EstadoDoFormulario, campo: string) => (estado && !estado.ok ? estado.valores?.[campo] : undefined);
+// O React limpa o formulário depois de cada envio, e select e rádio voltam ao valor com que foram
+// montados. A chave com o valor enviado os remonta já com ele quando o servidor devolve um erro.
+// Antes do primeiro erro a chave fica sem valor: enviar o vazio ("Nas contas do dia a dia") ao
+// editar uma meta guardada numa conta também precisa remontar o select.
+const chave = (estado: EstadoDoFormulario, campo: string) => (estado && !estado.ok ? `${campo}:${estado.valores?.[campo] ?? ''}` : campo);
 
 /**
  * Botão que abre um diálogo com o formulário de uma Server Action. O erro aparece no
@@ -65,11 +71,12 @@ function Formulario({
   campos: (estado: EstadoDoFormulario) => ReactNode;
 }) {
   const [estado, enviar, pendente] = useActionState(acao, null);
+  const formulario = useFocoNoErro(estado, Boolean(estado && !estado.ok));
   return (
-    <form action={enviar} className={estilos.formulario}>
-      {estado && !estado.ok && estado.erro && (
+    <form ref={formulario} action={enviar} className={estilos.formulario}>
+      {estado && !estado.ok && (
         <Aviso tom="alerta" papel="alert">
-          {estado.erro}
+          {estado.erro ?? 'Corrija os campos indicados abaixo.'}
         </Aviso>
       )}
       {campos(estado)}
@@ -100,7 +107,15 @@ function CampoDeData({ estado, nome, rotulo, hoje, ateHoje = true }: { estado: E
 
 function CampoDeConta({ estado, contas, opcional, ajuda }: { estado: EstadoDoFormulario; contas: Opcao[]; opcional?: boolean; ajuda?: string }) {
   return (
-    <CampoSelecao rotulo="Conta" name="contaId" opcional={opcional} ajuda={ajuda} defaultValue={enviado(estado, 'contaId')} erro={erroDe(estado, 'contaId')}>
+    <CampoSelecao
+      key={chave(estado, 'contaId')}
+      rotulo="Conta"
+      name="contaId"
+      opcional={opcional}
+      ajuda={ajuda}
+      defaultValue={enviado(estado, 'contaId')}
+      erro={erroDe(estado, 'contaId')}
+    >
       {contas.map((c) => (
         <option key={c.id} value={c.id}>
           {c.nome}
@@ -165,7 +180,13 @@ function CamposDoOrcamento({
       {fixa ? (
         <input type="hidden" name="categoriaId" value={fixa.id} />
       ) : (
-        <CampoSelecao rotulo="Categoria" name="categoriaId" defaultValue={enviado(estado, 'categoriaId')} erro={erroDe(estado, 'categoriaId')}>
+        <CampoSelecao
+          key={chave(estado, 'categoriaId')}
+          rotulo="Categoria"
+          name="categoriaId"
+          defaultValue={enviado(estado, 'categoriaId')}
+          erro={erroDe(estado, 'categoriaId')}
+        >
           {categorias.map((c) => (
             <option key={c.id} value={c.id}>
               {c.nome}
@@ -194,10 +215,13 @@ function CamposDoOrcamento({
 
 export function DialogoDeMeta({
   meta,
+  contas,
   hoje,
   ...gatilho
 }: Gatilho & {
-  meta?: { id: string; nome: string; valorAlvo: number; dataAlvo: string | null; cor: string };
+  meta?: { id: string; nome: string; valorAlvo: number; dataAlvo: string | null; cor: string; contaId: string | null };
+  /** Contas onde o dinheiro pode estar guardado, sem cartões. */
+  contas: Opcao[];
   hoje: string;
 }) {
   return (
@@ -205,7 +229,7 @@ export function DialogoDeMeta({
       {...gatilho}
       acao={salvarMeta}
       titulo={meta ? `Editar ${meta.nome}` : 'Nova meta'}
-      descricao={meta ? undefined : 'Separe dinheiro para um objetivo. O valor continua na conta; ele só deixa de contar no livre para gastar.'}
+      descricao={meta ? undefined : 'Separe dinheiro para um objetivo. Guardado nas contas do dia a dia, ele deixa de contar no livre para gastar.'}
       confirmar={meta ? 'Salvar meta' : 'Criar meta'}
     >
       {(estado) => (
@@ -230,6 +254,22 @@ export function DialogoDeMeta({
             erro={erroDe(estado, 'dataAlvo')}
             ajuda="Com data, o app calcula quanto guardar por mês."
           />
+          <CampoSelecao
+            key={chave(estado, 'contaId')}
+            rotulo="Onde o dinheiro fica"
+            name="contaId"
+            opcional
+            defaultValue={enviado(estado, 'contaId') ?? meta?.contaId ?? ''}
+            erro={erroDe(estado, 'contaId')}
+            ajuda="Numa conta de investimento, o dinheiro já saiu do dia a dia e não é descontado de novo do livre para gastar."
+          >
+            <option value="">Nas contas do dia a dia</option>
+            {contas.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nome}
+              </option>
+            ))}
+          </CampoSelecao>
           <div className={estilosDosCampos.campo}>
             <RotuloDoGrupo>Cor</RotuloDoGrupo>
             <GrupoDeOpcoes
@@ -253,7 +293,19 @@ export function DialogoDeMeta({
   );
 }
 
-export function DialogoDeMovimento({ meta, tipo, hoje, ...gatilho }: Gatilho & { meta: Opcao; tipo: 'aporte' | 'retirada'; hoje: string }) {
+export function DialogoDeMovimento({
+  meta,
+  tipo,
+  hoje,
+  investida = false,
+  ...gatilho
+}: Gatilho & {
+  meta: Opcao;
+  tipo: 'aporte' | 'retirada';
+  hoje: string;
+  /** Meta guardada numa conta de investimento: o livre para gastar não muda. */
+  investida?: boolean;
+}) {
   const aporte = tipo === 'aporte';
   return (
     <DialogoDeFormulario
@@ -261,9 +313,11 @@ export function DialogoDeMovimento({ meta, tipo, hoje, ...gatilho }: Gatilho & {
       acao={movimentarMeta}
       titulo={aporte ? `Aportar em ${meta.nome}` : `Retirar de ${meta.nome}`}
       descricao={
-        aporte
-          ? 'O dinheiro continua na sua conta. Ele só fica reservado para a meta e deixa de contar no livre para gastar do painel.'
-          : 'Nada sai da sua conta. O valor deixa de estar reservado e volta a contar no livre para gastar do painel.'
+        investida
+          ? 'Registra quanto do investimento é desta meta. Para mover dinheiro entre contas, registre uma transferência.'
+          : aporte
+            ? 'O dinheiro continua na sua conta. Ele só fica reservado para a meta e deixa de contar no livre para gastar do painel.'
+            : 'Nada sai da sua conta. O valor deixa de estar reservado e volta a contar no livre para gastar do painel.'
       }
       confirmar={aporte ? 'Aportar' : 'Retirar'}
     >
@@ -313,6 +367,7 @@ function CamposDaDivida({ estado, contas, hoje }: { estado: EstadoDoFormulario; 
       <div className={estilosDosCampos.campo}>
         <RotuloDoGrupo>Como é paga</RotuloDoGrupo>
         <GrupoDeOpcoes
+          key={chave(estado, 'forma')}
           legenda="Como é paga"
           name="forma"
           valor={forma}

@@ -74,6 +74,16 @@ export function faturaAtual(ciclo: CicloDoCartao, hoje: string): string {
 }
 
 /**
+ * Fatura do valor informado ao cadastrar o cartão. Entre o fechamento e o vencimento, a
+ * fatura que a pessoa ainda vai pagar é a fechada, não a que acabou de abrir.
+ */
+export function faturaDoSaldoInicial(ciclo: CicloDoCartao, hoje: string): string {
+  const atual = faturaAtual(ciclo, hoje);
+  const anterior = adicionarMeses(atual, -1);
+  return hoje <= datasDaFatura(ciclo, anterior).vencimento ? anterior : atual;
+}
+
+/**
  * Faturas das parcelas de uma compra. A parcela n cai n − 1 meses depois da primeira;
  * calcular a partir da fatura (e não da data de cada parcela) evita que o ajuste de
  * dia em meses curtos empurre uma parcela para a fatura errada.

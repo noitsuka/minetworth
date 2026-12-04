@@ -5,6 +5,7 @@ import type { Banco } from '../banco/transacao';
 import { pagarFatura } from './cartoes';
 import { categoriaPeloNome } from './categorias';
 import { criarCartao, criarConta } from './contas';
+import { registrarPagamentoDeDivida } from './dividas';
 import { type NovoLancamento, definirEfetivado, estornarLancamento, registrarLancamento, registrarTransferencia } from './lancamentos';
 import { garantirDadosIniciais } from './novo-usuario';
 import { criarRecorrencia } from './recorrencias';
@@ -51,11 +52,11 @@ async function novoUsuario(nome: string) {
     como(hoje, (e) => criarConta(e, { nome, tipo, cor: 'azul', saldoInicial }));
   const cartao = (nome: string, diaFechamento: number, diaVencimento: number) =>
     como('2026-11-01', (e) => criarCartao(e, { nome, cor: 'violeta', limite: 500000, diaFechamento, diaVencimento }));
-  const novaDivida = (criadaEm: string) =>
+  const novaDivida = (criadaEm: string, dados: Partial<typeof divida.$inferInsert> = {}) =>
     como(criadaEm.slice(0, 10), (e) =>
       e.tx
         .insert(divida)
-        .values({ usuarioId: id, credor: 'Banco', valorOriginal: 300000, criadaEm: new Date(criadaEm) })
+        .values({ usuarioId: id, credor: 'Banco', valorOriginal: 300000, ...dados, criadaEm: new Date(criadaEm) })
         .returning({ id: divida.id })
         .then(([d]) => d!.id),
     );
@@ -114,9 +115,13 @@ describe('receitas e despesas por mês', () => {
       ['2026-10', 0, 0],
       ['2026-11', 300000, 30000],
       ['2026-12', 0, 30000 + 15000 + 20000],
-      ['2027-01', 0, 30000],
+      // A 3ª parcela é de 20/01; hoje é 15/01: ainda não aconteceu.
+      ['2027-01', 0, 0],
       ['2027-02', 0, 0],
     ]);
+    expect((await como('2027-01-20', (e) => receitasEDespesasPorMes(e, { de: '2027-01', ate: '2027-01', regime: 'competencia' })))[0]).toMatchObject({
+      despesas: 30000,
+    });
     expect(await resumo('caixa')).toEqual([
       ['2026-10', 0, 0],
       ['2026-11', 300000, 0],
@@ -168,13 +173,14 @@ describe('evolução patrimonial', () => {
     const meses = await como('2027-01-15', (e) => evolucaoPatrimonial(e, { de: '2026-10', ate: '2027-02' }));
     expect(meses.map((m) => [m.mes, m.contas, m.investimentos, m.cartoes, m.dividas, m.patrimonioLiquido])).toEqual([
       ['2026-10', 0, 0, 0, 0, 0],
-      ['2026-11', 800000, 0, 30000, 0, 770000],
+      // O notebook em 3x é dívida inteira desde a compra, como no limite usado do cartão.
+      ['2026-11', 800000, 0, 90000, 0, 710000],
       // Saem fatura (300,00), mercado (200,00) e aporte (1.000,00, que vai para o investimento).
-      // Cartão: 300,00 + 150,00 + 300,00 − 300,00 pagos.
-      ['2026-12', 650000, 100000, 45000, 0, 705000],
-      // A 3ª parcela é de 20/01; hoje é 15/01.
-      ['2027-01', 605000, 100000, 0, 0, 705000],
-      ['2027-02', 605000, 100000, 0, 0, 705000],
+      // Cartão: 900,00 + 150,00 − 300,00 pagos.
+      ['2026-12', 650000, 100000, 75000, 0, 675000],
+      // Fatura de janeiro paga (450,00); falta a 3ª parcela, de 20/01.
+      ['2027-01', 605000, 100000, 30000, 0, 675000],
+      ['2027-02', 605000, 100000, 30000, 0, 675000],
     ]);
   });
 
@@ -206,6 +212,30 @@ describe('evolução patrimonial', () => {
       ['2026-12', 780000, 100000, 680000],
       // A 3ª parcela venceu em 10/01 e segue em aberto.
       ['2027-01', 780000, 100000, 680000],
+    ]);
+  });
+
+  it('dívida sem cronograma entra pelo valor original, menos o pago, como na tela de dívidas', async () => {
+    const u = await novoUsuario('divida-sem-cronograma');
+    const corrente = await u.conta('Corrente', 'corrente', 500000, '2026-10-01');
+    const tioJoao = await u.novaDivida('2026-10-15T15:00:00Z', { credor: 'Tio João' });
+    await u.como('2026-11-10', (e) => registrarPagamentoDeDivida(e, tioJoao, { valor: 50000, data: '2026-11-10', contaId: corrente }));
+    // O credor informou o saldo em 05/12: vale dali em diante.
+    await u.novaDivida('2026-11-20T15:00:00Z', {
+      credor: 'Pai',
+      valorOriginal: 1000000,
+      pagoAntesDoCadastro: 200000,
+      saldoInformado: 700000,
+      saldoInformadoEm: '2026-12-05',
+    });
+    // Quitada sem pagamento final: deixa de pesar no mês da quitação.
+    await u.novaDivida('2026-10-01T15:00:00Z', { credor: 'Amiga', valorOriginal: 40000, quitadaEm: '2026-11-25' });
+
+    const meses = await u.como('2026-12-31', (e) => evolucaoPatrimonial(e, { de: '2026-10', ate: '2026-12' }));
+    expect(meses.map((m) => [m.mes, m.contas, m.dividas, m.patrimonioLiquido])).toEqual([
+      ['2026-10', 500000, 300000 + 40000, 160000],
+      ['2026-11', 450000, 250000 + 800000, -600000],
+      ['2026-12', 450000, 250000 + 700000, -500000],
     ]);
   });
 });
@@ -284,7 +314,8 @@ describe('fixos e variáveis, comprometimento da renda', () => {
       { mes: '2026-11', recorrentes: 0, parceladas: 20000, avulsas: 0 },
       // A parcela pendente da dívida ainda não é despesa realizada.
       { mes: '2026-12', recorrentes: 150000, parceladas: 20000 - 10000, avulsas: 30000 },
-      { mes: '2027-01', recorrentes: 0, parceladas: 20000, avulsas: 0 },
+      // A 3ª parcela do notebook é de 20/01, depois de hoje.
+      { mes: '2027-01', recorrentes: 0, parceladas: 0, avulsas: 0 },
     ]);
 
     const competencia = await como('2026-12-31', (e) => receitasEDespesasPorMes(e, { ...periodo, regime: 'competencia' }));

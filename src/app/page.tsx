@@ -1,5 +1,7 @@
 import { CalendarClock, CreditCard, Download, EyeOff, LineChart, ShieldCheck } from 'lucide-react';
+import { getSessionCookie } from 'better-auth/cookies';
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import Link from 'next/link';
 import { Aviso } from '@/componentes/basicos';
 import { LinkDeBotao } from '@/componentes/botao';
@@ -58,6 +60,8 @@ function Captura({
 
 export default async function PaginaInicial({ searchParams }: { searchParams: Promise<{ conta?: string }> }) {
   const { conta } = await searchParams;
+  // Só a presença do cookie, sem ir ao banco: se a sessão tiver expirado, o painel manda para a entrada.
+  const logado = Boolean(getSessionCookie(await headers(), { cookiePrefix: 'minetworth' }));
   return (
     <div className={estilos.pagina}>
       <header className={estilos.topo}>
@@ -66,10 +70,18 @@ export default async function PaginaInicial({ searchParams }: { searchParams: Pr
           MiNetworth
         </Link>
         <nav className={estilos.acessos} aria-label="Acesso">
-          <Link href="/entrar">Entrar</Link>
-          <LinkDeBotao href="/criar-conta" pequeno>
-            Criar conta
-          </LinkDeBotao>
+          {logado ? (
+            <LinkDeBotao href="/painel" pequeno>
+              Abrir o painel
+            </LinkDeBotao>
+          ) : (
+            <>
+              <Link href="/entrar">Entrar</Link>
+              <LinkDeBotao href="/criar-conta" pequeno>
+                Criar conta
+              </LinkDeBotao>
+            </>
+          )}
         </nav>
       </header>
 
@@ -90,10 +102,16 @@ export default async function PaginaInicial({ searchParams }: { searchParams: Pr
               que vão vencer.
             </p>
             <div className={estilos.chamadas}>
-              <LinkDeBotao href="/criar-conta">Criar conta gratuita</LinkDeBotao>
-              <LinkDeBotao href="/entrar" variante="secundario">
-                Já tenho conta
-              </LinkDeBotao>
+              {logado ? (
+                <LinkDeBotao href="/painel">Abrir o painel</LinkDeBotao>
+              ) : (
+                <>
+                  <LinkDeBotao href="/criar-conta">Criar conta gratuita</LinkDeBotao>
+                  <LinkDeBotao href="/entrar" variante="secundario">
+                    Já tenho conta
+                  </LinkDeBotao>
+                </>
+              )}
             </div>
             <p className={estilos.letraMiuda}>Sem anúncios. Seus lançamentos não são vendidos nem usados para publicidade.</p>
           </div>
@@ -153,7 +171,7 @@ export default async function PaginaInicial({ searchParams }: { searchParams: Pr
             <li>
               <ShieldCheck aria-hidden />
               <span>
-                <strong>Acesso protegido.</strong> Senha com hash scrypt, verificação em duas etapas opcional e cada conta isolada das outras no banco de dados.
+                <strong>Acesso protegido.</strong> A senha não fica guardada, só um resumo criptográfico dela. Verificação em duas etapas opcional e cada conta isolada das outras.
               </span>
             </li>
           </ul>

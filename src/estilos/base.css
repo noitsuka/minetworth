@@ -131,3 +131,11 @@ textarea {
 ::view-transition-new(root) {
   animation-duration: var(--duracao-curta);
 }
+
+/* Abaixo de 1024 px a barra inferior fica por cima do conteúdo: o elemento que recebe foco
+   pelo teclado, ou que é rolado até a vista, para acima dela. */
+@media (max-width: 1023px) {
+  html {
+    scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+}

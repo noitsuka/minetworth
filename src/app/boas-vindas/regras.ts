@@ -1,0 +1,49 @@
+import { adicionarMeses, diasNoMes, montarData, separarData } from '@/dominio/datas';
+
+/*
+ * Primeira data das séries criadas nas boas-vindas. O saldo informado no passo 1 já
+ * contém o que entrou e saiu da conta até hoje: uma ocorrência deste mês que já aconteceu
+ * não pode nascer pendente, senão o livre para gastar conta o mesmo dinheiro duas vezes.
+ */
+
+/** Data com o dia pedido no mês de hoje ou no seguinte (dia 31 vira o último dia em meses curtos). */
+function dataNoMes(hoje: string, dia: number, proximoMes = false): string {
+  const base = proximoMes ? adicionarMeses(hoje, 1) : hoje;
+  const { ano, mes } = separarData(base);
+  return montarData(ano, mes, Math.min(dia, diasNoMes(ano, mes)));
+}
+
+/** Com "Já recebi o deste mês", começa no mês seguinte; sem a caixa, neste mês, mesmo atrasada. */
+export function inicioDaRenda(hoje: string, dia: number, jaRecebi: boolean): string {
+  return dataNoMes(hoje, dia, jaRecebi);
+}
+
+/** Se o vencimento deste mês já passou, a conta já saiu do saldo informado: começa no mês seguinte. */
+export function inicioDaContaFixa(hoje: string, dia: number): string {
+  const desteMes = dataNoMes(hoje, dia);
+  return desteMes < hoje ? dataNoMes(hoje, dia, true) : desteMes;
+}
+
+interface SerieExistente {
+  tipo: string;
+  descricao: string;
+  valor: number;
+  inicio: string;
+  conta: { id: string };
+}
+
+/** Quem volta a um passo já salvo e envia de novo não cria a mesma série duas vezes. */
+export function serieRepetida(
+  existentes: readonly SerieExistente[],
+  nova: { tipo: string; descricao: string; valor: number; inicio: string; contaId: string },
+): boolean {
+  return existentes.some(
+    (s) =>
+      s.tipo === nova.tipo &&
+      s.descricao === nova.descricao &&
+      s.valor === nova.valor &&
+      s.conta.id === nova.contaId &&
+      // O mês pode ter virado entre os dois envios; o dia é o mesmo.
+      s.inicio.slice(8) === nova.inicio.slice(8),
+  );
+}

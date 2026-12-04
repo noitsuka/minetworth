@@ -22,7 +22,7 @@
 
   --texto: light-dark(#131a17, #e7edea);
   --texto-secundario: light-dark(#4f5b55, #a8b4ae);
-  --texto-terciario: light-dark(#5f6b65, #8b9791);
+  --texto-terciario: light-dark(#5f6b65, #909c96);
 
   --marca: light-dark(#12754e, #3fbf89);
   --marca-forte: light-dark(#0d5f3f, #5ccb9c);
@@ -81,6 +81,8 @@
   --raio-pilula: 999px;
 
   --alvo-minimo: 44px;
+  /* Formulários de uma coluna: o cartão para aqui, em vez de sobrar espaço vazio dentro dele. */
+  --largura-do-formulario: 40rem;
   --largura-conteudo: 1180px;
 
   /* Abre mais devagar do que fecha: quem pediu algo espera o conteúdo; quem fechou já seguiu. */

@@ -2,11 +2,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { projetarSaldo } from '@/dominio/projecao';
 import { comoUsuario, criarBancoDeTeste, criarUsuarioDeTeste } from '../banco/banco-de-teste';
 import type { Banco } from '../banco/transacao';
+import { pagarFatura } from './cartoes';
 import { categoriaPeloNome } from './categorias';
-import { criarCartao, criarConta } from './contas';
+import { criarCartao, criarConta, definirArquivamento } from './contas';
 import { registrarLancamento, registrarTransferencia } from './lancamentos';
 import { garantirDadosIniciais } from './novo-usuario';
 import { dadosDaProjecao } from './projecao';
+import { criarRecorrencia, excluirRecorrencia } from './recorrencias';
 
 let banco: Banco;
 let encerrar: () => Promise<void>;
@@ -73,5 +75,54 @@ describe('dadosDaProjecao', () => {
     const projecao = projetarSaldo(entrada, '2026-12-31');
     expect(projecao.passos.find((p) => p.descricao === 'Água')).toMatchObject({ emAtraso: true, data: '2026-12-03' });
     expect(projecao.saldoFinal).toBe(234000 + 430000 - 145000 - 7830 - 18240 - 50000);
+  });
+
+  it('não deixa arquivar conta ou cartão que ainda pesa na projeção', async () => {
+    const id = await criarUsuarioDeTeste(banco, 'arquivar');
+    const como = comoUsuario(banco, id);
+    await como('2026-12-03', (e) => garantirDadosIniciais(e.tx, id));
+    const compras = (await como('2026-12-03', (e) => categoriaPeloNome(e, 'Compras', 'despesa')))!;
+    const corrente = await como('2026-12-03', (e) =>
+      criarConta(e, { nome: 'Corrente', tipo: 'corrente', cor: 'azul', saldoInicial: 300000 }),
+    );
+    const reserva = await como('2026-12-03', (e) => criarConta(e, { nome: 'Reserva', tipo: 'poupanca', cor: 'jade', saldoInicial: 0 }));
+    const cartao = await como('2026-12-03', (e) =>
+      criarCartao(e, { nome: 'Cartão', cor: 'violeta', limite: 500000, diaFechamento: 3, diaVencimento: 10 }),
+    );
+    const base = { tipo: 'despesa' as const, categoriaId: compras, formaDePagamento: null, parcelas: 1, fatura: null, observacoes: null, etiquetas: [] };
+    await como('2026-12-03', (e) =>
+      registrarLancamento(e, { ...base, descricao: 'Mercado', valor: 200000, data: '2026-12-02', contaId: cartao, efetivado: false }),
+    );
+    await como('2026-12-03', (e) =>
+      registrarLancamento(e, { ...base, descricao: 'Presente', valor: 5000, data: '2026-12-20', contaId: reserva, efetivado: false }),
+    );
+    const serieId = await como('2026-12-03', (e) =>
+      criarRecorrencia(e, {
+        tipo: 'despesa',
+        descricao: 'Academia',
+        valor: 9900,
+        contaId: reserva,
+        categoriaId: compras,
+        formaDePagamento: 'debito_automatico',
+        frequencia: 'mensal',
+        inicio: '2026-12-15',
+        fim: null,
+        observacoes: null,
+        primeiraJaEfetivada: false,
+      }),
+    );
+
+    const arquivar = (contaId: string) => como('2026-12-04', (e) => definirArquivamento(e, contaId, true));
+    await expect(arquivar(cartao)).rejects.toThrow(/a pagar/);
+    await expect(arquivar(corrente)).rejects.toThrow(/saldo/);
+    await expect(arquivar(reserva)).rejects.toThrow(/Academia/);
+    await como('2026-12-04', (e) => excluirRecorrencia(e, serieId));
+    await expect(arquivar(reserva)).rejects.toThrow(/pendentes/);
+
+    await como('2026-12-04', (e) => pagarFatura(e, { cartaoId: cartao, fatura: '2026-12-01', contaId: corrente, valor: 200000, data: '2026-12-04' }));
+    await arquivar(cartao);
+    const { entrada } = await como('2026-12-04', (e) => dadosDaProjecao(e, '2026-12-31'));
+    expect(entrada.saldoAtual).toBe(100000);
+    expect(entrada.movimentos.map((m) => [m.descricao, m.valor])).toEqual([['Presente', -5000]]);
   });
 });

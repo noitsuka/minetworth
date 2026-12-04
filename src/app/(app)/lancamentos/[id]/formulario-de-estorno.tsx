@@ -6,14 +6,33 @@ import { Aviso } from '@/componentes/basicos';
 import { Botao } from '@/componentes/botao';
 import { CampoTexto, CampoValor } from '@/componentes/campos';
 import { Dialogo } from '@/componentes/dialogo';
+import { useFocoNoErro } from '@/componentes/foco-no-erro';
 import { textoDoValor } from '@/componentes/valor';
 import type { EstadoDoFormulario } from '../../resultado';
 import { estornar } from '../acoes';
 import estilos from '../lancamentos.module.css';
 
-/** Estorno total ou parcial de uma despesa: crédito ligado à compra original, que continua no histórico. */
-export function FormularioDeEstorno({ id, hoje, maximo, noCartao }: { id: string; hoje: string; maximo: number; noCartao: boolean }) {
+/**
+ * Estorno total ou parcial de uma despesa: crédito ligado à compra original, que continua no
+ * histórico. Deu certo, a ação volta para esta página com o aviso, e a página remonta o diálogo.
+ */
+export function FormularioDeEstorno({
+  id,
+  hoje,
+  maximo,
+  noCartao,
+  voltar,
+}: {
+  id: string;
+  hoje: string;
+  /** O que ainda dá para estornar da compra. */
+  maximo: number;
+  noCartao: boolean;
+  voltar?: string | undefined;
+}) {
   const [estado, acao, pendente] = useActionState<EstadoDoFormulario, FormData>(estornar, null);
+  const recusado = estado && !estado.ok ? estado : null;
+  const formulario = useFocoNoErro(estado, Boolean(recusado));
   return (
     <Dialogo
       rotuloDoBotao={
@@ -29,25 +48,20 @@ export function FormularioDeEstorno({ id, hoje, maximo, noCartao }: { id: string
           : 'O valor volta para a conta e reduz o gasto da categoria. A despesa original continua no histórico.'
       }
     >
-      {estado?.ok ? (
-        <Aviso tom="sucesso" papel="status">
-          {estado.mensagem}
-        </Aviso>
-      ) : (
-        <form action={acao} className={estilos.estorno}>
-          {estado && !estado.ok && estado.erro && (
-            <Aviso tom="alerta" papel="alert">
-              {estado.erro}
-            </Aviso>
-          )}
-          <input type="hidden" name="id" value={id} />
-          <CampoValor rotulo="Valor estornado" name="valor" valorInicial={maximo} erro={estado && !estado.ok ? estado.campos?.valor : undefined} ajuda={`Até ${textoDoValor(maximo)}.`} />
-          <CampoTexto rotulo="Data do estorno" name="data" type="date" defaultValue={hoje} />
-          <Botao type="submit" disabled={pendente}>
-            {pendente ? 'Registrando…' : 'Registrar estorno'}
-          </Botao>
-        </form>
-      )}
+      <form ref={formulario} action={acao} className={estilos.estorno} noValidate>
+        {recusado?.erro && (
+          <Aviso tom="alerta" papel="alert">
+            {recusado.erro}
+          </Aviso>
+        )}
+        <input type="hidden" name="id" value={id} />
+        {voltar && <input type="hidden" name="voltar" value={voltar} />}
+        <CampoValor rotulo="Valor estornado" name="valor" valorInicial={maximo} erro={recusado?.campos?.valor} ajuda={`Até ${textoDoValor(maximo)}.`} />
+        <CampoTexto rotulo="Data do estorno" name="data" type="date" defaultValue={recusado?.valores?.data || hoje} erro={recusado?.campos?.data} />
+        <Botao type="submit" disabled={pendente}>
+          {pendente ? 'Registrando…' : 'Registrar estorno'}
+        </Botao>
+      </form>
     </Dialogo>
   );
 }

@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { TransacaoImportada } from '@/dominio/importacao/arquivo';
 import { comoUsuario, criarBancoDeTeste, criarUsuarioDeTeste } from '../banco/banco-de-teste';
@@ -13,7 +13,7 @@ import {
   exportarLancamentosCsv,
   prepararImportacao,
 } from './dados';
-import { estornarLancamento, registrarLancamento } from './lancamentos';
+import { estornarLancamento, registrarLancamento, registrarTransferencia } from './lancamentos';
 import { garantirDadosIniciais } from './novo-usuario';
 import { criarRecorrencia } from './recorrencias';
 
@@ -99,6 +99,79 @@ describe('importação', () => {
       t('2026-12-03', 10000, 'Pix recebido', 'F4'),
     ]);
     expect(previa.map((p) => p.situacao)).toEqual(['duplicada', 'nova', 'nova', 'duplicada', 'nova', 'duplicada']);
+  });
+
+  it('transação que casa com uma ocorrência pendente efetiva a ocorrência, sem criar outro lançamento', async () => {
+    const u = await novoUsuario('pendente');
+    await u.como(HOJE, (e) =>
+      criarRecorrencia(e, {
+        tipo: 'despesa',
+        descricao: 'Aluguel',
+        valor: 150000,
+        contaId: u.contaId,
+        categoriaId: u.categoriaDeDespesaId,
+        formaDePagamento: 'boleto',
+        frequencia: 'mensal',
+        inicio: '2026-12-01',
+        fim: null,
+        observacoes: null,
+        primeiraJaEfetivada: false,
+      }),
+    );
+    const arquivo = [t('2026-12-01', -150000, 'ALUGUEL', 'R1'), t('2026-12-02', -900, 'Café', 'R2')];
+
+    expect((await u.previa(arquivo)).map((p) => p.situacao)).toEqual(['prevista', 'nova']);
+    const { loteId, importadas, efetivadas } = await u.importar(arquivo);
+    expect([importadas, efetivadas]).toEqual([1, 1]);
+    expect((await u.doLote(loteId)).map((l) => l.descricao)).toEqual(['Café']);
+
+    const [conta] = await u.como(HOJE, (e) => listarContas(e));
+    expect(conta?.saldo).toBe(-150000 - 900);
+    const [aluguel] = await u.como(HOJE, (e) =>
+      e.tx.select().from(lancamento).where(and(eq(lancamento.descricao, 'Aluguel'), eq(lancamento.data, '2026-12-01'))),
+    );
+    expect(aluguel?.efetivado).toBe(true);
+    expect((await u.previa(arquivo)).map((p) => p.situacao)).toEqual(['duplicada', 'duplicada']);
+  });
+
+  it('pagamento de fatura já registrado como transferência casa com a linha do extrato pela data e pelo valor', async () => {
+    const u = await novoUsuario('pagamento');
+    const cartaoId = await u.como(HOJE, (e) =>
+      criarCartao(e, { nome: 'Cartão', cor: 'violeta', limite: 500000, diaFechamento: 3, diaVencimento: 10 }),
+    );
+    await u.como(HOJE, (e) =>
+      registrarTransferencia(e, {
+        origemId: u.contaId,
+        destinoId: cartaoId,
+        valor: 100000,
+        data: '2026-12-02',
+        descricao: 'Pagamento da fatura de dezembro',
+        efetivado: true,
+        fatura: '2026-12-01',
+      }),
+    );
+
+    const arquivo = [t('2026-12-02', -100000, 'PAGTO FATURA CARTAO', 'P1'), t('2026-12-03', -100000, 'PIX ENVIADO', 'P2')];
+    expect((await u.previa(arquivo)).map((p) => p.situacao)).toEqual(['duplicada', 'nova']);
+    expect((await u.importar(arquivo)).importadas).toBe(1);
+    const [conta] = await u.como(HOJE, (e) => listarContas(e));
+    expect(conta?.saldo).toBe(-200000);
+  });
+
+  it('FITID repetido em outro arquivo, com data ou valor diferentes, não descarta a transação nova', async () => {
+    const u = await novoUsuario('fitid');
+    const novembro = [t('2026-11-10', -1000, 'Padaria', '1')];
+    const { loteId } = await u.importar(novembro);
+    const [padaria] = await u.doLote(loteId);
+    // Renomear depois de importar não faz o mesmo arquivo entrar de novo.
+    await u.como(HOJE, (e) => e.tx.update(lancamento).set({ descricao: 'Padaria do José' }).where(eq(lancamento.id, padaria!.id)));
+    expect((await u.previa(novembro)).map((p) => p.situacao)).toEqual(['duplicada']);
+
+    const dezembro = [t('2026-12-01', -25000, 'Mercado', '1')];
+    expect((await u.previa(dezembro)).map((p) => [p.situacao, p.idExterno])).toEqual([['nova', null]]);
+    const segundo = await u.importar(dezembro);
+    expect(segundo.importadas).toBe(1);
+    expect((await u.doLote(segundo.loteId)).map((l) => [l.descricao, l.idExterno])).toEqual([['Mercado', null]]);
   });
 
   it('no cartão, calcula a fatura de cada compra e deixa créditos de fora', async () => {

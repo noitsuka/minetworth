@@ -1,4 +1,4 @@
-import { adicionarDias, adicionarMeses, diferencaEmDias, mesesEntre, separarData } from './datas';
+import { adicionarDias, adicionarMeses, diferencaEmDias, mesDaData, mesesEntre, separarData } from './datas';
 
 /**
  * Séries de lançamentos que se repetem: salário, aluguel, assinaturas, contas de consumo.
@@ -53,6 +53,17 @@ export function ocorrenciasEntre(regra: RegraDeRecorrencia, de: string, ate: str
     if (data >= de) datas.push(data);
   }
   return datas;
+}
+
+/**
+ * Ao gerar de novo uma série cuja regra mudou, uma data nova não repete o período que já
+ * tem ocorrência paga: o mês nas séries mensais ou maiores; nas semanais e quinzenais, o
+ * intervalo que começa na ocorrência paga.
+ */
+export function periodoJaPago(frequencia: Frequencia, data: string, pagas: string[]): boolean {
+  const passo = FREQUENCIAS[frequencia];
+  if ('dias' in passo) return pagas.some((p) => p <= data && diferencaEmDias(p, data) < passo.dias);
+  return pagas.some((p) => mesDaData(p) === mesDaData(data));
 }
 
 /** Próxima ocorrência a partir de `data` (inclusive), ou null se a série já terminou. */

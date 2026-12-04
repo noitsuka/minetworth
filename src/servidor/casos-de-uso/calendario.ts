@@ -78,7 +78,8 @@ export async function eventosDoMes(escopo: Escopo, mes: string): Promise<EventoD
 
   const eventos: EventoDoCalendario[] = [
     ...receitasEDespesas.map((l) => ({ ...l, interna: false })),
-    ...transferencias.map(({ pernasNoDiaADia, ...l }) => ({ ...l, interna: pernasNoDiaADia === 2 })),
+    // Entre investimentos, ou de investimento para cartão, o dinheiro do dia a dia não muda, como na projeção.
+    ...transferencias.filter((t) => t.pernasNoDiaADia > 0).map(({ pernasNoDiaADia, ...l }) => ({ ...l, interna: pernasNoDiaADia === 2 })),
   ].map((l) => ({ ...l, tipo: l.tipo as TipoDeEvento, cartaoId: null, fatura: null, compras: null }));
 
   const cartoes = await tx

@@ -5,7 +5,8 @@ import { z } from 'zod';
 import { MAXIMO_DE_TRANSACOES, type TransacaoImportada } from '@/dominio/importacao/arquivo';
 import { confirmarImportacao, desfazerImportacao, prepararImportacao, type TransacaoNaPrevia } from '@/servidor/casos-de-uso/dados';
 import { ErroDeNegocio } from '@/servidor/erros';
-import { noEscopoDoUsuario } from '@/servidor/sessao';
+import { limitarEscritas } from '@/servidor/limite-de-taxa';
+import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { zId } from '@/servidor/validacao';
 import { falha } from '../../resultado';
 
@@ -53,11 +54,14 @@ export async function importar(dados: {
   json: string;
   categoriaDeDespesaId: string;
   categoriaDeReceitaId: string;
-}): Promise<Resposta<{ loteId: string; importadas: number }>> {
-  let resultado: { loteId: string; importadas: number };
+}): Promise<Resposta<{ loteId: string; importadas: number; efetivadas: number }>> {
+  let resultado: { loteId: string; importadas: number; efetivadas: number };
   try {
     const transacoes = lerTransacoes(dados.json);
     const campos = z.object({ contaId: zId, categoriaDeDespesaId: zCategoria, categoriaDeReceitaId: zCategoria }).parse(dados);
+    // O teto conta gravações: cada 500 linhas pesam como um lançamento digitado.
+    const { usuarioId } = await obterContexto();
+    await limitarEscritas(usuarioId, Math.ceil(transacoes.length / 500));
     resultado = await noEscopoDoUsuario((escopo) => confirmarImportacao(escopo, { ...campos, transacoes }));
   } catch (erro) {
     return emResposta(erro);
@@ -70,6 +74,7 @@ export async function desfazer(loteId: string): Promise<Resposta<{ removidos: nu
   let removidos: number;
   try {
     const id = zId.parse(loteId);
+    await limitarEscritas((await obterContexto()).usuarioId);
     removidos = await noEscopoDoUsuario((escopo) => desfazerImportacao(escopo, id));
   } catch (erro) {
     return emResposta(erro);

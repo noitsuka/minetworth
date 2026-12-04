@@ -4,6 +4,7 @@ import {
   cicloEhValido,
   datasDaFatura,
   faturaDaCompra,
+  faturaDoSaldoInicial,
   faturasDasParcelas,
   prazoDePagamento,
   situacaoDaFatura,
@@ -102,5 +103,20 @@ describe('situacaoDaFatura', () => {
     expect(situacaoDaFatura(datas, 1, '2026-12-11')).toBe('vencida');
     expect(situacaoDaFatura(datas, 0, '2026-12-11')).toBe('paga');
     expect(situacaoDaFatura(datas, -500, '2026-12-05')).toBe('paga');
+  });
+});
+
+describe('faturaDoSaldoInicial', () => {
+  it('entre o fechamento e o vencimento, o valor informado vai para a fatura fechada', () => {
+    expect(faturaDoSaldoInicial(fechaDia3VenceDia10, '2026-12-05')).toBe('2026-12-01');
+    expect(faturaDoSaldoInicial(fechaDia3VenceDia10, '2026-12-10')).toBe('2026-12-01');
+    expect(faturaDoSaldoInicial(fechaDia25VenceDia5, '2026-11-28')).toBe('2026-12-01');
+    expect(faturaDoSaldoInicial(fechaDia25VenceDia5, '2026-12-03')).toBe('2026-12-01');
+  });
+
+  it('fora desse intervalo, vai para a fatura atual', () => {
+    expect(faturaDoSaldoInicial(fechaDia3VenceDia10, '2026-12-02')).toBe('2026-12-01');
+    expect(faturaDoSaldoInicial(fechaDia3VenceDia10, '2026-12-11')).toBe('2027-01-01');
+    expect(faturaDoSaldoInicial(fechaDia25VenceDia5, '2026-12-06')).toBe('2027-01-01');
   });
 });

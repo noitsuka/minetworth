@@ -1,10 +1,11 @@
-import { ChevronLeft, ChevronRight, CircleAlert, CircleCheck, Info, type LucideIcon, TriangleAlert } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, Info, type LucideIcon, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
 import type { Cor } from '@/dominio/categorias';
 import { adicionarMesesAoMes, formatarMes } from '@/dominio/datas';
 import estilos from './basicos.module.css';
 import { classesDeBotao } from './botao';
+import { IconeDoLink } from './pendente';
 
 export function CabecalhoDaPagina({ titulo, descricao, acoes }: { titulo: ReactNode; descricao?: ReactNode; acoes?: ReactNode }) {
   return (
@@ -107,11 +108,23 @@ export function Etiqueta({
   icone?: LucideIcon;
   children: ReactNode;
 }) {
+  // Alerta e atenção nunca dependem só da cor: sem ícone escolhido, vem o padrão.
+  const IconeFinal = Icone ?? (tom === 'alerta' ? CircleAlert : tom === 'atencao' ? TriangleAlert : undefined);
   return (
     <span className={`${estilos.etiqueta} ${tom === 'neutro' ? '' : estilos[tom]}`}>
-      {Icone && <Icone aria-hidden />}
+      {IconeFinal && <IconeFinal aria-hidden />}
       {children}
     </span>
+  );
+}
+
+/** Volta para a tela de cima (lista ou seção), no mesmo lugar em todas as telas de detalhe. */
+export function LinkDeVolta({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link href={href as never} className={estilos.linkDeVolta}>
+      <ChevronLeft aria-hidden />
+      {children}
+    </Link>
   );
 }
 
@@ -156,11 +169,15 @@ export function NavegadorDeMes({
   return (
     <nav className={estilos.navegadorDeMes} aria-label="Escolher mês">
       <Link href={href(anterior)} className={classesDeBotao({ variante: 'fantasma', icone: true, pequeno: true })} aria-label={`Mês anterior: ${formatarMes(anterior)}`}>
-        <ChevronLeft aria-hidden />
+        <IconeDoLink>
+          <ChevronLeft aria-hidden />
+        </IconeDoLink>
       </Link>
       <Rotulo aria-live="polite">{formatarMes(mes)}</Rotulo>
       <Link href={href(proximo)} className={classesDeBotao({ variante: 'fantasma', icone: true, pequeno: true })} aria-label={`Próximo mês: ${formatarMes(proximo)}`}>
-        <ChevronRight aria-hidden />
+        <IconeDoLink>
+          <ChevronRight aria-hidden />
+        </IconeDoLink>
       </Link>
       {mes !== mesAtual && (
         <Link href={href(mesAtual)} className={estilos.hoje}>
@@ -168,5 +185,42 @@ export function NavegadorDeMes({
         </Link>
       )}
     </nav>
+  );
+}
+
+/**
+ * Escolha entre poucas opções que mudam a página (período, situação), por link: funciona sem
+ * JavaScript, fica no histórico e é a mesma em todas as telas.
+ */
+export function EscolhaPorLink({ rotulo, opcoes }: { rotulo: string; opcoes: { href: string; rotulo: ReactNode; atual: boolean }[] }) {
+  return (
+    <nav aria-label={rotulo} className={estilos.escolhaPorLink}>
+      <ul>
+        {opcoes.map((o) => (
+          <li key={o.href}>
+            <Link href={o.href as never} aria-current={o.atual ? 'page' : undefined}>
+              {o.atual && <Check aria-hidden />}
+              {o.rotulo}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+/** Carregamento de uma tela: o título já aparece, e blocos vazios ocupam o lugar do conteúdo. */
+export function CarregandoPagina({ titulo, mensagem }: { titulo: string; mensagem: string }) {
+  return (
+    <div aria-busy="true">
+      <CabecalhoDaPagina titulo={titulo} />
+      <p className="so-leitor" role="status">
+        {mensagem}
+      </p>
+      <div className={estilos.esqueleto} aria-hidden>
+        <div className={estilos.blocoPrincipal} />
+        <div className={estilos.blocoSecundario} />
+      </div>
+    </div>
   );
 }

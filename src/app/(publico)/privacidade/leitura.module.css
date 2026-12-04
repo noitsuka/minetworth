@@ -53,10 +53,6 @@
   margin-top: var(--espaco-4);
 }
 
-.documento :is(p, li) {
-  hyphens: auto;
-}
-
 .documento ul {
   padding-inline-start: 1.25em;
 }

@@ -104,6 +104,13 @@ export async function definirArquivamentoDaCategoria(
   if (alteradas.length === 0) naoEncontrado('essa categoria');
 }
 
+/** Categorias com lançamento ou conta fixa: a tela não oferece excluí-las, só arquivar. */
+export async function categoriasEmUso({ tx, usuarioId }: Escopo): Promise<Set<string>> {
+  const comLancamento = await tx.selectDistinct({ id: lancamento.categoriaId }).from(lancamento).where(eq(lancamento.usuarioId, usuarioId));
+  const comSerie = await tx.selectDistinct({ id: recorrencia.categoriaId }).from(recorrencia).where(eq(recorrencia.usuarioId, usuarioId));
+  return new Set([...comLancamento, ...comSerie].flatMap((l) => (l.id ? [l.id] : [])));
+}
+
 /** Só exclui categoria sem uso; com histórico, o caminho é arquivar. */
 export async function excluirCategoria({ tx, usuarioId }: Escopo, id: string): Promise<void> {
   const [emUso] = await tx

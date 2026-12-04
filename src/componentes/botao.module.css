@@ -76,7 +76,17 @@
   font-size: var(--tamanho-pequeno);
 }
 
-/* Em toque, o alvo continua com 44 px mesmo quando o botão parece pequeno. */
+.icone {
+  min-width: var(--alvo-minimo);
+  padding: 0;
+}
+
+.icone.pequeno {
+  min-width: 36px;
+}
+
+/* Em toque, o alvo continua com 44 px mesmo quando o botão parece pequeno. Fica depois
+   das regras base: com a mesma especificidade, vale a última. */
 @media (pointer: coarse) {
   .pequeno {
     min-height: var(--alvo-minimo);
@@ -85,15 +95,6 @@
   .icone.pequeno {
     min-width: var(--alvo-minimo);
   }
-}
-
-.icone {
-  min-width: var(--alvo-minimo);
-  padding: 0;
-}
-
-.icone.pequeno {
-  min-width: 36px;
 }
 
 .largo {

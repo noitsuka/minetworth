@@ -1,36 +1,31 @@
+import { ChevronLeft } from 'lucide-react';
 import type { Metadata } from 'next';
 import { CabecalhoDaPagina, Etiqueta, PontoDeCor, Secao } from '@/componentes/basicos';
-import { Botao } from '@/componentes/botao';
+import { LinkDeBotao } from '@/componentes/botao';
 import type { Cor } from '@/dominio/categorias';
-import { type Categoria, listarCategorias } from '@/servidor/casos-de-uso/categorias';
+import { type Categoria, categoriasEmUso, listarCategorias } from '@/servidor/casos-de-uso/categorias';
 import { noEscopoDoUsuario } from '@/servidor/sessao';
 import estilos from '../configuracoes.module.css';
-import { alternarArquivamento } from './acoes';
-import { EditarCategoria, ExcluirCategoria, NovaCategoria } from './formularios';
+import { AcoesDaCategoria, NovaCategoria } from './formularios';
 
 export const metadata: Metadata = { title: 'Categorias' };
 
-function Lista({ categorias }: { categorias: Categoria[] }) {
+function Lista({ categorias, emUso }: { categorias: Categoria[]; emUso: Set<string> }) {
   return (
     <ul className={estilos.sessoes}>
       {categorias.map((c) => (
         <li key={c.id}>
-          <div className={estilos.linha}>
+          <div className={estilos.categoria}>
             <PontoDeCor cor={c.cor} />
             <span>{c.nome}</span>
             {c.arquivada && <Etiqueta>Arquivada</Etiqueta>}
           </div>
-          <div className={estilos.acoes}>
-            <EditarCategoria id={c.id} nome={c.nome} cor={c.cor as Cor} />
-            <form action={alternarArquivamento}>
-              <input type="hidden" name="id" value={c.id} />
-              <input type="hidden" name="arquivada" value={c.arquivada ? 'nao' : 'sim'} />
-              <Botao type="submit" variante="fantasma" pequeno>
-                {c.arquivada ? 'Reativar' : 'Arquivar'}
-              </Botao>
-            </form>
-            <ExcluirCategoria id={c.id} nome={c.nome} />
-          </div>
+          {/* Salvar redireciona para esta mesma tela, que não remonta: a chave fecha a folha aberta quando o salvo muda. */}
+          <AcoesDaCategoria
+            key={`${c.nome}:${c.cor}`}
+            categoria={{ id: c.id, nome: c.nome, cor: c.cor as Cor, arquivada: c.arquivada }}
+            emUso={emUso.has(c.id)}
+          />
         </li>
       ))}
     </ul>
@@ -38,19 +33,26 @@ function Lista({ categorias }: { categorias: Categoria[] }) {
 }
 
 export default async function PaginaDeCategorias() {
-  const categorias = await noEscopoDoUsuario((escopo) => listarCategorias(escopo, { incluirArquivadas: true }));
+  const { categorias, emUso } = await noEscopoDoUsuario(async (escopo) => ({
+    categorias: await listarCategorias(escopo, { incluirArquivadas: true }),
+    emUso: await categoriasEmUso(escopo),
+  }));
   return (
     <>
+      <LinkDeBotao href={'/configuracoes' as never} variante="fantasma" pequeno className={estilos.voltar}>
+        <ChevronLeft aria-hidden />
+        Configurações
+      </LinkDeBotao>
       <CabecalhoDaPagina titulo="Categorias" descricao="Arquivar tira a categoria dos formulários e mantém o histórico e os relatórios." />
       <div className={estilos.grade}>
         <Secao titulo="Nova categoria" rotuloId="nova">
           <NovaCategoria />
         </Secao>
         <Secao titulo="Despesas" rotuloId="despesas">
-          <Lista categorias={categorias.filter((c) => c.tipo === 'despesa')} />
+          <Lista categorias={categorias.filter((c) => c.tipo === 'despesa')} emUso={emUso} />
         </Secao>
         <Secao titulo="Receitas" rotuloId="receitas">
-          <Lista categorias={categorias.filter((c) => c.tipo === 'receita')} />
+          <Lista categorias={categorias.filter((c) => c.tipo === 'receita')} emUso={emUso} />
         </Secao>
       </div>
     </>

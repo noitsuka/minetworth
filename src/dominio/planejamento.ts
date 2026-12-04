@@ -25,8 +25,12 @@ export interface AvaliacaoDoOrcamento {
 /**
  * `hoje` permite estimar o ritmo: R$ 400 gastos até o dia 10 de um mês de 30 dias
  * indicam R$ 1.200 no fim do mês.
+ *
+ * `depoisDeHoje` é a parte do utilizado com data futura, como a parcela do cartão que já
+ * nasce efetivada. Ela entra no fim do mês uma vez só; no ritmo, faria R$ 300 do dia 20
+ * virarem R$ 9.300 no dia 1º.
  */
-export function avaliarOrcamento(planejado: number, utilizado: number, mes: string, hoje: string): AvaliacaoDoOrcamento {
+export function avaliarOrcamento(planejado: number, utilizado: number, mes: string, hoje: string, depoisDeHoje = 0): AvaliacaoDoOrcamento {
   const consumido = planejado > 0 ? utilizado / planejado : null;
   const nivel: NivelDoOrcamento =
     utilizado > planejado ? 'estourado' : consumido !== null && consumido >= LIMIAR_DE_ATENCAO ? 'atencao' : 'ok';
@@ -34,9 +38,18 @@ export function avaliarOrcamento(planejado: number, utilizado: number, mes: stri
   let projecaoNoFimDoMes: number | null = null;
   if (hoje.startsWith(mes)) {
     const { ano, mes: m, dia } = separarData(hoje);
-    projecaoNoFimDoMes = Math.round((utilizado / dia) * diasNoMes(ano, m));
+    projecaoNoFimDoMes = Math.round(((utilizado - depoisDeHoje) / dia) * diasNoMes(ano, m)) + depoisDeHoje;
   }
   return { restante: planejado - utilizado, consumido, nivel, projecaoNoFimDoMes };
+}
+
+/**
+ * Fração cortada em pontos percentuais inteiros, para baixo: 79,6% não pode aparecer como
+ * 80% sem o alerta dos 80%. O arredondamento antes do corte evita que 0,29 × 100
+ * (28,999… em ponto flutuante) vire 28%.
+ */
+export function percentualParaBaixo(proporcao: number): number {
+  return Math.floor(Math.round(proporcao * 1e6) / 1e4) / 100;
 }
 
 // Metas

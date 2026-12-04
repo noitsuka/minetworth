@@ -25,10 +25,12 @@ export function textoDoValor(centavos: number, moeda: Moeda = 'BRL', sinal: Prop
 export function Valor({ centavos, moeda = 'BRL', sinal = 'auto', colorir = false, oculto = false, className }: PropsDoValor) {
   const classes = [estilos.valor, 'valor', colorir && centavos > 0 && estilos.entrada, className].filter(Boolean).join(' ');
   if (oculto) {
+    // O sinal continua: só a cor não pode distinguir entrada de saída.
+    const prefixo = sinal === 'nenhum' || centavos === 0 ? '' : centavos < 0 ? MENOS : sinal === 'sempre' ? '+' : '';
     return (
       <span className={classes}>
-        <span aria-hidden>R$ ••••</span>
-        <span className="so-leitor">valor oculto</span>
+        <span aria-hidden>{prefixo}R$ ••••</span>
+        <span className="so-leitor">{centavos < 0 && sinal !== 'nenhum' ? 'valor negativo oculto' : 'valor oculto'}</span>
       </span>
     );
   }

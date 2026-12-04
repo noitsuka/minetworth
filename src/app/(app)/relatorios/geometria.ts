@@ -61,3 +61,20 @@ export function segmentosDaColuna(valores: number[], empilhado: boolean, y: (val
   }
   return segmentos;
 }
+
+/**
+ * Onde escrever o último valor da linha: do lado oposto ao do último trecho, para não
+ * cobri-lo. Com o ponto a menos de 25% da borda, falta espaço ali e ele vai para a esquerda,
+ * salvo se o trecho for quase plano: à esquerda, o rótulo ficaria em cima dele, e do mesmo
+ * lado do trecho ele passa rente ao ponto, longe do rótulo.
+ * `topo` dá a posição em % a partir do topo do plano.
+ */
+export function ladoDoRotuloFinal(valores: number[], topo: (valor: number) => number): 'acima' | 'abaixo' | 'esquerda' {
+  const ultimo = valores.at(-1) ?? 0;
+  const anterior = valores.at(-2) ?? ultimo;
+  const y = topo(ultimo);
+  const quasePlano = Math.abs(topo(anterior) - y) < 8;
+  if (ultimo >= anterior && y < 25) return quasePlano ? 'abaixo' : 'esquerda';
+  if (ultimo <= anterior && y > 75) return quasePlano ? 'acima' : 'esquerda';
+  return ultimo < anterior ? 'abaixo' : 'acima';
+}

@@ -6,7 +6,7 @@ import { ConfirmarAcao } from '@/componentes/dialogo';
 import { Valor } from '@/componentes/valor';
 import { adicionarMesesAoMes, ehMesValido, formatarMes, mesDaData } from '@/dominio/datas';
 import { formatarPercentual } from '@/dominio/dinheiro';
-import { type NivelDoOrcamento, avaliarOrcamento } from '@/dominio/planejamento';
+import { type NivelDoOrcamento, avaliarOrcamento, percentualParaBaixo } from '@/dominio/planejamento';
 import { listarCategorias } from '@/servidor/casos-de-uso/categorias';
 import { type OrcamentoDoMes, listarOrcamentosDoMes } from '@/servidor/casos-de-uso/orcamentos';
 import { gastosPorCategoria } from '@/servidor/casos-de-uso/relatorios';
@@ -19,8 +19,7 @@ export const metadata: Metadata = { title: 'Orçamentos' };
 
 const COR_DO_NIVEL: Record<NivelDoOrcamento, string> = { ok: 'var(--marca)', atencao: 'var(--atencao)', estourado: 'var(--alerta)' };
 
-/** Para baixo: 79,6% não pode aparecer como 80% sem o alerta dos 80%. */
-const percentual = (proporcao: number) => formatarPercentual(Math.floor(proporcao * 100) / 100);
+const percentual = (proporcao: number) => formatarPercentual(percentualParaBaixo(proporcao));
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
@@ -120,7 +119,8 @@ export default async function PaginaDeOrcamentos({ searchParams }: { searchParam
 function Resumo({ orcamentos, mes, hoje, oculto }: { orcamentos: OrcamentoDoMes[]; mes: string; hoje: string; oculto: boolean }) {
   const planejado = orcamentos.reduce((total, o) => total + o.planejado, 0);
   const gasto = orcamentos.reduce((total, o) => total + o.utilizado, 0);
-  const total = avaliarOrcamento(planejado, gasto, mes, hoje);
+  const depoisDeHoje = orcamentos.reduce((total, o) => total + o.depoisDeHoje, 0);
+  const total = avaliarOrcamento(planejado, gasto, mes, hoje, depoisDeHoje);
   const estourados = orcamentos.filter((o) => o.avaliacao.nivel === 'estourado').length;
   const emAtencao = orcamentos.filter((o) => o.avaliacao.nivel === 'atencao').length;
   return (

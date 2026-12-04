@@ -134,6 +134,13 @@
   min-width: 0;
 }
 
+.acoesDoUsuario {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-1);
+  margin-left: calc(var(--espaco-3) * -1);
+}
+
 .usuario strong {
   display: block;
   overflow: hidden;

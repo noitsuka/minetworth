@@ -6,7 +6,7 @@ import { ambiente } from '../ambiente';
 import * as esquema from './esquema';
 import { type Banco, type Transacao, emTransacaoDoUsuario } from './transacao';
 
-function criarBanco() {
+function criarPool() {
   const url = ambiente().DATABASE_URL;
   // O PGlite local (npm run banco, testes E2E) é uma sessão só do Postgres: com várias
   // conexões, mensagens de consultas fora de transação se intercalam ("portal does not
@@ -21,16 +21,24 @@ function criarBanco() {
   });
   // Na Vercel (Fluid compute), fecha conexões ociosas antes de a instância ser suspensa.
   attachDatabasePool(pool);
-  return drizzle({ client: pool, schema: esquema, casing: 'snake_case' });
+  return pool;
 }
 
-// Em desenvolvimento o Next recarrega módulos a cada edição; guardar o pool no
-// globalThis evita abrir um conjunto novo de conexões a cada recarga.
-const global = globalThis as typeof globalThis & { bancoMiNetworth?: ReturnType<typeof criarBanco> };
+// Em desenvolvimento o Next recarrega módulos a cada edição. Só o pool fica no globalThis,
+// para não abrir conexões novas a cada recarga; o drizzle é recriado com o módulo e enxerga
+// colunas novas do esquema sem reiniciar o servidor.
+const global = globalThis as typeof globalThis & { poolMiNetworth?: Pool };
+
+function criarBanco() {
+  global.poolMiNetworth ??= criarPool();
+  return drizzle({ client: global.poolMiNetworth, schema: esquema, casing: 'snake_case' });
+}
+
+let instancia: ReturnType<typeof criarBanco> | undefined;
 
 export function banco(): ReturnType<typeof criarBanco> {
-  global.bancoMiNetworth ??= criarBanco();
-  return global.bancoMiNetworth;
+  instancia ??= criarBanco();
+  return instancia;
 }
 
 export function comUsuario<T>(usuarioId: string, operacao: (tx: Transacao) => Promise<T>): Promise<T> {

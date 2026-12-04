@@ -4,7 +4,7 @@ import { comoUsuario, criarBancoDeTeste, criarUsuarioDeTeste } from '../banco/ba
 import { lancamento, movimentoDeMeta } from '../banco/esquema';
 import type { Banco, Escopo } from '../banco/transacao';
 import { categoriaPeloNome } from './categorias';
-import { criarCartao, criarConta, listarContas } from './contas';
+import { criarCartao, criarConta, excluirConta, listarContas } from './contas';
 import {
   criarDivida,
   excluirDivida,
@@ -275,12 +275,33 @@ describe('metas', () => {
     await como('2026-12-03', (e) => excluirMeta(e, carro));
     expect(await reservado()).toBe(190000);
     expect(await como('2026-12-03', (e) => e.tx.select().from(movimentoDeMeta).where(eq(movimentoDeMeta.metaId, carro)))).toHaveLength(0);
+    await expect(
+      como('2026-12-03', async (e) => {
+        const cartaoId = await criarCartao(e, { nome: 'Cartão', cor: 'violeta', limite: 100000, diaFechamento: 3, diaVencimento: 10 });
+        return criarMeta(e, { nome: 'No cartão', valorAlvo: 1000, dataAlvo: null, cor: 'rosa', contaId: cartaoId });
+      }),
+    ).rejects.toThrow(/cartão/);
     const metas = await como('2026-12-03', (e) => listarMetas(e));
     expect(metas.map((m) => [m.nome, m.situacao, m.valorAlvo])).toEqual([
       ['Reserva', 'ativa', 2000000],
       ['Vazia', 'ativa', 1000],
       ['Curso', 'concluida', 1000000],
     ]);
+  });
+
+  it('excluir a conta onde a meta está guardada desliga a meta e mantém o acumulado', async () => {
+    const { como } = await novoUsuario('meta-sem-conta');
+    const metaId = await como('2026-12-03', async (e) => {
+      const tesouro = await criarConta(e, { nome: 'Tesouro', tipo: 'investimento', cor: 'jade', saldoInicial: 0 });
+      const id = await criarMeta(e, { nome: 'Reserva', valorAlvo: 100000, dataAlvo: null, cor: 'jade', contaId: tesouro });
+      await registrarMovimentoDeMeta(e, id, { valor: 30000, data: '2026-12-03' });
+      expect(await totalReservado(e)).toBe(0);
+      await excluirConta(e, tesouro);
+      return id;
+    });
+    const [reserva] = await como('2026-12-03', (e) => listarMetas(e));
+    expect(reserva).toMatchObject({ id: metaId, contaId: null, acumulado: 30000 });
+    expect(await como('2026-12-03', (e) => totalReservado(e))).toBe(30000);
   });
 });
 
@@ -343,6 +364,50 @@ describe('orçamentos', () => {
     expect(await planejado('2027-03')).toEqual({ Lazer: 50000, Transporte: 35000 });
   });
 
+  it('valor permanente depois de "só este mês" vale para os meses seguintes', async () => {
+    const { como, categoria } = await novoUsuario('permanente-depois');
+    const lazer = await categoria('Lazer');
+    await como('2026-12-03', async (e) => {
+      await definirOrcamento(e, { categoriaId: lazer, mes: '2026-01', valor: 50000, somenteEsteMes: false });
+      await definirOrcamento(e, { categoriaId: lazer, mes: '2026-12', valor: 80000, somenteEsteMes: true });
+      await definirOrcamento(e, { categoriaId: lazer, mes: '2026-12', valor: 100000, somenteEsteMes: false });
+    });
+    const planejado = async (mes: string) =>
+      Object.fromEntries((await como('2026-12-03', (e) => listarOrcamentosDoMes(e, mes))).map((o) => [o.categoria.nome, o.planejado]));
+
+    expect(await planejado('2026-11')).toEqual({ Lazer: 50000 });
+    expect(await planejado('2026-12')).toEqual({ Lazer: 100000 });
+    expect(await planejado('2027-01')).toEqual({ Lazer: 100000 });
+  });
+
+  it('parcela de cartão com data futura não acelera o ritmo do orçamento', async () => {
+    const { como, categoria } = await novoUsuario('parcela-futura');
+    const cartaoId = await como('2026-11-01', (e) =>
+      criarCartao(e, { nome: 'Cartão', cor: 'violeta', limite: 500000, diaFechamento: 3, diaVencimento: 10 }),
+    );
+    const compras = await categoria('Compras');
+    await como('2026-11-20', async (e) => {
+      await definirOrcamento(e, { categoriaId: compras, mes: '2026-11', valor: 50000, somenteEsteMes: false });
+      await registrarLancamento(e, {
+        tipo: 'despesa',
+        descricao: 'Fone',
+        valor: 90000,
+        data: '2026-11-20',
+        contaId: cartaoId,
+        categoriaId: compras,
+        efetivado: true,
+        formaDePagamento: null,
+        parcelas: 3,
+        fatura: null,
+        observacoes: null,
+        etiquetas: [],
+      });
+    });
+
+    const [orcamento] = await como('2026-12-01', (e) => listarOrcamentosDoMes(e, '2026-12'));
+    expect(orcamento).toMatchObject({ utilizado: 30000, avaliacao: { nivel: 'ok', projecaoNoFimDoMes: 30000 } });
+  });
+
   it('remover tira o orçamento do mês em diante e preserva os meses anteriores', async () => {
     const { como, categoria } = await novoUsuario('remover-orcamento');
     const saude = await categoria('Saúde');
@@ -388,6 +453,7 @@ describe('isolamento no planejamento', () => {
     await expect(comoBia((e) => excluirDivida(e, dividaId))).rejects.toThrow(/Não encontramos/);
     await expect(comoBia((e) => registrarMovimentoDeMeta(e, metaId, { valor: 100, data: '2026-12-03' }))).rejects.toThrow(/Não encontramos/);
     await expect(comoBia((e) => editarMeta(e, metaId, dadosDaMeta))).rejects.toThrow(/Não encontramos/);
+    await expect(comoBia((e) => criarMeta(e, { ...dadosDaMeta, contaId: ana.contaId }))).rejects.toThrow(/Não encontramos/);
     await expect(comoBia((e) => concluirMeta(e, metaId))).rejects.toThrow(/Não encontramos/);
     await expect(comoBia((e) => excluirMeta(e, metaId))).rejects.toThrow(/Não encontramos/);
     await expect(

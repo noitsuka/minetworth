@@ -21,9 +21,14 @@ const TEMAS = [
   { valor: 'escuro', rotulo: 'Escuro' },
 ] as const;
 
-function dataDoInstante(instante: Date, fuso: string): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: fuso, year: 'numeric', month: '2-digit', day: '2-digit' }).format(instante);
+function quando(instante: Date, fuso: string): string {
+  const data = new Intl.DateTimeFormat('en-CA', { timeZone: fuso, year: 'numeric', month: '2-digit', day: '2-digit' }).format(instante);
+  const hora = new Intl.DateTimeFormat('pt-BR', { timeZone: fuso, hour: '2-digit', minute: '2-digit' }).format(instante);
+  return `${formatarData(data)} às ${hora}`;
 }
+
+// O Better Auth guarda o IPv6 cortado no prefixo da rede e completado com zeros: não identifica o aparelho.
+const ehIpv4 = (ip: string | null): ip is string => Boolean(ip && /^\d{1,3}(\.\d{1,3}){3}$/.test(ip));
 
 export default async function PaginaDeConfiguracoes() {
   const contexto = await obterContexto();
@@ -109,25 +114,33 @@ export default async function PaginaDeConfiguracoes() {
               )}
             </div>
             <ul className={estilos.sessoes}>
-              {sessoes.map((s) => (
-                <li key={s.id}>
-                  <div>
-                    {descreverDispositivo(s.navegador)} {s.id === sessao?.session.id && <Etiqueta tom="marca">Esta sessão</Etiqueta>}
-                    <small>
-                      Entrou em {formatarData(dataDoInstante(s.criadaEm, contexto.fuso))}
-                      {s.ip ? `, IP ${s.ip}` : ''}
-                    </small>
-                  </div>
-                  {s.id !== sessao?.session.id && (
-                    <form action={encerrarSessao}>
-                      <input type="hidden" name="id" value={s.id} />
-                      <Botao type="submit" variante="fantasma" pequeno>
-                        Encerrar
-                      </Botao>
-                    </form>
-                  )}
-                </li>
-              ))}
+              {sessoes.map((s) => {
+                const dispositivo = descreverDispositivo(s.navegador);
+                const entrada = quando(s.criadaEm, contexto.fuso);
+                return (
+                  <li key={s.id}>
+                    <div>
+                      {dispositivo} {s.id === sessao?.session.id && <Etiqueta tom="marca">Esta sessão</Etiqueta>}
+                      <small>
+                        Entrou em {entrada}
+                        {ehIpv4(s.ip) ? `, IP ${s.ip}` : ''}
+                      </small>
+                    </div>
+                    {s.id !== sessao?.session.id && (
+                      <form action={encerrarSessao}>
+                        <input type="hidden" name="id" value={s.id} />
+                        <Botao type="submit" variante="fantasma" pequeno>
+                          Encerrar
+                          <span className="so-leitor">
+                            {' '}
+                            a sessão {dispositivo} de {entrada}
+                          </span>
+                        </Botao>
+                      </form>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </div>
         </Secao>

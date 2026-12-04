@@ -1,4 +1,4 @@
-import { formatarData } from '../datas';
+import { formatarData, formatarMes, mesDaData } from '../datas';
 import { formatarValorParaCampo } from '../dinheiro';
 
 export interface LancamentoParaExportar {
@@ -10,6 +10,8 @@ export interface LancamentoParaExportar {
   conta: string;
   categoria: string | null;
   efetivado: boolean;
+  /** Fatura (AAAA-MM-01) da compra no cartão. */
+  fatura: string | null;
   observacoes: string | null;
 }
 
@@ -28,6 +30,13 @@ function texto(conteudo: string | null): string {
   return `"${seguro.replaceAll('"', '""')}"`;
 }
 
+/** No cartão, quem paga é a fatura: "Pago" numa compra de fatura aberta diria que o dinheiro já saiu. */
+function situacao(l: LancamentoParaExportar): string {
+  if (l.fatura) return `Fatura de ${formatarMes(mesDaData(l.fatura))}`;
+  if (l.efetivado) return l.valor > 0 ? 'Recebido' : 'Pago';
+  return l.valor > 0 ? 'A receber' : 'A pagar';
+}
+
 /** CSV para abrir no Excel em português: BOM UTF-8, ";" entre colunas, data dd/mm/aaaa e vírgula decimal. */
 export function gerarCsvDeLancamentos(lancamentos: LancamentoParaExportar[]): string {
   const linhas = lancamentos.map((l) =>
@@ -38,7 +47,7 @@ export function gerarCsvDeLancamentos(lancamentos: LancamentoParaExportar[]): st
       TIPOS[l.tipo],
       texto(l.conta),
       texto(l.categoria),
-      l.efetivado ? (l.valor > 0 ? 'Recebido' : 'Pago') : l.valor > 0 ? 'A receber' : 'A pagar',
+      situacao(l),
       texto(l.observacoes),
     ].join(';'),
   );

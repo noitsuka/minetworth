@@ -13,10 +13,10 @@ import {
   editarLancamento,
   estornarLancamento,
   excluirLancamento,
+  registrarComRepeticao,
   registrarLancamento,
   registrarTransferencia,
 } from '@/servidor/casos-de-uso/lancamentos';
-import { criarRecorrencia } from '@/servidor/casos-de-uso/recorrencias';
 import { ErroDeNegocio } from '@/servidor/erros';
 import { limitarEscritas } from '@/servidor/limite-de-taxa';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
@@ -44,15 +44,17 @@ const zReceitaOuDespesa = z.object({
   etiquetas: zEtiquetas,
 });
 
-const zTransferencia = z.object({
-  tipo: z.literal('transferencia'),
-  valor: zValor,
-  descricao: zTexto(120),
-  data: zData,
-  origemId: z.uuid('Escolha a conta de origem.'),
-  destinoId: z.uuid('Escolha a conta de destino.'),
-  efetivado: zMarcado,
-});
+const zTransferencia = z
+  .object({
+    tipo: z.literal('transferencia'),
+    valor: zValor,
+    descricao: zTexto(120),
+    data: zData,
+    origemId: z.uuid('Escolha a conta de origem.'),
+    destinoId: z.uuid('Escolha a conta de destino.'),
+    efetivado: zMarcado,
+  })
+  .refine((t) => t.origemId !== t.destinoId, { message: 'Escolha uma conta diferente da origem.', path: ['destinoId'] });
 
 /** Volta para onde a pessoa estava, desde que seja um caminho interno do app. */
 function destino(voltar: string | undefined, padrao: string, aviso: string): string {
@@ -84,19 +86,7 @@ export async function registrar(_: EstadoDoFormulario, dados: FormData): Promise
       await noEscopoDoUsuario(async (escopo) => {
         if (l.repetir) {
           if (l.parcelas > 1) throw new ErroDeNegocio('Escolha entre parcelar e repetir.');
-          await criarRecorrencia(escopo, {
-            tipo: l.tipo,
-            descricao: l.descricao,
-            valor: l.valor,
-            contaId: l.contaId,
-            categoriaId: l.categoriaId,
-            formaDePagamento: l.formaDePagamento,
-            frequencia: l.repetir,
-            inicio: l.data,
-            fim: null,
-            observacoes: l.observacoes,
-            primeiraJaEfetivada: l.efetivado && l.data <= escopo.hoje,
-          });
+          await registrarComRepeticao(escopo, l, l.repetir);
         } else {
           await registrarLancamento(escopo, { ...l, etiquetas: l.etiquetas });
         }
@@ -131,9 +121,11 @@ export async function salvar(_: EstadoDoFormulario, dados: FormData): Promise<Es
   const campos = lerFormulario(dados);
   let para: string;
   try {
+    await limitarEscritas((await obterContexto()).usuarioId);
     const e = zEdicao.parse(campos);
     // Ajuste aceita valor negativo; os demais tipos guardam o sinal pelo próprio tipo.
-    const valor = e.ajuste ? zValorComSinal.parse(e.valor) : zValor.parse(e.valor);
+    // Dentro de um objeto, para o erro cair no campo valor e não num erro geral sem lugar na tela.
+    const { valor } = z.object({ valor: e.ajuste ? zValorComSinal : zValor }).parse({ valor: e.valor });
     if (valor === 0) throw new ErroDeNegocio('O valor não pode ser zero.');
     await noEscopoDoUsuario((escopo) => editarLancamento(escopo, e.id, { ...e, valor }));
     para = destino(campos.voltar, `/lancamentos?mes=${mesDaData(e.data)}`, 'lancamento-salvo');
@@ -148,6 +140,7 @@ export async function excluir(dados: FormData): Promise<void> {
   const { id, alcance, voltar } = z
     .object({ id: zId, alcance: z.enum(['este', 'parcelamento']).default('este'), voltar: z.string().optional() })
     .parse(lerFormulario(dados));
+  await limitarEscritas((await obterContexto()).usuarioId);
   await noEscopoDoUsuario((escopo) => excluirLancamento(escopo, id, alcance));
   revalidatePath('/', 'layout');
   redirect(destino(voltar, '/lancamentos', 'lancamento-excluido') as never);
@@ -155,6 +148,7 @@ export async function excluir(dados: FormData): Promise<void> {
 
 export async function duplicar(dados: FormData): Promise<void> {
   const id = zId.parse(dados.get('id'));
+  await limitarEscritas((await obterContexto()).usuarioId);
   const novo = await noEscopoDoUsuario((escopo) => duplicarLancamento(escopo, id));
   revalidatePath('/', 'layout');
   redirect(`/lancamentos/${novo}?aviso=lancamento-salvo` as never);
@@ -162,12 +156,17 @@ export async function duplicar(dados: FormData): Promise<void> {
 
 export async function estornar(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
   const campos = lerFormulario(dados);
+  let para: string;
   try {
+    await limitarEscritas((await obterContexto()).usuarioId);
     const e = z.object({ id: zId, valor: zValor, data: zData, fatura: opcional(zFatura) }).parse(campos);
     await noEscopoDoUsuario((escopo) => estornarLancamento(escopo, e.id, { valor: e.valor, data: e.data, fatura: e.fatura }));
+    // Fica na página do lançamento, que mostra o novo valor que ainda dá para estornar.
+    const pagina = `/lancamentos/${e.id}${campos.voltar ? `?voltar=${encodeURIComponent(campos.voltar)}` : ''}`;
+    para = destino(pagina, `/lancamentos/${e.id}`, 'estorno-registrado');
   } catch (erro) {
     return falha(erro, campos);
   }
   revalidatePath('/', 'layout');
-  return { ok: true, mensagem: 'Estorno registrado.' };
+  redirect(para as never);
 }

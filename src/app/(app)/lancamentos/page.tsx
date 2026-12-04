@@ -18,16 +18,17 @@ import estilos from './lancamentos.module.css';
 
 export const metadata: Metadata = { title: 'Lançamentos' };
 
+// Link salvo ou editado à mão não derruba a tela: parâmetro repetido ou inválido é ignorado e a busca longa, cortada.
 const zFiltros = z.object({
-  mes: z.string().optional(),
-  busca: z.string().trim().max(60).optional(),
+  mes: z.string().optional().catch(undefined),
+  busca: z.string().trim().transform((t) => t.slice(0, 60)).optional().catch(undefined),
   tipo: z.enum(['receita', 'despesa', 'transferencia']).optional().catch(undefined),
   conta: z.uuid().optional().catch(undefined),
   categoria: z.uuid().optional().catch(undefined),
   situacao: z.enum(['efetivados', 'pendentes']).optional().catch(undefined),
 });
 
-function detalhesDaLinha(l: LancamentoDetalhado, hoje: string): string[] {
+function detalhesDaLinha(l: LancamentoDetalhado): string[] {
   const partes: string[] = [];
   if (l.tipo === 'transferencia' && l.contraparte) {
     partes.push(l.contraparte.tipo === 'cartao_credito' ? `${l.conta.nome} → fatura do ${l.contraparte.nome}` : `${l.conta.nome} → ${l.contraparte.nome}`);
@@ -40,11 +41,10 @@ function detalhesDaLinha(l: LancamentoDetalhado, hoje: string): string[] {
   if (l.recorrenciaId) partes.push('conta fixa');
   if (l.estornoDeId) partes.push('estorno');
   if (l.tipo === 'ajuste') partes.push('ajuste de saldo');
-  if (!l.efetivado && !l.fatura) partes.push(l.data < hoje ? 'atrasado' : 'pendente');
   return partes;
 }
 
-export default async function PaginaDeLancamentos({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+export default async function PaginaDeLancamentos({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const contexto = await obterContexto();
   const filtros = zFiltros.parse(await searchParams);
   const mesAtual = mesDaData(contexto.hoje);
@@ -89,7 +89,7 @@ export default async function PaginaDeLancamentos({ searchParams }: { searchPara
 
       <form className={estilos.filtros} role="search" aria-label="Filtrar lançamentos">
         {!buscandoEmTudo && mes !== mesAtual && <input type="hidden" name="mes" value={mes} />}
-        <div className={estilosDosCampos.campo}>
+        <div className={`${estilosDosCampos.campo} ${estilos.busca}`}>
           <label className={estilosDosCampos.rotulo} htmlFor="busca">
             Buscar pela descrição
           </label>
@@ -190,11 +190,7 @@ export default async function PaginaDeLancamentos({ searchParams }: { searchPara
                       <PontoDeCor cor={l.categoria?.cor ?? l.conta.cor} />
                       <div className={estilos.descricao}>
                         <Link href={`/lancamentos/${l.id}?voltar=${encodeURIComponent(voltar)}` as never}>{l.descricao}</Link>
-                        <div className={estilos.detalhes}>
-                          {detalhesDaLinha(l, contexto.hoje).map((d) => (
-                            <span key={d}>{d}</span>
-                          ))}
-                        </div>
+                        <p className={estilos.detalhes}>{detalhesDaLinha(l).flatMap((d, i) => [i > 0 && ' ', <span key={d}>{d}</span>])}</p>
                       </div>
                       <div className={`${estilos.valorDaLinha} ${!l.efetivado ? estilos.pendente : ''}`}>
                         <Valor centavos={l.valor} sinal={l.tipo === 'transferencia' ? 'nenhum' : 'sempre'} colorir={l.tipo === 'receita'} oculto={contexto.ocultarValores} />

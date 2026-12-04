@@ -25,8 +25,10 @@ import { type Conta, obterConta } from './contas';
 /**
  * Crédito em cartão (pagamento da fatura, estorno) não entra pela importação: o pagamento é
  * uma transferência da conta para o cartão, e receita em cartão contaria dinheiro que não entrou.
+ * Prevista é a transação que casa com um lançamento pendente da conta (uma conta fixa, por
+ * exemplo): importá-la efetiva o pendente, em vez de criar outro lançamento.
  */
-export type SituacaoNaImportacao = 'nova' | 'duplicada' | 'credito_no_cartao';
+export type SituacaoNaImportacao = 'nova' | 'prevista' | 'duplicada' | 'credito_no_cartao';
 
 export interface TransacaoNaPrevia extends TransacaoImportada {
   situacao: SituacaoNaImportacao;
@@ -47,17 +49,40 @@ async function contaParaImportar(escopo: Escopo, contaId: string, transacoes: Tr
 const normalizar = (texto: string) =>
   texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const chave = (t: { data: string; valor: number; descricao: string }) => `${t.data}|${t.valor}|${normalizar(t.descricao)}`;
+// A descrição de uma transferência é escrita pelo app ("Pagamento da fatura de dezembro") e nunca bate com a do banco.
+const chaveDeTransferencia = (t: { data: string; valor: number }) => `transferencia|${t.data}|${t.valor}`;
+
+interface Existente {
+  id: string;
+  data: string;
+  valor: number;
+  descricao: string;
+  idExterno: string | null;
+  efetivado: boolean;
+  transferenciaId: string | null;
+}
+
+type Marcada = TransacaoNaPrevia & { pendente?: Existente };
 
 /**
  * Cada lançamento da conta absorve no máximo uma transação do arquivo, então duas compras
  * iguais no mesmo dia continuam sendo duas. Primeiro casa o FITID; depois data, valor e
  * descrição, que pegam o lançamento digitado à mão e o banco que troca o FITID a cada download.
+ * Transferência (pagamento de fatura, por exemplo) casa só por data e valor.
  */
-async function marcar({ tx, usuarioId }: Escopo, c: Conta, transacoes: TransacaoImportada[]): Promise<TransacaoNaPrevia[]> {
+async function marcar({ tx, usuarioId }: Escopo, c: Conta, transacoes: TransacaoImportada[]): Promise<Marcada[]> {
   const datas = transacoes.map((t) => t.data).sort();
   const ids = transacoes.flatMap((t) => (t.idExterno ? [t.idExterno] : []));
-  const existentes = await tx
-    .select({ data: lancamento.data, valor: lancamento.valor, descricao: lancamento.descricao, idExterno: lancamento.idExterno })
+  const existentes: Existente[] = await tx
+    .select({
+      id: lancamento.id,
+      data: lancamento.data,
+      valor: lancamento.valor,
+      descricao: lancamento.descricao,
+      idExterno: lancamento.idExterno,
+      efetivado: lancamento.efetivado,
+      transferenciaId: lancamento.transferenciaId,
+    })
     .from(lancamento)
     .where(
       and(
@@ -70,27 +95,36 @@ async function marcar({ tx, usuarioId }: Escopo, c: Conta, transacoes: Transacao
       ),
     );
 
-  const livres = new Map<string, number>();
-  for (const e of existentes) livres.set(chave(e), (livres.get(chave(e)) ?? 0) + 1);
-  const absorver = (k: string) => {
-    const n = livres.get(k) ?? 0;
-    if (n > 0) livres.set(k, n - 1);
-    return n > 0;
+  const chaveDe = (e: Existente) => (e.transferenciaId ? chaveDeTransferencia(e) : chave(e));
+  // Efetivados primeiro: havendo um igual já pago e outro pendente, a transação é a já paga.
+  existentes.sort((a, b) => Number(b.efetivado) - Number(a.efetivado));
+  const livres = new Map<string, Existente[]>();
+  for (const e of existentes) livres.set(chaveDe(e), [...(livres.get(chaveDe(e)) ?? []), e]);
+  const retirar = (e: Existente) => {
+    const lista = livres.get(chaveDe(e))!;
+    if (lista.includes(e)) lista.splice(lista.indexOf(e), 1);
   };
-  const chavePorId = new Map(existentes.flatMap((e) => (e.idExterno ? [[e.idExterno, chave(e)] as const] : [])));
+  const casar = (t: TransacaoImportada, e: Existente | undefined): Marcada =>
+    !e ? { ...t, situacao: 'nova' } : e.efetivado ? { ...t, situacao: 'duplicada' } : { ...t, situacao: 'prevista', pendente: e };
+  const porId = new Map(existentes.flatMap((e) => (e.idExterno ? [[e.idExterno, e] as const] : [])));
   const idsVistos = new Set<string>();
 
-  const pelaIdentificacao = transacoes.map((t): SituacaoNaImportacao | null => {
-    if (c.cartao && t.valor > 0) return 'credito_no_cartao';
-    if (!t.idExterno) return null;
-    if (idsVistos.has(t.idExterno)) return 'duplicada';
+  const pelaIdentificacao = transacoes.map((t): Marcada | TransacaoImportada => {
+    if (c.cartao && t.valor > 0) return { ...t, situacao: 'credito_no_cartao' };
+    if (!t.idExterno) return t;
+    if (idsVistos.has(t.idExterno)) return { ...t, situacao: 'duplicada' };
     idsVistos.add(t.idExterno);
-    const existente = chavePorId.get(t.idExterno);
-    if (existente === undefined) return null;
-    absorver(existente);
-    return 'duplicada';
+    const existente = porId.get(t.idExterno);
+    if (!existente) return t;
+    // Há banco que numera o FITID por arquivo. Com outra data ou outro valor é outra transação,
+    // e entra sem o FITID, que o índice único da conta recusaria.
+    if (existente.data !== t.data || existente.valor !== t.valor) return { ...t, idExterno: null };
+    retirar(existente);
+    return casar(t, existente);
   });
-  return transacoes.map((t, i) => ({ ...t, situacao: pelaIdentificacao[i] ?? (absorver(chave(t)) ? 'duplicada' : 'nova') }));
+  return pelaIdentificacao.map((t) =>
+    'situacao' in t ? t : casar(t, livres.get(chave(t))?.shift() ?? livres.get(chaveDeTransferencia(t))?.shift()),
+  );
 }
 
 export async function prepararImportacao(
@@ -98,7 +132,7 @@ export async function prepararImportacao(
   dados: { contaId: string; transacoes: TransacaoImportada[] },
 ): Promise<TransacaoNaPrevia[]> {
   const c = await contaParaImportar(escopo, dados.contaId, dados.transacoes);
-  return marcar(escopo, c, dados.transacoes);
+  return (await marcar(escopo, c, dados.transacoes)).map(({ pendente: _, ...t }) => t);
 }
 
 export interface ConfirmacaoDeImportacao {
@@ -108,14 +142,34 @@ export interface ConfirmacaoDeImportacao {
   categoriaDeReceitaId: string;
 }
 
-/** Grava só as novas, efetivadas e com o mesmo lote, para a importação poder ser desfeita de uma vez. */
+/**
+ * Grava as novas, efetivadas e com o mesmo lote, para a importação poder ser desfeita de uma
+ * vez, e efetiva os pendentes que as previstas confirmam (as duas pernas, numa transferência).
+ */
 export async function confirmarImportacao(
   escopo: Escopo,
   dados: ConfirmacaoDeImportacao,
-): Promise<{ loteId: string; importadas: number }> {
+): Promise<{ loteId: string; importadas: number; efetivadas: number }> {
   const { tx, usuarioId } = escopo;
   const c = await contaParaImportar(escopo, dados.contaId, dados.transacoes);
-  const novas = (await marcar(escopo, c, dados.transacoes)).filter((t) => t.situacao === 'nova');
+  const marcadas = await marcar(escopo, c, dados.transacoes);
+  const novas = marcadas.filter((t) => t.situacao === 'nova');
+  const pendentes = marcadas.flatMap((t) => (t.pendente ? [t.pendente] : []));
+  if (pendentes.length > 0) {
+    const transferencias = pendentes.flatMap((p) => (p.transferenciaId ? [p.transferenciaId] : []));
+    await tx
+      .update(lancamento)
+      .set({ efetivado: true, atualizadoEm: new Date() })
+      .where(
+        and(
+          eq(lancamento.usuarioId, usuarioId),
+          or(
+            inArray(lancamento.id, pendentes.map((p) => p.id)),
+            transferencias.length ? inArray(lancamento.transferenciaId, transferencias) : undefined,
+          ),
+        ),
+      );
+  }
   if (novas.some((t) => t.valor < 0)) await exigirCategoria(escopo, dados.categoriaDeDespesaId, 'despesa');
   if (novas.some((t) => t.valor > 0)) await exigirCategoria(escopo, dados.categoriaDeReceitaId, 'receita');
 
@@ -144,7 +198,7 @@ export async function confirmarImportacao(
       .returning({ id: lancamento.id });
     importadas += gravadas.length;
   }
-  return { loteId, importadas };
+  return { loteId, importadas, efetivadas: pendentes.length };
 }
 
 /** Apaga o lote e os estornos ligados aos lançamentos dele, como na exclusão de um lançamento. */
@@ -204,6 +258,7 @@ export async function exportarLancamentosCsv({ tx, usuarioId }: Escopo, periodo:
       conta: conta.nome,
       categoria: categoria.nome,
       efetivado: lancamento.efetivado,
+      fatura: lancamento.fatura,
       observacoes: lancamento.observacoes,
     })
     .from(lancamento)

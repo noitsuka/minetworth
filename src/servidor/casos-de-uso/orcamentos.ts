@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, inArray, lte, sql } from 'drizzle-orm';
 import { adicionarMesesAoMes, fimDoMes, primeiroDiaDoMes } from '@/dominio/datas';
 import { type AvaliacaoDoOrcamento, avaliarOrcamento } from '@/dominio/planejamento';
 import { categoria, lancamento, orcamento } from '../banco/esquema';
@@ -11,6 +11,8 @@ export interface OrcamentoDoMes {
   planejado: number;
   /** Despesas efetivadas no mês, em contas e cartões, descontados os estornos. */
   utilizado: number;
+  /** Parte do utilizado com data depois de hoje, como parcelas do cartão. */
+  depoisDeHoje: number;
   /** Despesas ainda pendentes no mês. */
   previsto: number;
   avaliacao: AvaliacaoDoOrcamento;
@@ -36,9 +38,10 @@ async function valorVigente({ tx, usuarioId }: Escopo, categoriaId: string, mes:
 }
 
 /**
- * Vale de `mes` em diante. "Só este mês" grava também o mês seguinte com o valor que
- * valia antes, para o orçamento voltar ao normal, a não ser que o mês seguinte já tenha
- * uma definição própria.
+ * Vale de `mes` em diante e substitui o que estava definido para os meses seguintes,
+ * inclusive a volta gravada por um "só este mês" anterior. "Só este mês" grava também o
+ * mês seguinte com o valor que valia antes, para o orçamento voltar ao normal, a não ser
+ * que o mês seguinte já tenha uma definição própria.
  */
 export async function definirOrcamento(
   escopo: Escopo,
@@ -54,7 +57,13 @@ export async function definirOrcamento(
       target: [orcamento.usuarioId, orcamento.categoriaId, orcamento.inicio],
       set: { valor: dados.valor },
     });
-  if (dados.somenteEsteMes) {
+  if (!dados.somenteEsteMes) {
+    await tx
+      .delete(orcamento)
+      .where(
+        and(eq(orcamento.usuarioId, usuarioId), eq(orcamento.categoriaId, dados.categoriaId), gt(orcamento.inicio, primeiroDiaDoMes(dados.mes))),
+      );
+  } else {
     await tx
       .insert(orcamento)
       .values({
@@ -102,6 +111,9 @@ export async function listarOrcamentosDoMes(escopo: Escopo, mes: string): Promis
       categoriaId: lancamento.categoriaId,
       mes: mesDoLancamento,
       utilizado: sql<number>`coalesce(-sum(${lancamento.valor}) filter (where ${lancamento.efetivado}), 0)`.mapWith(Number),
+      depoisDeHoje: sql<number>`coalesce(-sum(${lancamento.valor}) filter (where ${lancamento.efetivado} and ${lancamento.data} > ${hoje}), 0)`.mapWith(
+        Number,
+      ),
       previsto: sql<number>`coalesce(-sum(${lancamento.valor}) filter (where not ${lancamento.efetivado}), 0)`.mapWith(Number),
     })
     .from(lancamento)
@@ -124,12 +136,14 @@ export async function listarOrcamentosDoMes(escopo: Escopo, mes: string): Promis
     .map(({ valor, categoria: c }) => {
       const doMes = gasto(c.id, mes);
       const utilizado = doMes?.utilizado ?? 0;
+      const depoisDeHoje = doMes?.depoisDeHoje ?? 0;
       return {
         categoria: c,
         planejado: valor,
         utilizado,
+        depoisDeHoje,
         previsto: doMes?.previsto ?? 0,
-        avaliacao: avaliarOrcamento(valor, utilizado, mes, hoje),
+        avaliacao: avaliarOrcamento(valor, utilizado, mes, hoje, depoisDeHoje),
         mesesAnteriores: anteriores.map((m) => ({ mes: m, utilizado: gasto(c.id, m)?.utilizado ?? 0 })),
       };
     })

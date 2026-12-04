@@ -8,6 +8,7 @@ import { listarCategorias } from '@/servidor/casos-de-uso/categorias';
 import { listarContas } from '@/servidor/casos-de-uso/contas';
 import { noEscopoDoUsuario } from '@/servidor/sessao';
 import { FormularioDeLancamento } from '../formulario-de-lancamento';
+import estilos from '../lancamentos.module.css';
 
 export const metadata: Metadata = { title: 'Novo lançamento' };
 
@@ -33,7 +34,7 @@ export default async function PaginaDeNovoLancamento({ searchParams }: { searchP
   return (
     <>
       <CabecalhoDaPagina titulo="Novo lançamento" />
-      <Secao>
+      <Secao className={estilos.cartaoDoFormulario}>
         {contas.length === 0 ? (
           <Vazio icone={Wallet} titulo="Cadastre uma conta primeiro" acao={<LinkDeBotao href="/contas/nova">Adicionar conta</LinkDeBotao>}>
             Todo lançamento sai de uma conta ou de um cartão.

@@ -1,8 +1,9 @@
 import 'server-only';
-import { and, asc, eq, sql } from 'drizzle-orm';
-import { type CicloDoCartao, cicloEhValido, faturaAtual } from '@/dominio/cartao';
+import { and, asc, eq, gte, inArray, isNull, ne, or, sql } from 'drizzle-orm';
+import { type CicloDoCartao, cicloEhValido, faturaDoSaldoInicial } from '@/dominio/cartao';
 import type { Cor } from '@/dominio/categorias';
 import type { TipoDeConta } from '@/dominio/contas';
+import { formatarValor } from '@/dominio/dinheiro';
 import { conta, lancamento, recorrencia } from '../banco/esquema';
 import type { Escopo } from '../banco/transacao';
 import { ErroDeNegocio, naoEncontrado } from '../erros';
@@ -105,7 +106,10 @@ export interface NovoCartao extends CicloDoCartao {
   nome: string;
   cor: Cor;
   limite: number;
-  /** O que já está na fatura aberta ao cadastrar. Entra como ajuste: são compras antigas, não gastos deste mês. */
+  /**
+   * O que a pessoa ainda deve na fatura ao cadastrar: a aberta ou, entre o fechamento e o
+   * vencimento, a fechada (ver faturaDoSaldoInicial). Entra como ajuste: são compras antigas, não gastos deste mês.
+   */
   saldoDaFaturaAtual?: number;
 }
 
@@ -141,7 +145,7 @@ export async function criarCartao({ tx, usuarioId, hoje }: Escopo, dados: NovoCa
       valor: -dados.saldoDaFaturaAtual,
       data: hoje,
       efetivado: true,
-      fatura: faturaAtual(dados, hoje),
+      fatura: faturaDoSaldoInicial(dados, hoje),
     });
   }
   return criado.id;
@@ -177,12 +181,56 @@ export async function editarConta(escopo: Escopo, id: string, dados: EdicaoDeCon
     .where(and(eq(conta.id, id), eq(conta.usuarioId, escopo.usuarioId)));
 }
 
+/**
+ * Arquivada, a conta sai da projeção, do painel e dos formulários, e não recebe mais
+ * pagamentos. Por isso só se arquiva o que não tem mais dinheiro a acompanhar: conta
+ * zerada, cartão sem nada a pagar (parcelas futuras incluídas), sem conta fixa ativa e
+ * sem lançamento pendente.
+ */
 export async function definirArquivamento(escopo: Escopo, id: string, arquivada: boolean): Promise<void> {
-  await obterConta(escopo, id);
-  await escopo.tx
+  const { tx, usuarioId, hoje } = escopo;
+  const c = await obterConta(escopo, id);
+  if (arquivada) {
+    const [livro] = await tx
+      .select({
+        saldo: sql<number>`coalesce(sum(${lancamento.valor}) filter (where ${lancamento.efetivado}), 0)`.mapWith(Number),
+        pendentes: sql<number>`count(*) filter (where not ${lancamento.efetivado})`.mapWith(Number),
+      })
+      .from(lancamento)
+      .where(and(eq(lancamento.contaId, id), eq(lancamento.usuarioId, usuarioId)));
+    const saldo = livro?.saldo ?? 0;
+    if (c.cartao && saldo < 0) {
+      throw new ErroDeNegocio(
+        `Este cartão ainda tem ${formatarValor(-saldo)} a pagar, contando as parcelas futuras. Registre o pagamento antes de arquivar.`,
+      );
+    }
+    if (!c.cartao && saldo !== 0) {
+      throw new ErroDeNegocio(`Esta conta ainda tem saldo de ${formatarValor(saldo)}. Transfira o dinheiro ou acerte o saldo antes de arquivar.`);
+    }
+    const [serie] = await tx
+      .select({ descricao: recorrencia.descricao })
+      .from(recorrencia)
+      .where(
+        and(
+          eq(recorrencia.contaId, id),
+          eq(recorrencia.usuarioId, usuarioId),
+          eq(recorrencia.situacao, 'ativa'),
+          or(isNull(recorrencia.fim), gte(recorrencia.fim, hoje)),
+        ),
+      )
+      .limit(1);
+    const [este, neste] = c.cartao ? ['este cartão', 'neste cartão'] : ['esta conta', 'nesta conta'];
+    if (serie) {
+      throw new ErroDeNegocio(`A conta fixa ${serie.descricao} usa ${este}. Encerre a série ou mude a conta dela antes de arquivar.`);
+    }
+    if (livro && livro.pendentes > 0) {
+      throw new ErroDeNegocio(`Há lançamentos pendentes ${neste}. Marque como pagos, exclua ou mude a conta deles antes de arquivar.`);
+    }
+  }
+  await tx
     .update(conta)
     .set({ arquivada })
-    .where(and(eq(conta.id, id), eq(conta.usuarioId, escopo.usuarioId)));
+    .where(and(eq(conta.id, id), eq(conta.usuarioId, usuarioId)));
 }
 
 /**
@@ -202,11 +250,28 @@ export async function excluirConta(escopo: Escopo, id: string): Promise<void> {
       'Esta conta tem transferências com outras contas. Arquive-a em vez de excluir, para não alterar o saldo delas.',
     );
   }
+  const daConta = tx.select({ id: lancamento.id }).from(lancamento).where(eq(lancamento.contaId, id));
+  const [estornoDeFora] = await tx
+    .select({ id: lancamento.id })
+    .from(lancamento)
+    .where(and(eq(lancamento.usuarioId, usuarioId), ne(lancamento.contaId, id), inArray(lancamento.estornoDeId, daConta)))
+    .limit(1);
+  if (estornoDeFora) {
+    throw new ErroDeNegocio(
+      'Uma compra desta conta tem estorno lançado em outra conta. Exclua o estorno ou mude a compra de volta para a conta dele antes de excluir esta.',
+    );
+  }
   // Estornos apontam para a compra original; saem primeiro para a chave estrangeira permitir.
   await tx
     .delete(lancamento)
     .where(and(eq(lancamento.contaId, id), eq(lancamento.usuarioId, usuarioId), sql`${lancamento.estornoDeId} is not null`));
   await tx.delete(lancamento).where(and(eq(lancamento.contaId, id), eq(lancamento.usuarioId, usuarioId)));
+  // Uma série que mudou para esta conta deixou ocorrências na conta anterior: elas ficam lá, desligadas da série.
+  const series = tx.select({ id: recorrencia.id }).from(recorrencia).where(eq(recorrencia.contaId, id));
+  await tx
+    .update(lancamento)
+    .set({ recorrenciaId: null, dataPrevista: null })
+    .where(and(eq(lancamento.usuarioId, usuarioId), inArray(lancamento.recorrenciaId, series)));
   await tx.delete(recorrencia).where(and(eq(recorrencia.contaId, id), eq(recorrencia.usuarioId, usuarioId)));
   await tx.delete(conta).where(and(eq(conta.id, id), eq(conta.usuarioId, usuarioId)));
 }

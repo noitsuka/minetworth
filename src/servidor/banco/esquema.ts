@@ -368,10 +368,14 @@ export const meta = pgTable(
     dataAlvo: dataCivil(),
     cor: text().notNull(),
     situacao: situacaoDaMeta().notNull().default('ativa'),
+    /** Onde o dinheiro está guardado. Sem conta, conta como dinheiro nas contas do dia a dia. */
+    contaId: uuid(),
     criadaEm: quando(),
   },
   (t) => [
     unique('meta_do_usuario').on(t.usuarioId, t.id),
+    // A migração restringe o "set null" a conta_id: anular usuario_id quebraria o not null.
+    foreignKey({ columns: [t.usuarioId, t.contaId], foreignColumns: [conta.usuarioId, conta.id] }).onDelete('set null'),
     check('meta_valor_alvo', sql`${t.valorAlvo} between 1 and 99999999999`),
     check('meta_nome_tamanho', sql`char_length(${t.nome}) between 1 and 60`),
     somenteDoUsuario,

@@ -9,7 +9,8 @@ import {
   editarCategoria,
   excluirCategoria,
 } from '@/servidor/casos-de-uso/categorias';
-import { noEscopoDoUsuario } from '@/servidor/sessao';
+import { limitarEscritas } from '@/servidor/limite-de-taxa';
+import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { lerFormulario, zCor, zId, zTexto } from '@/servidor/validacao';
 import { type EstadoDoFormulario, falha } from '../../resultado';
 
@@ -19,6 +20,7 @@ export async function criar(_: EstadoDoFormulario, dados: FormData): Promise<Est
   const campos = lerFormulario(dados);
   try {
     const c = z.object({ nome: zTexto(40), tipo: z.enum(['receita', 'despesa'], 'Escolha o tipo.'), cor: zCor }).parse(campos);
+    await limitarEscritas((await obterContexto()).usuarioId);
     await noEscopoDoUsuario((escopo) => criarCategoria(escopo, c));
   } catch (erro) {
     return falha(erro, campos);
@@ -31,6 +33,7 @@ export async function salvar(_: EstadoDoFormulario, dados: FormData): Promise<Es
   const campos = lerFormulario(dados);
   try {
     const c = z.object({ id: zId, nome: zTexto(40), cor: zCor }).parse(campos);
+    await limitarEscritas((await obterContexto()).usuarioId);
     await noEscopoDoUsuario((escopo) => editarCategoria(escopo, c.id, { nome: c.nome, cor: c.cor }));
   } catch (erro) {
     return falha(erro, campos);
@@ -41,6 +44,7 @@ export async function salvar(_: EstadoDoFormulario, dados: FormData): Promise<Es
 
 export async function alternarArquivamento(dados: FormData): Promise<void> {
   const { id, arquivada } = z.object({ id: zId, arquivada: z.enum(['sim', 'nao']) }).parse(lerFormulario(dados));
+  await limitarEscritas((await obterContexto()).usuarioId);
   await noEscopoDoUsuario((escopo) => definirArquivamentoDaCategoria(escopo, id, arquivada === 'sim'));
   revalidatePath('/', 'layout');
   redirect(`${CAMINHO}?aviso=categoria-salva` as never);
@@ -49,6 +53,7 @@ export async function alternarArquivamento(dados: FormData): Promise<void> {
 export async function excluir(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
   try {
     const id = zId.parse(dados.get('id'));
+    await limitarEscritas((await obterContexto()).usuarioId);
     await noEscopoDoUsuario((escopo) => excluirCategoria(escopo, id));
   } catch (erro) {
     return falha(erro);

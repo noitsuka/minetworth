@@ -1,9 +1,9 @@
 import 'server-only';
-import { and, asc, eq, gte, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 import { faturaDaCompra } from '@/dominio/cartao';
 import type { FormaDePagamento } from '@/dominio/contas';
 import { adicionarDias, adicionarMeses, inicioDoMes } from '@/dominio/datas';
-import { custoAnual, custoMensal, type Frequencia, ocorrenciasEntre, proximaOcorrencia } from '@/dominio/recorrencia';
+import { custoAnual, custoMensal, type Frequencia, ocorrenciasEntre, periodoJaPago, proximaOcorrencia } from '@/dominio/recorrencia';
 import { categoria, conta, lancamento, recorrencia } from '../banco/esquema';
 import type { Escopo } from '../banco/transacao';
 import { ErroDeNegocio, naoEncontrado } from '../erros';
@@ -59,13 +59,13 @@ async function validar(escopo: Escopo, dados: DadosDaRecorrencia): Promise<Conta
  * não são inventadas: o passado vem dos lançamentos reais. No cartão, a cobrança cuja data
  * já chegou nasce efetivada, porque o emissor cobra sem pedir confirmação.
  */
-async function gerarOcorrencias(escopo: Escopo, serie: LinhaDaSerie, c: Conta): Promise<number> {
+async function gerarOcorrencias(escopo: Escopo, serie: LinhaDaSerie, c: Conta, pagas: string[] = []): Promise<number> {
   const { tx, usuarioId, hoje } = escopo;
   if (serie.situacao !== 'ativa') return 0;
   const ate = horizonte(hoje);
   const piso = inicioDoMes(hoje);
   const de = serie.geradaAte ? adicionarDias(serie.geradaAte, 1) : serie.inicio > piso ? serie.inicio : piso;
-  const datas = de <= ate ? ocorrenciasEntre(serie, de, ate) : [];
+  const datas = de <= ate ? ocorrenciasEntre(serie, de, ate).filter((d) => !periodoJaPago(serie.frequencia, d, pagas)) : [];
 
   if (datas.length > 0) {
     const sinal = serie.tipo === 'despesa' ? -1 : 1;
@@ -135,9 +135,11 @@ const pendentesDesde = (serieId: string, data: string) =>
   and(eq(lancamento.recorrenciaId, serieId), eq(lancamento.efetivado, false), gte(lancamento.data, data));
 
 /**
- * Editar a série vale de hoje em diante. Lançamentos já pagos ficam como estavam. Se a
- * regra de datas ou a conta muda, as ocorrências futuras pendentes são recriadas; se só
- * mudam valor ou descrição, elas são atualizadas no lugar.
+ * Editar a série vale de hoje em diante. Lançamentos já pagos ficam como estavam. Se só
+ * mudam valor ou descrição, as pendentes futuras são atualizadas no lugar. Se a regra de
+ * datas ou a conta muda, as pendentes são recriadas desde o início do mês: a cobrança do
+ * mês continua devida (atrasada, se a nova data já passou), e o mês que já tem ocorrência
+ * paga não ganha outra.
  */
 export async function editarRecorrencia(escopo: Escopo, id: string, dados: DadosDaRecorrencia): Promise<void> {
   const { tx, hoje } = escopo;
@@ -162,15 +164,20 @@ export async function editarRecorrencia(escopo: Escopo, id: string, dados: Dados
       inicio: dados.inicio,
       fim: dados.fim,
       observacoes: dados.observacoes,
-      ...(mudouRegra && { geradaAte: adicionarDias(hoje, -1) }),
+      ...(mudouRegra && { geradaAte: null }),
     })
     .where(eq(recorrencia.id, id))
     .returning();
   if (!atualizada) return naoEncontrado('essa conta fixa');
 
   if (mudouRegra) {
-    await tx.delete(lancamento).where(pendentesDesde(id, hoje));
-    await gerarOcorrencias(escopo, atualizada, c);
+    // Só a série ativa é gerada de novo; pausada ou encerrada, a atrasada do mês continua devida.
+    await tx.delete(lancamento).where(pendentesDesde(id, atualizada.situacao === 'ativa' ? inicioDoMes(hoje) : hoje));
+    const pagas = await tx
+      .select({ data: lancamento.dataPrevista })
+      .from(lancamento)
+      .where(and(eq(lancamento.recorrenciaId, id), eq(lancamento.efetivado, true)));
+    await gerarOcorrencias(escopo, atualizada, c, pagas.map((p) => p.data!));
   } else {
     await tx
       .update(lancamento)
@@ -204,11 +211,22 @@ export async function retomarRecorrencia(escopo: Escopo, id: string): Promise<vo
   if (ativa) await gerarOcorrencias(escopo, ativa, await obterConta(escopo, ativa.contaId));
 }
 
-/** Encerrar define a data final e remove o que estava previsto depois dela. */
+/**
+ * Encerrar define a data final e remove o que estava previsto depois dela. Com data final
+ * futura, a série segue ativa até lá: a rotina diária continua gerando as ocorrências que
+ * ainda vão acontecer, e a tela já a mostra como encerrada depois do fim.
+ */
 export async function encerrarRecorrencia(escopo: Escopo, id: string, fim: string): Promise<void> {
   const serie = await obterSerie(escopo, id);
   if (fim < serie.inicio) throw new ErroDeNegocio('A data final precisa ser depois do início.');
-  await escopo.tx.update(recorrencia).set({ situacao: 'encerrada', fim }).where(eq(recorrencia.id, id));
+  // Estender o fim pediria gerar o intervalo que já foi apagado; a edição da série faz isso.
+  if (serie.fim && fim > serie.fim) {
+    throw new ErroDeNegocio('Essa conta fixa já termina antes dessa data. Para estender, edite a data final.');
+  }
+  await escopo.tx
+    .update(recorrencia)
+    .set({ fim, ...(fim < escopo.hoje && { situacao: 'encerrada' as const }) })
+    .where(eq(recorrencia.id, id));
   await escopo.tx.delete(lancamento).where(pendentesDesde(id, adicionarDias(fim, 1)));
 }
 
@@ -308,8 +326,9 @@ export async function listarRecorrencias(escopo: Escopo): Promise<ResumoDaRecorr
 /**
  * Rotina diária, rodada no primeiro acesso de cada dia (ver sessao.ts):
  * 1. estende as séries ativas até o horizonte;
- * 2. efetiva cobranças no cartão cuja data chegou (assinaturas e compras agendadas);
- * 3. efetiva débitos automáticos vencidos.
+ * 2. efetiva pagamentos de fatura agendados cuja data chegou, nas duas pernas;
+ * 3. efetiva cobranças no cartão cuja data chegou (assinaturas e compras agendadas);
+ * 4. efetiva débitos automáticos vencidos.
  * Todas as etapas são idempotentes; rodar duas vezes no mesmo dia não muda nada.
  */
 export async function sincronizarAgendamentos(escopo: Escopo): Promise<void> {
@@ -336,6 +355,24 @@ export async function sincronizarAgendamentos(escopo: Escopo): Promise<void> {
     .select({ id: lancamento.parcelamentoId })
     .from(lancamento)
     .where(and(eq(lancamento.usuarioId, usuarioId), eq(lancamento.parcela, 1), lte(lancamento.data, hoje)));
+  const pagamentosQueChegaram = tx
+    .select({ id: lancamento.transferenciaId })
+    .from(lancamento)
+    .where(
+      and(
+        eq(lancamento.usuarioId, usuarioId),
+        eq(lancamento.tipo, 'transferencia'),
+        eq(lancamento.efetivado, false),
+        inArray(lancamento.contaId, cartoes),
+        lte(lancamento.data, hoje),
+      ),
+    );
+
+  // Efetivar só a perna do cartão quitaria a dívida sem tirar o dinheiro da conta.
+  await tx
+    .update(lancamento)
+    .set({ efetivado: true })
+    .where(and(eq(lancamento.usuarioId, usuarioId), inArray(lancamento.transferenciaId, pagamentosQueChegaram)));
 
   await tx
     .update(lancamento)
@@ -344,6 +381,7 @@ export async function sincronizarAgendamentos(escopo: Escopo): Promise<void> {
       and(
         eq(lancamento.usuarioId, usuarioId),
         eq(lancamento.efetivado, false),
+        ne(lancamento.tipo, 'transferencia'),
         inArray(lancamento.contaId, cartoes),
         or(lte(lancamento.data, hoje), inArray(lancamento.parcelamentoId, comprasJaFeitas)),
       ),

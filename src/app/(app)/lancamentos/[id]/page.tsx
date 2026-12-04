@@ -8,7 +8,7 @@ import { ConfirmarAcao } from '@/componentes/dialogo';
 import { textoDoValor } from '@/componentes/valor';
 import { listarCategorias } from '@/servidor/casos-de-uso/categorias';
 import { listarContas } from '@/servidor/casos-de-uso/contas';
-import { obterLancamento } from '@/servidor/casos-de-uso/lancamentos';
+import { obterLancamento, totalEstornado } from '@/servidor/casos-de-uso/lancamentos';
 import { ErroDeNegocio } from '@/servidor/erros';
 import { noEscopoDoUsuario } from '@/servidor/sessao';
 import { duplicar, excluir } from '../acoes';
@@ -33,6 +33,7 @@ export default async function PaginaDoLancamento({
     try {
       return {
         lancamento: await obterLancamento(escopo, id),
+        estornado: await totalEstornado(escopo, id),
         contas: await listarContas(escopo, { incluirArquivadas: true }),
         categorias: await listarCategorias(escopo, { incluirArquivadas: true }),
         hoje: escopo.hoje,
@@ -43,15 +44,17 @@ export default async function PaginaDoLancamento({
     }
   });
   if (!dados) notFound();
-  const { lancamento: l, contas, categorias, hoje } = dados;
+  const { lancamento: l, estornado, contas, categorias, hoje } = dados;
   const conta = contas.find((c) => c.id === l.contaId);
   const titulo = l.tipo === 'transferencia' ? 'Editar transferência' : l.tipo === 'ajuste' ? 'Editar ajuste de saldo' : l.tipo === 'receita' ? 'Editar receita' : 'Editar despesa';
-  const podeEstornar = l.tipo === 'despesa' && l.valor < 0;
+  const aEstornar = -l.valor - estornado;
+  // Despesa ainda não paga em conta não recebe estorno: o certo é corrigir o valor ou excluir.
+  const podeEstornar = l.tipo === 'despesa' && l.valor < 0 && aEstornar > 0 && (l.efetivado || Boolean(conta?.cartao));
 
   return (
     <>
       <CabecalhoDaPagina titulo={titulo} descricao={conta ? `${conta.nome}${l.totalDeParcelas ? `, parcela ${l.parcela} de ${l.totalDeParcelas}` : ''}` : undefined} />
-      <Secao>
+      <Secao className={estilos.cartaoDoFormulario}>
         <FormularioDeLancamento
           contas={contas.filter((c) => !c.arquivada || c.id === l.contaId).map((c) => ({ id: c.id, nome: c.nome, ciclo: c.cartao }))}
           categorias={categorias.filter((c) => !c.arquivada || c.id === l.categoriaId).map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo }))}
@@ -86,7 +89,8 @@ export default async function PaginaDoLancamento({
               </Botao>
             </form>
           )}
-          {podeEstornar && <FormularioDeEstorno id={l.id} hoje={hoje} maximo={-l.valor} noCartao={Boolean(conta?.cartao)} />}
+          {/* A chave remonta o diálogo, fechado e vazio, depois de cada estorno registrado. */}
+          {podeEstornar && <FormularioDeEstorno key={aEstornar} id={l.id} hoje={hoje} maximo={aEstornar} noCartao={Boolean(conta?.cartao)} voltar={voltar} />}
           <ConfirmarAcao
             acao={excluir}
             campos={{ id: l.id, alcance: 'este', ...(voltar && { voltar }) }}

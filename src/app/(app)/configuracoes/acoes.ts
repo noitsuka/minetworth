@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { MOEDAS } from '@/dominio/dinheiro';
 import { autenticacao } from '@/servidor/autenticacao';
 import { atualizarPreferencias } from '@/servidor/casos-de-uso/preferencias';
-import { consumirTentativa, ipDaRequisicao } from '@/servidor/limite-de-taxa';
+import { consumirTentativa, ipDaRequisicao, limitarEscritas } from '@/servidor/limite-de-taxa';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { tokenDaSessao } from '@/servidor/sessoes-abertas';
 import { errosPorCampo, lerFormulario, zCodigoDoAutenticador, zTexto } from '@/servidor/validacao';
@@ -40,6 +40,7 @@ export async function salvarPerfil(_: EstadoDoFormulario, dados: FormData): Prom
   const campos = lerFormulario(dados);
   try {
     const { nome } = z.object({ nome: zTexto(60) }).parse(campos);
+    await limitarEscritas((await obterContexto()).usuarioId);
     await autenticacao().api.updateUser({ body: { name: nome }, headers: await headers() });
   } catch (erro) {
     return falha(erro, campos);
@@ -53,6 +54,7 @@ export async function salvarPreferencias(_: EstadoDoFormulario, dados: FormData)
   const campos = lerFormulario(dados);
   try {
     const p = z.object({ moeda: z.enum(MOEDAS, 'Moeda inválida.'), fuso: z.enum(IDS_DOS_FUSOS, 'Escolha um fuso da lista.') }).parse(campos);
+    await limitarEscritas((await obterContexto()).usuarioId);
     await noEscopoDoUsuario((escopo) => atualizarPreferencias(escopo, p));
   } catch (erro) {
     return falha(erro, campos);
@@ -147,6 +149,7 @@ export async function desativarDoisFatores(_: EstadoDoFormulario, dados: FormDat
 export async function encerrarSessao(dados: FormData): Promise<void> {
   const id = z.string().min(1).max(100).parse(dados.get('id'));
   const { usuarioId } = await obterContexto();
+  await limitarEscritas(usuarioId);
   const token = await tokenDaSessao(usuarioId, id);
   if (token) await autenticacao().api.revokeSession({ body: { token }, headers: await headers() });
   revalidatePath('/configuracoes');
@@ -154,6 +157,7 @@ export async function encerrarSessao(dados: FormData): Promise<void> {
 }
 
 export async function encerrarOutrasSessoes(): Promise<void> {
+  await limitarEscritas((await obterContexto()).usuarioId);
   await autenticacao().api.revokeOtherSessions({ headers: await headers() });
   revalidatePath('/configuracoes');
   redirect('/configuracoes?aviso=sessoes-encerradas#seguranca');

@@ -222,6 +222,10 @@
   font-weight: 700;
 }
 
+.navegadorDeMes h1 {
+  font-size: var(--tamanho-titulo-pagina);
+}
+
 .navegadorDeMes h1::first-letter,
 .navegadorDeMes p::first-letter {
   text-transform: uppercase;
@@ -238,5 +242,118 @@
     display: inline-flex;
     align-items: center;
     min-height: var(--alvo-minimo);
+  }
+}
+
+.iconeDoLink {
+  display: inline-flex;
+}
+
+/* Navegação em andamento: o ícone pulsa. Com movimento reduzido, só esmaece. */
+.carregando {
+  opacity: 0.45;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .carregando {
+    animation: pulsar 900ms ease-in-out infinite alternate;
+  }
+}
+
+@keyframes pulsar {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0.3;
+  }
+}
+
+.linkDeVolta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-1);
+  min-height: var(--alvo-minimo);
+  margin-left: calc(var(--espaco-1) * -1);
+  color: var(--texto-secundario);
+  font-size: var(--tamanho-pequeno);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.linkDeVolta:hover {
+  color: var(--texto);
+  text-decoration: none;
+}
+
+.escolhaPorLink {
+  margin-bottom: var(--espaco-5);
+}
+
+.escolhaPorLink ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+  padding: 0;
+  list-style: none;
+}
+
+.escolhaPorLink a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-1);
+  min-height: var(--alvo-minimo);
+  padding: 0 var(--espaco-4);
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--raio-pilula);
+  color: var(--texto-secundario);
+  font-size: var(--tamanho-pequeno);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color var(--duracao-curta) var(--curva);
+}
+
+.escolhaPorLink a:hover {
+  background: var(--superficie-sutil);
+  color: var(--texto);
+  text-decoration: none;
+}
+
+.escolhaPorLink a[aria-current='page'] {
+  border-color: var(--marca);
+  background: var(--marca-suave);
+  color: var(--texto);
+  font-weight: 750;
+}
+
+.escolhaPorLink a[aria-current='page'] .lucide {
+  color: var(--marca);
+}
+
+/* Aparece só se o carregamento passar de um instante: telas rápidas não piscam. */
+.esqueleto {
+  display: grid;
+  gap: var(--espaco-4);
+  animation: surgir var(--duracao-media) var(--curva) var(--duracao-longa) both;
+}
+
+.blocoPrincipal,
+.blocoSecundario {
+  border-radius: var(--raio-grande);
+  background: var(--superficie-sutil);
+}
+
+.blocoPrincipal {
+  height: 22rem;
+}
+
+.blocoSecundario {
+  height: 12rem;
+}
+
+@keyframes surgir {
+  from {
+    opacity: 0;
   }
 }

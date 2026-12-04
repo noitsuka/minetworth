@@ -6,12 +6,15 @@
 
 .formulario {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--espaco-4);
 }
 
+/* start: o erro de um campo não estica o vizinho. */
 .duplo {
   display: grid;
   gap: var(--espaco-4);
+  align-items: start;
 }
 
 @media (min-width: 640px) {
@@ -43,6 +46,7 @@
 .linha p {
   color: var(--texto-secundario);
   max-width: 52ch;
+  overflow-wrap: anywhere;
 }
 
 .linha strong {
@@ -84,6 +88,18 @@
   display: block;
   color: var(--texto-terciario);
   font-size: var(--tamanho-legenda);
+  overflow-wrap: anywhere;
+}
+
+.categoria {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  min-width: 0;
+}
+
+.voltar {
+  margin: 0 0 var(--espaco-3) calc(var(--espaco-3) * -1);
 }
 
 .separador {

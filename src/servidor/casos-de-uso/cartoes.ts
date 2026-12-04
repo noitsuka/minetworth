@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, asc, eq, gte, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, sql } from 'drizzle-orm';
 import { datasDaFatura, faturaAtual, type SituacaoDaFatura, situacaoDaFatura } from '@/dominio/cartao';
 import { adicionarMeses, formatarMes, mesDaData } from '@/dominio/datas';
 import { categoria, lancamento } from '../banco/esquema';
@@ -17,7 +17,9 @@ export interface ResumoDeFatura {
   /** Parte do total que ainda é previsão (assinatura que não foi cobrada). */
   previsto: number;
   pago: number;
-  /** O que falta pagar. Negativo quando se pagou a mais. */
+  /** Crédito de faturas anteriores (pagamento a mais ou estorno maior que a fatura) abatido nesta. */
+  creditoAnterior: number;
+  /** O que falta pagar. Zero na fatura cujo crédito passou para a seguinte; negativo só na última, com o crédito que sobrou. */
   saldo: number;
   situacao: SituacaoDaFatura;
   compras: number;
@@ -47,31 +49,27 @@ export async function listarFaturas(
       compras: sql<number>`count(*) filter (where ${lancamento.tipo} = 'despesa')`.mapWith(Number),
     })
     .from(lancamento)
-    .where(
-      and(
-        eq(lancamento.contaId, cartaoId),
-        eq(lancamento.usuarioId, usuarioId),
-        sql`${lancamento.fatura} is not null`,
-        periodo.desde ? gte(lancamento.fatura, periodo.desde) : undefined,
-        periodo.ate ? lte(lancamento.fatura, periodo.ate) : undefined,
-      ),
-    )
-    .groupBy(lancamento.fatura)
-    .orderBy(asc(lancamento.fatura));
+    .where(and(eq(lancamento.contaId, cartaoId), eq(lancamento.usuarioId, usuarioId), sql`${lancamento.fatura} is not null`))
+    .groupBy(lancamento.fatura);
 
   const porFatura = new Map(linhas.map((l) => [l.fatura!, l]));
   const atual = faturaAtual(c.cartao, hoje);
-  if (!porFatura.has(atual) && (!periodo.desde || atual >= periodo.desde) && (!periodo.ate || atual <= periodo.ate)) {
-    porFatura.set(atual, { fatura: atual, total: 0, previsto: 0, pago: 0, compras: 0 });
-  }
+  if (!porFatura.has(atual)) porFatura.set(atual, { fatura: atual, total: 0, previsto: 0, pago: 0, compras: 0 });
 
-  return [...porFatura.values()]
-    .sort((a, b) => a.fatura!.localeCompare(b.fatura!))
-    .map((l) => {
+  // O crédito de uma fatura abate a seguinte, como no banco. Por isso o período é filtrado
+  // só no fim: o saldo de uma fatura depende de todas as anteriores.
+  const ordenadas = [...porFatura.values()].sort((a, b) => a.fatura!.localeCompare(b.fatura!));
+  let credito = 0;
+  return ordenadas
+    .map((l, i) => {
       const datas = datasDaFatura(c.cartao, l.fatura!);
-      const saldo = l.total - l.pago;
-      return { ...l, fatura: l.fatura!, ...datas, saldo, situacao: situacaoDaFatura(datas, saldo, hoje) };
-    });
+      const creditoAnterior = credito;
+      const devido = l.total - l.pago - creditoAnterior;
+      credito = devido < 0 && i < ordenadas.length - 1 ? -devido : 0;
+      const saldo = credito > 0 ? 0 : devido;
+      return { ...l, fatura: l.fatura!, ...datas, creditoAnterior, saldo, situacao: situacaoDaFatura(datas, saldo, hoje) };
+    })
+    .filter((f) => (!periodo.desde || f.fatura >= periodo.desde) && (!periodo.ate || f.fatura <= periodo.ate));
 }
 
 /** Fatura sugerida para pagamento: a mais antiga já fechada com saldo; se não houver, a atual. */

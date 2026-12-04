@@ -4,6 +4,11 @@
   max-width: 640px;
 }
 
+/* O cartão acompanha a coluna de 640 px do formulário, com o respiro interno da seção. */
+.cartaoDoFormulario {
+  max-width: calc(640px + 2 * var(--espaco-6));
+}
+
 .duplo {
   display: grid;
   gap: var(--espaco-4);
@@ -50,9 +55,7 @@
 }
 
 .maisOpcoes {
-  display: grid;
-  gap: var(--espaco-4);
-  padding: var(--espaco-4);
+  padding: 0 var(--espaco-4);
   border: 1px solid var(--borda);
   border-radius: var(--raio);
 }
@@ -61,13 +64,21 @@
   padding-bottom: var(--espaco-5);
 }
 
+/* O respiro fica dentro do resumo, que assim passa dos 44 px de alvo de toque. */
 .maisOpcoes summary {
+  padding: var(--espaco-3) 0;
   font-weight: 650;
   cursor: pointer;
 }
 
 .maisOpcoes[open] summary {
-  margin-bottom: var(--espaco-4);
+  margin-bottom: var(--espaco-1);
+}
+
+/* O gap vai num filho comum: no Chromium os filhos do details ficam em ::details-content, fora do grid. */
+.conteudoDasOpcoes {
+  display: grid;
+  gap: var(--espaco-4);
 }
 
 .nota {
@@ -95,9 +106,21 @@
   margin-bottom: var(--espaco-5);
 }
 
+/* No celular, busca e botões em linha inteira e os selects dois a dois: a lista começa na primeira tela. */
+@media (max-width: 899px) {
+  .filtros {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .busca,
+  .botoesDoFiltro {
+    grid-column: 1 / -1;
+  }
+}
+
 @media (min-width: 900px) {
   .filtros {
-    grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr)) auto;
+    grid-template-columns: minmax(0, 1.25fr) repeat(4, minmax(0, 1fr)) auto;
     align-items: end;
   }
 }
@@ -128,14 +151,21 @@
   padding: 0;
 }
 
+/* À direita, a largura do botão de ações das linhas: o total do dia fica na coluna dos valores. */
 .cabecalhoDoDia {
   display: flex;
   justify-content: space-between;
   gap: var(--espaco-3);
-  padding: 0 var(--espaco-1) var(--espaco-2);
+  padding: 0 calc(var(--espaco-2) + 36px + var(--espaco-3)) var(--espaco-2) var(--espaco-1);
   font-size: var(--tamanho-pequeno);
   font-weight: 700;
   color: var(--texto-secundario);
+}
+
+@media (pointer: coarse) {
+  .cabecalhoDoDia {
+    padding-right: calc(var(--espaco-2) + var(--alvo-minimo) + var(--espaco-3));
+  }
 }
 
 .cabecalhoDoDia h2 {
@@ -156,12 +186,19 @@
 }
 
 .linha {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: var(--espaco-3);
   padding: var(--espaco-3) var(--espaco-2) var(--espaco-3) var(--espaco-4);
   border-bottom: 1px solid var(--borda);
+}
+
+/* O botão de ações fica por cima do link, que cobre a linha toda. */
+.linha > button {
+  position: relative;
+  z-index: 1;
 }
 
 .linha:last-child {
@@ -186,20 +223,33 @@
   text-decoration: underline;
 }
 
+/* A linha inteira abre o lançamento, não só o texto da descrição. */
+.descricao a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
 .detalhes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--espaco-2);
   font-size: var(--tamanho-legenda);
   color: var(--texto-terciario);
 }
 
-.detalhes span + span::before {
-  content: '·';
-  margin-right: var(--espaco-2);
+/* Cada parte quebra como um bloco: "Conta corrente" não se divide e o "·" fica no fim da linha. */
+.detalhes span {
+  display: inline-block;
+  max-width: 100%;
 }
 
+.detalhes span:not(:last-child)::after {
+  content: ' ·';
+}
+
+/* A etiqueta de pendente fica sob o valor, e os valores seguem alinhados à direita. */
 .valorDaLinha {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
   font-weight: 700;
   text-align: right;
 }

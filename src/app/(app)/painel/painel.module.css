@@ -1,3 +1,10 @@
+/* O seletor de mês centralizado no topo é o cabeçalho do painel (contrato da superfície). */
+.cabecalho {
+  display: flex;
+  justify-content: center;
+  margin-bottom: var(--espaco-6);
+}
+
 .grade {
   display: grid;
   gap: var(--espaco-4);
@@ -36,9 +43,30 @@
   }
 }
 
+.topoDoPrincipal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-3);
+}
+
 .rotuloDoNumero {
+  font-size: var(--tamanho-base);
   font-weight: 650;
+  line-height: 1.5;
   color: var(--texto-secundario);
+}
+
+/* No celular o botão fica só com o ícone; o texto continua sendo o nome acessível. */
+@media (max-width: 639px) {
+  .rotuloDoAlternar {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 .numero {
@@ -96,8 +124,9 @@
   grid-template-columns: 4.5rem minmax(0, 1fr) auto;
   grid-template-areas:
     'quando oque valor'
-    'quando oque acao';
-  align-items: center;
+    'quando acao acao';
+  align-items: baseline;
+  row-gap: var(--espaco-2);
   column-gap: var(--espaco-3);
   padding: var(--espaco-3) 0;
   border-bottom: 1px solid var(--borda);
@@ -105,6 +134,11 @@
 
 .proximos li:last-child {
   border-bottom: 0;
+}
+
+/* Sem ação, a segunda linha fica vazia e o espaçamento dela sobraria embaixo do item. */
+.proximos li:not(:has(> .acao)) {
+  row-gap: 0;
 }
 
 .quando {
@@ -119,12 +153,13 @@
   min-width: 0;
 }
 
+/* Duas linhas antes de cortar: o nome do cartão fica no fim de "Fatura Cartão principal de dezembro". */
 .oQue span {
-  display: block;
-  font-weight: 600;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-weight: 600;
 }
 
 .oQue small {
@@ -138,35 +173,14 @@
   font-weight: 650;
 }
 
-.proximos li > :nth-child(4) {
+.acao {
   grid-area: acao;
   justify-self: end;
 }
 
-.acao {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--espaco-1);
-  min-height: 32px;
-  padding: 0 var(--espaco-2);
-  border: 0;
-  border-radius: var(--raio-pequeno);
-  background: none;
-  color: var(--marca);
+.lateral > .semDados {
+  margin-top: var(--espaco-3);
   font-size: var(--tamanho-pequeno);
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.acao:hover {
-  background: var(--marca-suave);
-  text-decoration: none;
-}
-
-@media (pointer: coarse) {
-  .acao {
-    min-height: var(--alvo-minimo);
-  }
 }
 
 .indicadores {
@@ -261,9 +275,10 @@
   display: grid;
 }
 
+/* Coluna do ponto com largura fixa: a linha do total, sem ponto, alinha com os nomes. */
 .listaDeContas li {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--espaco-3);
   padding: var(--espaco-2) 0;
@@ -306,6 +321,8 @@
   font-size: var(--tamanho-legenda);
 }
 
-.listaDeFaturas [role='progressbar'] {
+.limite {
   grid-column: 1 / -1;
+  display: grid;
+  gap: var(--espaco-1);
 }

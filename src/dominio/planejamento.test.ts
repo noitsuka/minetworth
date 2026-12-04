@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { avaliarMeta, avaliarOrcamento, livreParaGastar, resumirDivida } from './planejamento';
+import { avaliarMeta, avaliarOrcamento, livreParaGastar, percentualParaBaixo, resumirDivida } from './planejamento';
 import { type Movimento, projetarSaldo } from './projecao';
 
 describe('avaliarOrcamento', () => {
@@ -18,6 +18,21 @@ describe('avaliarOrcamento', () => {
   it('orçamento zerado não divide por zero', () => {
     expect(avaliarOrcamento(0, 0, '2026-12', '2026-12-03')).toMatchObject({ consumido: null, nivel: 'ok' });
     expect(avaliarOrcamento(0, 1, '2026-12', '2026-12-03').nivel).toBe('estourado');
+  });
+
+  it('o que já está lançado depois de hoje entra no fim do mês uma vez, fora do ritmo', () => {
+    // R$ 300 de parcela do cartão em 20/12, nada gasto até o dia 1º.
+    expect(avaliarOrcamento(50000, 30000, '2026-12', '2026-12-01', 30000).projecaoNoFimDoMes).toBe(30000);
+    // R$ 100 até o dia 10 de um mês de 31 dias, mais R$ 300 já lançados para o dia 20.
+    expect(avaliarOrcamento(150000, 40000, '2026-12', '2026-12-10', 30000).projecaoNoFimDoMes).toBe(61000);
+  });
+});
+
+describe('percentualParaBaixo', () => {
+  it('corta em pontos inteiros sem perder um ponto no arredondamento binário', () => {
+    expect([29000, 57000, 58000, 79600, 80000, 100000].map((usado) => percentualParaBaixo(usado / 100000))).toEqual([
+      0.29, 0.57, 0.58, 0.79, 0.8, 1,
+    ]);
   });
 });
 

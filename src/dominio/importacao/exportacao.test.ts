@@ -9,6 +9,7 @@ const base: LancamentoParaExportar = {
   conta: 'Corrente',
   categoria: 'Mercado',
   efetivado: true,
+  fatura: null,
   observacoes: null,
 };
 
@@ -33,6 +34,12 @@ describe('gerarCsvDeLancamentos', () => {
       expect(segundaLinha({ descricao })).toBe(`03/12/2026;"'${descricao}";-1234,56;Despesa;"Corrente";"Mercado";Pago;""`);
     },
   );
+
+  it('compra no cartão mostra a fatura em que entrou, e não pago ou a pagar', () => {
+    expect(segundaLinha({ conta: 'Cartão', fatura: '2026-12-01' })).toBe(
+      '03/12/2026;"Mercado";-1234,56;Despesa;"Cartão";"Mercado";Fatura de dezembro de 2026;""',
+    );
+  });
 
   it('escapa aspas e separadores e protege todos os campos de texto, mas não o valor', () => {
     expect(segundaLinha({ descricao: 'Padaria "Pão; Cia"', valor: -5, conta: '=Conta', categoria: null, observacoes: '@nota' })).toBe(

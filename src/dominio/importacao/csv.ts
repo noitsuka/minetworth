@@ -59,8 +59,14 @@ export function lerCsv(bytes: Uint8Array): string[][] {
   return linhas;
 }
 
-/** Índices das colunas escolhidas pelo usuário: valor com sinal ou débito e crédito separados. */
-export type MapeamentoDoCsv = { data: number; descricao: number } & ({ valor: number } | { debito: number; credito: number });
+/**
+ * Índices das colunas escolhidas pelo usuário: valor com sinal ou débito e crédito separados.
+ * `inverter` vale para arquivo que traz a saída positiva, como a fatura de cartão de alguns bancos.
+ */
+export type MapeamentoDoCsv = { data: number; descricao: number } & (
+  | { valor: number; inverter?: boolean }
+  | { debito: number; credito: number }
+);
 
 function lerData(texto: string): string | null {
   const t = texto.trim();
@@ -95,7 +101,8 @@ export function mapearCsv(linhas: string[][], mapa: MapeamentoDoCsv): Leitura {
       if (!podeSerCabecalho) erros.push({ posicao, mensagem: 'Data ilegível. Use dd/mm/aaaa ou aaaa-mm-dd.' });
       return;
     }
-    const valor = 'valor' in mapa ? lerValor(coluna(mapa.valor)) : lerDebitoECredito(coluna(mapa.debito), coluna(mapa.credito));
+    const lido = 'valor' in mapa ? lerValor(coluna(mapa.valor)) : lerDebitoECredito(coluna(mapa.debito), coluna(mapa.credito));
+    const valor = lido !== null && 'inverter' in mapa && mapa.inverter ? -lido : lido;
     if (valor === null) erros.push({ posicao, mensagem: 'Valor ilegível.' });
     else if (valor === 0) erros.push({ posicao, mensagem: 'Valor zerado.' });
     else transacoes.push({ data, valor, descricao: limparDescricao(coluna(mapa.descricao)), idExterno: null });

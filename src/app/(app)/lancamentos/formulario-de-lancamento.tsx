@@ -4,6 +4,7 @@ import { useActionState, useState } from 'react';
 import { Aviso } from '@/componentes/basicos';
 import { Botao } from '@/componentes/botao';
 import { CaixaDeMarcacao, CampoAreaDeTexto, CampoSelecao, CampoTexto, CampoValor, GrupoDeOpcoes } from '@/componentes/campos';
+import { useFocoNoErro } from '@/componentes/foco-no-erro';
 import { textoDoValor } from '@/componentes/valor';
 import { type CicloDoCartao, datasDaFatura, faturaDaCompra } from '@/dominio/cartao';
 import { FORMAS_DE_PAGAMENTO, ROTULOS_DAS_FORMAS } from '@/dominio/contas';
@@ -48,6 +49,12 @@ type Tipo = 'despesa' | 'receita' | 'transferencia';
 
 const nomeDoMes = (fatura: string) => formatarMes(mesDaData(fatura), 'nomeDoMes');
 
+const opcao = (c: ContaDoFormulario) => (
+  <option key={c.id} value={c.id}>
+    {c.nome}
+  </option>
+);
+
 export function FormularioDeLancamento({
   contas,
   categorias,
@@ -65,24 +72,37 @@ export function FormularioDeLancamento({
   voltar?: string;
 }) {
   const [estado, acao, pendente] = useActionState<EstadoDoFormulario, FormData>(edicao ? salvar : registrar, null);
-  const anterior = estado && !estado.ok ? estado.valores : undefined;
-  const erro = (campo: string) => (estado && !estado.ok ? estado.campos?.[campo] : undefined);
+  const recusado = estado && !estado.ok ? estado : null;
+  const anterior = recusado?.valores;
+  const erro = (campo: string) => recusado?.campos?.[campo];
+  // O React limpa o formulário depois de cada envio, e um select volta ao valor com que foi montado.
+  // A chave com o valor enviado faz o select remontar já com ele quando o servidor devolve um erro.
+  const chave = (campo: string) => `${campo}:${anterior?.[campo] ?? ''}`;
+  const formulario = useFocoNoErro(estado, Boolean(recusado));
 
-  const tipoInicial: Tipo = edicao ? (edicao.tipo === 'ajuste' ? 'despesa' : edicao.tipo) : ((anterior?.tipo as Tipo) ?? sugestao?.tipo ?? 'despesa');
+  const tipoInicial: Tipo = edicao ? (edicao.tipo === 'ajuste' ? 'despesa' : edicao.tipo) : (sugestao?.tipo ?? 'despesa');
   const [tipo, setTipo] = useState<Tipo>(tipoInicial);
-  const [contaId, setContaId] = useState(edicao?.contaId ?? anterior?.contaId ?? sugestao?.contaId ?? contas.find((c) => !c.ciclo)?.id ?? contas[0]?.id ?? '');
-  const [data, setData] = useState(edicao?.data ?? anterior?.data ?? sugestao?.data ?? hoje);
-  const [parcelas, setParcelas] = useState(Number(anterior?.parcelas ?? sugestao?.parcelas ?? 1));
-  const [repetir, setRepetir] = useState(anterior?.repetir ?? '');
+  const [contaId, setContaId] = useState(edicao?.contaId ?? sugestao?.contaId ?? '');
+  const [data, setData] = useState(edicao?.data ?? sugestao?.data ?? hoje);
+  const [parcelas, setParcelas] = useState(sugestao?.parcelas ?? 1);
+  const [repetir, setRepetir] = useState('');
   const [valorDigitado, setValorDigitado] = useState<number | null>(edicao ? Math.abs(edicao.valor) : (sugestao?.valor ?? null));
 
-  const conta = contas.find((c) => c.id === contaId);
+  // Receita e transferência não saem de cartão: sem cartões na lista, a escolha cai na primeira conta.
+  const contasDoTipo = tipo === 'despesa' ? contas : contas.filter((c) => !c.ciclo);
+  const conta = contasDoTipo.find((c) => c.id === contaId) ?? contasDoTipo.find((c) => !c.ciclo) ?? contasDoTipo[0];
+  const cartoes = contasDoTipo.filter((c) => c.ciclo);
   const ehCartao = Boolean(conta?.ciclo);
   const ehAjuste = edicao?.tipo === 'ajuste';
   const ehTransferencia = tipo === 'transferencia';
   const categoriasDoTipo = categorias.filter((c) => c.tipo === (tipo === 'receita' ? 'receita' : 'despesa'));
   const faturaCalculada = conta?.ciclo ? faturaDaCompra(conta.ciclo, data) : null;
   const opcoesDeFatura = faturaCalculada ? [-1, 0, 1, 2].map((d) => adicionarMeses(faturaCalculada, d)) : [];
+  // A fatura escolhida antes (a gravada ou a do envio recusado) só vale para a mesma data e o mesmo cartão.
+  const daMesmaCompra = (v: { data?: string; contaId?: string } | undefined) => Boolean(v && v.data === data && v.contaId === conta?.id);
+  const faturaPadrao = (daMesmaCompra(anterior) && anterior?.fatura) || (daMesmaCompra(edicao) && edicao?.fatura) || faturaCalculada;
+  const origemPadrao = contas.find((c) => !c.ciclo)?.id;
+  const efetivadoPadrao = (padrao: boolean) => (anterior && anterior.data === data ? anterior.efetivado === 'on' : padrao);
   const valorDasParcelas = valorDigitado && parcelas > 1 ? distribuirParcelas(valorDigitado, parcelas) : null;
 
   const rotuloDoBotao = edicao
@@ -96,13 +116,13 @@ export function FormularioDeLancamento({
           : 'Registrar receita';
 
   return (
-    <form action={acao} className={estilos.formulario} noValidate onInput={(e) => {
+    <form ref={formulario} action={acao} className={estilos.formulario} noValidate onInput={(e) => {
       const alvo = e.target as HTMLInputElement;
       if (alvo.name === 'valor') setValorDigitado(Number(alvo.value.replace(/\D/g, '')) || null);
     }}>
-      {estado && !estado.ok && estado.erro && (
+      {recusado && (
         <Aviso tom="alerta" papel="alert">
-          {estado.erro}
+          {recusado.erro ?? recusado.campos?.formulario ?? 'Corrija os campos indicados abaixo.'}
         </Aviso>
       )}
       {edicao && <input type="hidden" name="id" value={edicao.id} />}
@@ -112,6 +132,7 @@ export function FormularioDeLancamento({
 
       {!edicao && (
         <GrupoDeOpcoes<Tipo>
+          key={chave('tipo')}
           legenda="Tipo de lançamento"
           name="tipo-escolhido"
           valor={tipo}
@@ -137,7 +158,7 @@ export function FormularioDeLancamento({
         rotulo="Descrição"
         name="descricao"
         maxLength={120}
-        defaultValue={edicao?.descricao ?? anterior?.descricao ?? sugestao?.descricao ?? (ehTransferencia ? 'Transferência' : '')}
+        defaultValue={anterior?.descricao ?? edicao?.descricao ?? sugestao?.descricao ?? (ehTransferencia ? 'Transferência' : '')}
         placeholder={tipo === 'receita' ? 'Ex.: Salário' : 'Ex.: Mercado'}
         erro={erro('descricao')}
         key={`descricao-${tipo}`}
@@ -159,37 +180,20 @@ export function FormularioDeLancamento({
         {edicao && (ehTransferencia || ehAjuste) ? (
           <input type="hidden" name="contaId" value={edicao.contaId} />
         ) : ehTransferencia ? (
-          <CampoSelecao rotulo="De" name="origemId" defaultValue={anterior?.origemId ?? contas.find((c) => !c.ciclo)?.id} erro={erro('origemId')}>
-            {contas
-              .filter((c) => !c.ciclo)
-              .map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nome}
-                </option>
-              ))}
+          <CampoSelecao key={chave('origemId')} rotulo="De" name="origemId" defaultValue={anterior?.origemId ?? origemPadrao} erro={erro('origemId')}>
+            {contas.filter((c) => !c.ciclo).map(opcao)}
           </CampoSelecao>
         ) : (
-          <CampoSelecao rotulo={tipo === 'receita' ? 'Em qual conta' : 'Pago com'} name="contaId" value={contaId} onChange={(e) => setContaId(e.target.value)} erro={erro('contaId')}>
-            <optgroup label="Contas">
-              {contas
-                .filter((c) => !c.ciclo)
-                .map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nome}
-                  </option>
-                ))}
-            </optgroup>
-            {tipo === 'despesa' && contas.some((c) => c.ciclo) && (
-              <optgroup label="Cartões de crédito">
-                {contas
-                  .filter((c) => c.ciclo)
-                  .map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.nome}
-                    </option>
-                  ))}
-              </optgroup>
-            )}
+          <CampoSelecao
+            key={`${chave('contaId')}:${tipo}`}
+            rotulo={tipo === 'receita' ? 'Em qual conta' : 'Pago com'}
+            name="contaId"
+            defaultValue={conta?.id}
+            onChange={(e) => setContaId(e.target.value)}
+            erro={erro('contaId')}
+          >
+            <optgroup label="Contas">{contasDoTipo.filter((c) => !c.ciclo).map(opcao)}</optgroup>
+            {cartoes.length > 0 && <optgroup label="Cartões de crédito">{cartoes.map(opcao)}</optgroup>}
           </CampoSelecao>
         )}
       </div>
@@ -197,11 +201,18 @@ export function FormularioDeLancamento({
       {ehTransferencia && edicao ? (
         <>
           <p className={estilos.nota}>Para trocar as contas de uma transferência, exclua e registre de novo.</p>
-          <CaixaDeMarcacao name="efetivado" rotulo="Já foi feita" defaultChecked={edicao.efetivado} />
+          <CaixaDeMarcacao name="efetivado" rotulo="Já foi feita" defaultChecked={efetivadoPadrao(edicao.efetivado)} />
         </>
       ) : ehTransferencia ? (
         <>
-          <CampoSelecao rotulo="Para" name="destinoId" defaultValue={anterior?.destinoId} erro={erro('destinoId')} ajuda="Escolher um cartão registra o pagamento da fatura em aberto mais antiga.">
+          <CampoSelecao
+            key={chave('destinoId')}
+            rotulo="Para"
+            name="destinoId"
+            defaultValue={anterior?.destinoId ?? contas.find((c) => c.id !== origemPadrao)?.id}
+            erro={erro('destinoId')}
+            ajuda="Escolher um cartão registra o pagamento da fatura em aberto mais antiga."
+          >
             {contas.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.nome}
@@ -209,12 +220,18 @@ export function FormularioDeLancamento({
               </option>
             ))}
           </CampoSelecao>
-          <CaixaDeMarcacao name="efetivado" rotulo="Já foi feita" defaultChecked={data <= hoje} key={`transferencia-${data <= hoje}`} />
+          <CaixaDeMarcacao name="efetivado" rotulo="Já foi feita" defaultChecked={efetivadoPadrao(data <= hoje)} key={`transferencia-${data <= hoje}`} />
         </>
       ) : (
         !ehAjuste && (
           <>
-            <CampoSelecao rotulo="Categoria" name="categoriaId" defaultValue={edicao?.categoriaId ?? anterior?.categoriaId} erro={erro('categoriaId')} key={`categoria-${tipo}`}>
+            <CampoSelecao
+              key={`${chave('categoriaId')}:${tipo}`}
+              rotulo="Categoria"
+              name="categoriaId"
+              defaultValue={anterior?.categoriaId ?? edicao?.categoriaId ?? ''}
+              erro={erro('categoriaId')}
+            >
               <option value="">Escolha…</option>
               {categoriasDoTipo.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -225,10 +242,11 @@ export function FormularioDeLancamento({
 
             {ehCartao && faturaCalculada ? (
               <CampoSelecao
+                key={`fatura:${conta?.id}:${faturaCalculada}:${faturaPadrao}`}
                 rotulo="Fatura"
                 name="fatura"
-                defaultValue={edicao?.fatura ?? faturaCalculada}
-                key={`fatura-${contaId}-${faturaCalculada}`}
+                defaultValue={faturaPadrao ?? undefined}
+                erro={erro('fatura')}
                 ajuda={`Pela data, a compra entra na fatura de ${nomeDoMes(faturaCalculada)}, que vence em ${formatarData(datasDaFatura(conta!.ciclo!, faturaCalculada).vencimento)}.`}
               >
                 {opcoesDeFatura.map((f) => (
@@ -242,11 +260,17 @@ export function FormularioDeLancamento({
                 <CaixaDeMarcacao
                   name="efetivado"
                   rotulo={tipo === 'receita' ? 'Já recebi' : 'Já foi paga'}
-                  defaultChecked={edicao ? edicao.efetivado : data <= hoje}
+                  defaultChecked={efetivadoPadrao(edicao ? edicao.efetivado : data <= hoje)}
                   key={`efetivado-${data <= hoje}`}
                 />
                 {tipo === 'despesa' && (
-                  <CampoSelecao rotulo="Forma de pagamento" name="formaDePagamento" opcional defaultValue={edicao?.formaDePagamento ?? ''}>
+                  <CampoSelecao
+                    key={chave('formaDePagamento')}
+                    rotulo="Forma de pagamento"
+                    name="formaDePagamento"
+                    opcional
+                    defaultValue={anterior?.formaDePagamento ?? edicao?.formaDePagamento ?? ''}
+                  >
                     <option value="">Não informar</option>
                     {FORMAS_DE_PAGAMENTO.map((f) => (
                       <option key={f} value={f}>
@@ -265,51 +289,77 @@ export function FormularioDeLancamento({
         <CaixaDeMarcacao
           name="aplicarAsProximas"
           rotulo={`Aplicar descrição, categoria e valor também às parcelas seguintes (esta é a ${edicao.parcela}/${edicao.totalDeParcelas})`}
+          defaultChecked={anterior?.aplicarAsProximas === 'on'}
         />
       )}
 
       {!edicao && !ehTransferencia && (
         <details className={estilos.maisOpcoes} open={parcelas > 1 || Boolean(repetir)}>
           <summary>Parcelar, repetir e observações</summary>
-          <div className={estilos.duplo}>
-            <CampoTexto
-              rotulo="Parcelas"
-              name="parcelas"
-              type="number"
-              min={1}
-              max={ehCartao ? 48 : 480}
-              inputMode="numeric"
-              value={parcelas}
-              onChange={(e) => setParcelas(Math.max(1, Number(e.target.value) || 1))}
-              disabled={Boolean(repetir)}
-              erro={erro('parcelas')}
-              ajuda={
-                valorDasParcelas
-                  ? `${parcelas}x de ${textoDoValor(valorDasParcelas[1] ?? 0)}${valorDasParcelas[0] !== valorDasParcelas[1] ? `; a primeira com ${textoDoValor(valorDasParcelas[0] ?? 0)}` : ''}.`
-                  : ehCartao
-                    ? 'Cada parcela cai numa fatura seguida.'
-                    : 'As parcelas seguintes ficam pendentes, uma por mês.'
-              }
-            />
-            <CampoSelecao rotulo="Repetir" name="repetir" value={repetir} onChange={(e) => setRepetir(e.target.value)} disabled={parcelas > 1} opcional>
-              <option value="">Não repete</option>
-              {LISTA_DE_FREQUENCIAS.map((f) => (
-                <option key={f} value={f}>
-                  {FREQUENCIAS[f].rotulo}
-                </option>
-              ))}
-            </CampoSelecao>
+          <div className={estilos.conteudoDasOpcoes}>
+            <div className={estilos.duplo}>
+              <CampoTexto
+                rotulo="Parcelas"
+                name="parcelas"
+                type="number"
+                min={1}
+                max={ehCartao ? 48 : 480}
+                inputMode="numeric"
+                value={parcelas}
+                onChange={(e) => setParcelas(Math.max(1, Number(e.target.value) || 1))}
+                disabled={Boolean(repetir)}
+                erro={erro('parcelas')}
+                ajuda={
+                  valorDasParcelas
+                    ? `${parcelas}x de ${textoDoValor(valorDasParcelas[1] ?? 0)}${valorDasParcelas[0] !== valorDasParcelas[1] ? `; a primeira com ${textoDoValor(valorDasParcelas[0] ?? 0)}` : ''}.`
+                    : ehCartao
+                      ? 'Cada parcela cai numa fatura seguida.'
+                      : 'As parcelas seguintes ficam pendentes, uma por mês.'
+                }
+              />
+              <CampoSelecao
+                key={chave('repetir')}
+                rotulo="Repetir"
+                name="repetir"
+                defaultValue={repetir}
+                onChange={(e) => setRepetir(e.target.value)}
+                disabled={parcelas > 1}
+                opcional
+                erro={erro('repetir')}
+              >
+                <option value="">Não repete</option>
+                {LISTA_DE_FREQUENCIAS.map((f) => (
+                  <option key={f} value={f}>
+                    {FREQUENCIAS[f].rotulo}
+                  </option>
+                ))}
+              </CampoSelecao>
+            </div>
+            {repetir && <p className={estilos.nota}>Vira uma conta fixa: as próximas ocorrências aparecem como pendentes nos meses seguintes.</p>}
+            <CampoAreaDeTexto rotulo="Observações" name="observacoes" opcional maxLength={500} defaultValue={anterior?.observacoes} erro={erro('observacoes')} />
+            <CampoTexto rotulo="Etiquetas" name="etiquetas" opcional defaultValue={anterior?.etiquetas} erro={erro('etiquetas')} ajuda="Separe por vírgulas, como: viagem, trabalho." />
           </div>
-          {repetir && <p className={estilos.nota}>Vira uma conta fixa: as próximas ocorrências aparecem como pendentes nos meses seguintes.</p>}
-          <CampoAreaDeTexto rotulo="Observações" name="observacoes" opcional maxLength={500} defaultValue={anterior?.observacoes} />
-          <CampoTexto rotulo="Etiquetas" name="etiquetas" opcional defaultValue={anterior?.etiquetas} ajuda="Separe por vírgulas, como: viagem, trabalho." />
         </details>
       )}
 
       {edicao && !ehTransferencia && (
         <>
-          <CampoAreaDeTexto rotulo="Observações" name="observacoes" opcional maxLength={500} defaultValue={edicao.observacoes ?? ''} />
-          <CampoTexto rotulo="Etiquetas" name="etiquetas" opcional defaultValue={edicao.etiquetas.join(', ')} ajuda="Separe por vírgulas." />
+          <CampoAreaDeTexto
+            rotulo="Observações"
+            name="observacoes"
+            opcional
+            maxLength={500}
+            defaultValue={anterior?.observacoes ?? edicao.observacoes ?? ''}
+            erro={erro('observacoes')}
+          />
+          <CampoTexto
+            rotulo="Etiquetas"
+            name="etiquetas"
+            opcional
+            defaultValue={anterior?.etiquetas ?? edicao.etiquetas.join(', ')}
+            erro={erro('etiquetas')}
+            ajuda="Separe por vírgulas."
+          />
         </>
       )}
 

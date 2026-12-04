@@ -6,6 +6,7 @@ import {
   custoAnual,
   custoMensal,
   ocorrenciasEntre,
+  periodoJaPago,
   proximaOcorrencia,
   type RegraDeRecorrencia,
 } from './recorrencia';
@@ -79,5 +80,20 @@ describe('custos equivalentes', () => {
     expect(custoMensal(30000, 'trimestral')).toBe(10000);
     expect(custoAnual(10000, 'semanal')).toBe(521429);
     expect(custoMensal(10000, 'semanal')).toBe(43452);
+  });
+});
+
+describe('periodoJaPago', () => {
+  it('nas séries mensais ou maiores, o período é o mês', () => {
+    expect(periodoJaPago('mensal', '2026-12-20', ['2026-12-03'])).toBe(true);
+    expect(periodoJaPago('mensal', '2027-01-20', ['2026-12-03'])).toBe(false);
+    expect(periodoJaPago('anual', '2026-12-01', ['2026-12-31'])).toBe(true);
+  });
+
+  it('nas semanais e quinzenais, a ocorrência paga cobre o intervalo que começa nela', () => {
+    expect(periodoJaPago('semanal', '2026-12-03', ['2026-11-30'])).toBe(true);
+    expect(periodoJaPago('semanal', '2026-12-07', ['2026-11-30'])).toBe(false);
+    expect(periodoJaPago('semanal', '2026-12-03', ['2026-12-07'])).toBe(false);
+    expect(periodoJaPago('quinzenal', '2026-12-14', ['2026-11-30'])).toBe(true);
   });
 });

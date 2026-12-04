@@ -5,6 +5,8 @@ import {
   CalendarDays,
   ChartColumn,
   Ellipsis,
+  Eye,
+  EyeOff,
   House,
   LogOut,
   Plus,
@@ -18,7 +20,8 @@ import {
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useRef } from 'react';
-import { sair } from './acoes-da-sessao';
+import { IconeDoLink } from '@/componentes/pendente';
+import { alternarValoresOcultos, sair } from './acoes-da-sessao';
 import estilos from './casca.module.css';
 
 export const SECOES = [
@@ -43,7 +46,9 @@ export function NavegacaoLateral() {
       {SECOES.map(({ href, rotulo, icone: Icone }) => (
         <li key={href}>
           <Link href={href} className={estilos.item} aria-current={estaAtiva(caminho, href) ? 'page' : undefined}>
-            <Icone aria-hidden />
+            <IconeDoLink>
+              <Icone aria-hidden />
+            </IconeDoLink>
             {rotulo}
           </Link>
         </li>
@@ -61,7 +66,7 @@ export function NavegacaoLateral() {
 const NA_BARRA = ['/painel', '/lancamentos', '/projecao'] as const;
 
 /** Barra inferior do celular: três atalhos, o botão de lançar no meio e "Mais" para o resto. */
-export function NavegacaoInferior() {
+export function NavegacaoInferior({ oculto }: { oculto: boolean }) {
   const caminho = usePathname();
   const mais = useRef<HTMLDialogElement>(null);
   const [painel, lancamentos, projecao] = NA_BARRA.map((href) => SECOES.find((s) => s.href === href)!);
@@ -72,7 +77,9 @@ export function NavegacaoInferior() {
     const Icone = secao.icone;
     return (
       <Link href={secao.href} className={estilos.itemInferior} aria-current={estaAtiva(caminho, secao.href) ? 'page' : undefined}>
-        <Icone aria-hidden />
+        <IconeDoLink>
+          <Icone aria-hidden />
+        </IconeDoLink>
         <span>{secao.rotulo}</span>
       </Link>
     );
@@ -117,13 +124,21 @@ export function NavegacaoInferior() {
             ),
           )}
         </ul>
-        {/* No celular a barra lateral some; sem isto não haveria como sair da conta. */}
-        <form action={sair} className={estilos.sairDaFolha}>
-          <button type="submit" className={estilos.item}>
-            <LogOut aria-hidden />
-            Sair
-          </button>
-        </form>
+        {/* No celular a barra lateral some: a preferência de valores e a saída ficam aqui. */}
+        <div className={estilos.sairDaFolha}>
+          <form action={alternarValoresOcultos}>
+            <button type="submit" className={estilos.item}>
+              {oculto ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
+              {oculto ? 'Mostrar valores' : 'Ocultar valores'}
+            </button>
+          </form>
+          <form action={sair}>
+            <button type="submit" className={estilos.item}>
+              <LogOut aria-hidden />
+              Sair
+            </button>
+          </form>
+        </div>
       </dialog>
     </>
   );

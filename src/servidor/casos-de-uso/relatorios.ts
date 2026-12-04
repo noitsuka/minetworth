@@ -1,8 +1,9 @@
 import 'server-only';
-import { type AnyColumn, type SQL, and, asc, between, eq, inArray, lte, ne, or, sql } from 'drizzle-orm';
+import { type AnyColumn, type SQL, and, asc, between, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { TIPOS_DE_CONTA, ehContaDoDiaADia } from '@/dominio/contas';
 import { adicionarMesesAoMes, fimDoMes, primeiroDiaDoMes } from '@/dominio/datas';
+import { resumirDivida } from '@/dominio/planejamento';
 import { categoria, conta, divida, lancamento } from '../banco/esquema';
 import type { Escopo } from '../banco/transacao';
 
@@ -23,13 +24,18 @@ const TIPOS_DO_DIA_A_DIA = TIPOS_DE_CONTA.filter(ehContaDoDiaADia);
 
 /** O estorno herda da compra estornada a ligação com série, parcelamento ou dívida. */
 const original = alias(lancamento, 'original');
+const compra = alias(lancamento, 'compra');
 
 const mesDa = (data: AnyColumn) => sql<string>`to_char(${data}, 'YYYY-MM')`;
 
 const somaSe = (valor: AnyColumn | SQL, condicao: SQL | undefined) =>
   sql<number>`coalesce(sum(${valor}) filter (where ${condicao}), 0)`.mapWith(Number);
 
-const noPeriodo = ({ de, ate }: Periodo) => between(lancamento.data, primeiroDiaDoMes(de), fimDoMes(primeiroDiaDoMes(ate)));
+/** Com `hoje`, o mês atual para em hoje: parcela do cartão com data futura já está efetivada, mas ainda não aconteceu. */
+const noPeriodo = ({ de, ate }: Periodo, hoje?: string) => {
+  const fim = fimDoMes(primeiroDiaDoMes(ate));
+  return between(lancamento.data, primeiroDiaDoMes(de), hoje && hoje < fim ? hoje : fim);
+};
 
 function mesesDo({ de, ate }: Periodo): string[] {
   const meses: string[] = [];
@@ -49,9 +55,9 @@ export interface ReceitasEDespesasDoMes {
   despesas: number;
 }
 
-/** Só lançamentos efetivados. Transferências não contam, salvo o pagamento de fatura no caixa. */
+/** Só lançamentos efetivados até hoje. Transferências não contam, salvo o pagamento de fatura no caixa. */
 export async function receitasEDespesasPorMes(
-  { tx, usuarioId }: Escopo,
+  { tx, usuarioId, hoje }: Escopo,
   { regime, ...periodo }: Periodo & { regime: Regime },
 ): Promise<ReceitasEDespesasDoMes[]> {
   const receitaOuDespesa = inArray(lancamento.tipo, ['receita', 'despesa']);
@@ -74,7 +80,7 @@ export async function receitasEDespesasPorMes(
       and(
         eq(lancamento.usuarioId, usuarioId),
         eq(lancamento.efetivado, true),
-        noPeriodo(periodo),
+        noPeriodo(periodo, hoje),
         regime === 'competencia'
           ? receitaOuDespesa
           : and(
@@ -98,10 +104,10 @@ export interface GastoDaCategoria {
 }
 
 /**
- * Despesas efetivadas por competência, líquidas de estornos. Categoria em que os estornos
+ * Despesas efetivadas até hoje, por competência, líquidas de estornos. Categoria em que os estornos
  * do período superam os gastos fica de fora: não há gasto a repartir.
  */
-export async function gastosPorCategoria({ tx, usuarioId }: Escopo, periodo: Periodo): Promise<GastoDaCategoria[]> {
+export async function gastosPorCategoria({ tx, usuarioId, hoje }: Escopo, periodo: Periodo): Promise<GastoDaCategoria[]> {
   const linhas = await tx
     .select({
       categoriaId: categoria.id,
@@ -111,7 +117,7 @@ export async function gastosPorCategoria({ tx, usuarioId }: Escopo, periodo: Per
     })
     .from(lancamento)
     .innerJoin(categoria, eq(categoria.id, lancamento.categoriaId))
-    .where(and(eq(lancamento.usuarioId, usuarioId), eq(lancamento.tipo, 'despesa'), eq(lancamento.efetivado, true), noPeriodo(periodo)))
+    .where(and(eq(lancamento.usuarioId, usuarioId), eq(lancamento.tipo, 'despesa'), eq(lancamento.efetivado, true), noPeriodo(periodo, hoje)))
     .groupBy(categoria.id)
     .having(sql`sum(${lancamento.valor}) < 0`)
     .orderBy(sql`sum(${lancamento.valor})`, asc(categoria.nome));
@@ -124,9 +130,9 @@ export interface PatrimonioDoMes {
   /** Contas do dia a dia. */
   contas: number;
   investimentos: number;
-  /** O que se deve nos cartões: compras e parcelas com data até o fim do mês, menos pagamentos e estornos. */
+  /** O que se deve nos cartões no fim do mês: compras até essa data, cada parcelamento inteiro desde a compra, menos pagamentos e estornos. */
   cartoes: number;
-  /** Parcelas de dívidas ainda não pagas no fim do mês. */
+  /** Saldo devedor das dívidas no fim do mês, pelas regras da tela de dívidas. */
   dividas: number;
   patrimonioLiquido: number;
 }
@@ -142,51 +148,74 @@ export async function evolucaoPatrimonial({ tx, usuarioId, hoje }: Escopo, perio
   // O que aconteceu antes do período entra no primeiro mês e forma a posição inicial.
   const mesNoPeriodo = (data: AnyColumn | SQL) =>
     sql<string>`to_char(greatest(${data}, ${primeiroDiaDoMes(periodo.de)}::date), 'YYYY-MM')`;
-  // Cadastrada à noite no Brasil, a dívida já tem a data de amanhã em UTC.
-  const cadastro = sql`least(${divida.criadaEm}::date, ${hoje}::date)`;
-  const parcelaDeDivida = sql`${lancamento.tipo} = 'despesa' and ${lancamento.dividaId} is not null`;
+  // Parcelamento no cartão é dívida inteira desde a compra, como no limite usado.
+  const dataDaCompra = tx
+    .select({ data: sql`min(${compra.data})` })
+    .from(compra)
+    .where(and(eq(compra.usuarioId, lancamento.usuarioId), eq(compra.parcelamentoId, lancamento.parcelamentoId)));
+  const dataNoPatrimonio = sql`case when ${conta.tipo} = 'cartao_credito' and ${lancamento.parcelamentoId} is not null
+    then (${dataDaCompra}) else ${lancamento.data} end`;
 
   const movimentos = await tx
     .select({
-      mes: mesNoPeriodo(lancamento.data),
+      mes: mesNoPeriodo(dataNoPatrimonio),
       contas: somaSe(lancamento.valor, inArray(conta.tipo, TIPOS_DO_DIA_A_DIA)),
       investimentos: somaSe(lancamento.valor, eq(conta.tipo, 'investimento')),
       cartoes: somaSe(sql`-${lancamento.valor}`, eq(conta.tipo, 'cartao_credito')),
-      dividasPagas: somaSe(sql`-${lancamento.valor}`, sql`${parcelaDeDivida} and ${lancamento.data} >= ${cadastro}`),
     })
     .from(lancamento)
     .innerJoin(conta, eq(conta.id, lancamento.contaId))
-    .leftJoin(divida, eq(divida.id, lancamento.dividaId))
-    .where(and(eq(lancamento.usuarioId, usuarioId), eq(lancamento.efetivado, true), lte(lancamento.data, corte)))
+    .where(and(eq(lancamento.usuarioId, usuarioId), eq(lancamento.efetivado, true), sql`${dataNoPatrimonio} <= ${corte}`))
     // Pela posição: o mês leva um parâmetro, e o Postgres não iguala dois parâmetros.
     .groupBy(sql`1`);
 
-  const contraidas = await tx
-    .select({ mes: mesNoPeriodo(cadastro), valor: sql<number>`-sum(${lancamento.valor})`.mapWith(Number) })
+  const dividas = await tx
+    .select({
+      id: divida.id,
+      // Cadastrada à noite no Brasil, a dívida já tem a data de amanhã em UTC.
+      cadastro: sql<string>`least(${divida.criadaEm}::date, ${hoje}::date)::text`,
+      valorOriginal: divida.valorOriginal,
+      pagoAntesDoCadastro: divida.pagoAntesDoCadastro,
+      saldoInformado: divida.saldoInformado,
+      saldoInformadoEm: divida.saldoInformadoEm,
+      quitadaEm: divida.quitadaEm,
+    })
     .from(divida)
-    .innerJoin(lancamento, eq(lancamento.dividaId, divida.id))
-    .where(
-      and(
-        eq(divida.usuarioId, usuarioId),
-        sql`${parcelaDeDivida} and ${cadastro} <= ${corte}`,
-        // Pagas antes do cadastro nunca foram dívida no app.
-        sql`not (${lancamento.efetivado} and ${lancamento.data} < ${cadastro})`,
-      ),
-    )
-    .groupBy(sql`1`);
+    .where(eq(divida.usuarioId, usuarioId));
+  const ligados = await tx
+    .select({ dividaId: lancamento.dividaId, data: lancamento.data, valor: lancamento.valor, efetivado: lancamento.efetivado, parcela: lancamento.parcela })
+    .from(lancamento)
+    .where(and(eq(lancamento.usuarioId, usuarioId), eq(lancamento.tipo, 'despesa'), isNotNull(lancamento.dividaId)));
+
+  /** O saldo devedor da tela de dívidas, com o que se sabia no dia. */
+  const devidoEm = (dia: string) =>
+    dividas.reduce((total, d) => {
+      if (dia < d.cadastro) return total;
+      const parcelas = ligados
+        // Parcela do cronograma existe desde o cadastro; pagamento avulso, só a partir da data dele.
+        .filter((l) => l.dividaId === d.id && (l.parcela !== null || !l.efetivado || l.data <= dia))
+        .map((l) => ({ data: l.data, valor: -l.valor, paga: l.efetivado && l.data <= dia }));
+      const { saldoDevedor } = resumirDivida({
+        valorOriginal: d.valorOriginal,
+        pagoAntesDoCadastro: d.pagoAntesDoCadastro,
+        parcelas,
+        saldoInformado: d.saldoInformado !== null && d.saldoInformadoEm && d.saldoInformadoEm <= dia ? { valor: d.saldoInformado, data: d.saldoInformadoEm } : null,
+        quitadaEm: d.quitadaEm && d.quitadaEm <= dia ? d.quitadaEm : null,
+      });
+      return total + saldoDevedor;
+    }, 0);
 
   const movimentosPorMes = new Map(movimentos.map((m) => [m.mes, m]));
-  const contraidasPorMes = new Map(contraidas.map((c) => [c.mes, c.valor]));
   let contas = 0;
   let investimentos = 0;
   let cartoes = 0;
-  let dividas = 0;
   return mesesDo(periodo).map((mes) => {
     const m = movimentosPorMes.get(mes);
     contas += m?.contas ?? 0;
     investimentos += m?.investimentos ?? 0;
     cartoes += m?.cartoes ?? 0;
-    dividas += (contraidasPorMes.get(mes) ?? 0) - (m?.dividasPagas ?? 0);
+    const fimDoMesNoPeriodo = fimDoMes(primeiroDiaDoMes(mes));
+    const dividas = devidoEm(fimDoMesNoPeriodo < corte ? fimDoMesNoPeriodo : corte);
     return { mes, contas, investimentos, cartoes, dividas, patrimonioLiquido: contas + investimentos - cartoes - dividas };
   });
 }
@@ -199,8 +228,8 @@ export interface FixosEVariaveisDoMes {
   avulsas: number;
 }
 
-/** Despesas efetivadas por competência: as três somam a despesa do mês em receitasEDespesasPorMes. */
-export async function fixosEVariaveis({ tx, usuarioId }: Escopo, periodo: Periodo): Promise<FixosEVariaveisDoMes[]> {
+/** Despesas efetivadas até hoje, por competência: as três somam a despesa do mês em receitasEDespesasPorMes. */
+export async function fixosEVariaveis({ tx, usuarioId, hoje }: Escopo, periodo: Periodo): Promise<FixosEVariaveisDoMes[]> {
   const recorrente = sql`(coalesce(${original.recorrenciaId}, ${lancamento.recorrenciaId}) is not null)`;
   const parcelada = sql`(coalesce(${original.parcelamentoId}, ${lancamento.parcelamentoId}) is not null)`;
   const valor = sql`-${lancamento.valor}`;
@@ -214,7 +243,7 @@ export async function fixosEVariaveis({ tx, usuarioId }: Escopo, periodo: Period
     })
     .from(lancamento)
     .leftJoin(original, eq(original.id, lancamento.estornoDeId))
-    .where(and(eq(lancamento.usuarioId, usuarioId), eq(lancamento.tipo, 'despesa'), eq(lancamento.efetivado, true), noPeriodo(periodo)))
+    .where(and(eq(lancamento.usuarioId, usuarioId), eq(lancamento.tipo, 'despesa'), eq(lancamento.efetivado, true), noPeriodo(periodo, hoje)))
     .groupBy(mes);
   return umPorMes(periodo, linhas, { recorrentes: 0, parceladas: 0, avulsas: 0 });
 }

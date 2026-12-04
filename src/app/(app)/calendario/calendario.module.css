@@ -84,10 +84,8 @@ a.evento:hover {
 
 .descricao {
   grid-area: descricao;
-  overflow: hidden;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .efetivado .descricao {
@@ -227,6 +225,14 @@ a.evento:hover {
 
   .evento > :first-child {
     margin-top: 0.35em;
+  }
+
+  /* Na grade estreita, até duas linhas; o resto fica no lançamento. */
+  .descricao {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
   }
 
   .valorDoEvento {

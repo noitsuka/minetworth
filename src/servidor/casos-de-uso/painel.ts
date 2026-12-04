@@ -3,12 +3,16 @@ import { and, asc, eq, gte, inArray, lt, lte, sql } from 'drizzle-orm';
 import { ehContaDoDiaADia } from '@/dominio/contas';
 import { adicionarDias, adicionarMeses, diasNoMes, fimDoMes, mesDaData, primeiroDiaDoMes, separarData } from '@/dominio/datas';
 import { livreParaGastar } from '@/dominio/planejamento';
-import { type Projecao, projetarSaldo } from '@/dominio/projecao';
-import { categoria, lancamento, meta, movimentoDeMeta } from '../banco/esquema';
+import { type PassoDaProjecao, type Projecao, projetarSaldo } from '@/dominio/projecao';
+import { categoria, lancamento } from '../banco/esquema';
 import type { Escopo } from '../banco/transacao';
 import { type ResumoDeFatura, listarFaturas } from './cartoes';
 import type { ContaComSaldo } from './contas';
+import { totalReservado } from './metas';
 import { dadosDaProjecao } from './projecao';
+
+/** Quantos dias à frente a lista de vencimentos do painel olha. */
+export const DIAS_DOS_PROXIMOS = 10;
 
 export interface PontoDoSaldo {
   data: string;
@@ -38,25 +42,23 @@ export interface Painel {
   /** Só no mês atual. */
   livreParaGastar: number | null;
   projecao: Projecao | null;
+  /**
+   * Só no mês atual: o que vence ou entra nos próximos dias, inclusive atrasados. Pode
+   * passar do fim do mês; o livre para gastar continua calculado até o fim dele.
+   */
+  proximos: PassoDaProjecao[] | null;
   saldoDiario: PontoDoSaldo[];
   receitas: { recebidas: number; previstas: number };
+  /**
+   * pagas: despesas efetivadas pela data da compra; no mês atual, só até hoje, porque as
+   * parcelas do cartão já nascem efetivadas com a data de cada mês. pendentes: contas a
+   * pagar fora das faturas (compras e cobranças no cartão chegam pela fatura).
+   */
   despesas: { pagas: number; pendentes: number };
   /** Gasto até o mesmo dia no mês anterior, para comparação. Só no mês atual. */
   gastoNoMesmoPontoDoMesAnterior: number | null;
   categorias: GastoPorCategoria[];
   faturas: FaturaDoPainel[];
-}
-
-async function reservadoEmMetas({ tx, usuarioId }: Escopo): Promise<number> {
-  const acumulados = tx
-    .select({ total: sql<number>`greatest(sum(${movimentoDeMeta.valor}), 0)`.as('total') })
-    .from(movimentoDeMeta)
-    .innerJoin(meta, eq(meta.id, movimentoDeMeta.metaId))
-    .where(and(eq(movimentoDeMeta.usuarioId, usuarioId), eq(meta.situacao, 'ativa')))
-    .groupBy(meta.id)
-    .as('acumulados');
-  const [linha] = await tx.select({ total: sql<number>`coalesce(sum(${acumulados.total}), 0)`.mapWith(Number) }).from(acumulados);
-  return linha?.total ?? 0;
 }
 
 /**
@@ -96,12 +98,13 @@ async function totaisDoMes({ tx, usuarioId }: Escopo, de: string, ate: string) {
     .select({
       recebidas: sql<number>`coalesce(sum(${lancamento.valor}) filter (where ${lancamento.tipo} = 'receita' and ${lancamento.efetivado}), 0)`.mapWith(Number),
       previstas: sql<number>`coalesce(sum(${lancamento.valor}) filter (where ${lancamento.tipo} = 'receita' and not ${lancamento.efetivado}), 0)`.mapWith(Number),
-      pagas: sql<number>`coalesce(-sum(${lancamento.valor}) filter (where ${lancamento.tipo} = 'despesa' and ${lancamento.efetivado}), 0)`.mapWith(Number),
-      pendentes: sql<number>`coalesce(-sum(${lancamento.valor}) filter (where ${lancamento.tipo} = 'despesa' and not ${lancamento.efetivado}), 0)`.mapWith(Number),
+      pendentes: sql<number>`coalesce(-sum(${lancamento.valor}) filter (where ${lancamento.tipo} = 'despesa' and not ${lancamento.efetivado} and ${lancamento.fatura} is null), 0)`.mapWith(
+        Number,
+      ),
     })
     .from(lancamento)
     .where(and(eq(lancamento.usuarioId, usuarioId), gte(lancamento.data, de), lte(lancamento.data, ate)));
-  return linha ?? { recebidas: 0, previstas: 0, pagas: 0, pendentes: 0 };
+  return linha ?? { recebidas: 0, previstas: 0, pendentes: 0 };
 }
 
 async function gastoEfetivado({ tx, usuarioId }: Escopo, de: string, ate: string): Promise<number> {
@@ -155,9 +158,10 @@ export async function obterPainel(escopo: Escopo, mes: string): Promise<Painel> 
   const inicio = primeiroDiaDoMes(mes);
   const fim = fimDoMes(inicio);
 
-  const { entrada, contas } = await dadosDaProjecao(escopo, fim);
+  const fimDosProximos = adicionarDias(hoje, DIAS_DOS_PROXIMOS);
+  const { entrada, contas } = await dadosDaProjecao(escopo, momento === 'atual' && fimDosProximos > fim ? fimDosProximos : fim);
   const doDiaADia = contas.filter((c) => ehContaDoDiaADia(c.tipo)).map((c) => c.id);
-  const reservado = await reservadoEmMetas(escopo);
+  const reservado = await totalReservado(escopo);
 
   let projecao: Projecao | null = null;
   let saldoDiario: PontoDoSaldo[];
@@ -178,7 +182,8 @@ export async function obterPainel(escopo: Escopo, mes: string): Promise<Painel> 
     saldoDiario = [...realizado, ...previsto];
   }
 
-  const { recebidas, previstas, pagas, pendentes } = await totaisDoMes(escopo, inicio, fim);
+  const { recebidas, previstas, pendentes } = await totaisDoMes(escopo, inicio, fim);
+  const pagas = await gastoEfetivado(escopo, inicio, momento === 'atual' ? hoje : fim);
 
   let gastoNoMesmoPontoDoMesAnterior: number | null = null;
   if (momento === 'atual') {
@@ -204,6 +209,7 @@ export async function obterPainel(escopo: Escopo, mes: string): Promise<Painel> 
     reservado,
     livreParaGastar: momento === 'atual' && projecao ? livreParaGastar(projecao, reservado) : null,
     projecao,
+    proximos: momento === 'atual' ? projetarSaldo(entrada, fimDosProximos).passos : null,
     saldoDiario,
     receitas: { recebidas, previstas },
     despesas: { pagas, pendentes },

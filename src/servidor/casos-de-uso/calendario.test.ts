@@ -146,6 +146,23 @@ describe('calendário do mês', () => {
     expect(eventos.filter((e) => e.descricao === 'Pagamento da fatura de dezembro').map((e) => e.valor)).toEqual([-20000, -22000]);
   });
 
+  it('transferência que não passa pelas contas do dia a dia não aparece', async () => {
+    const { como, cartaoId } = await cenario();
+    const investimento = (nome: string) => como('2026-11-01', (e) => criarConta(e, { nome, tipo: 'investimento', cor: 'oliva', saldoInicial: 1000000 }));
+    const cdb = await investimento('CDB');
+    const tesouro = await investimento('Tesouro');
+    await como('2026-12-05', (e) =>
+      registrarTransferencia(e, { origemId: cdb, destinoId: tesouro, valor: 500000, data: '2026-12-05', descricao: 'Realocar', efetivado: true, fatura: null }),
+    );
+    await como('2026-12-09', (e) => pagarFatura(e, { cartaoId, fatura: '2026-12-01', contaId: tesouro, valor: 2000, data: '2026-12-09' }));
+
+    const eventos = await como('2026-12-15', (e) => eventosDoMes(e, '2026-12'));
+    expect(eventos.find((e) => e.descricao === 'Realocar')).toBeUndefined();
+    // Só o pagamento feito pela corrente; o que saiu do Tesouro abate a fatura, que segue no vencimento.
+    expect(eventos.filter((e) => e.descricao === 'Pagamento da fatura de dezembro').map((e) => e.valor)).toEqual([-20000]);
+    expect(eventos.find((e) => e.tipo === 'fatura')).toMatchObject({ valor: -(30000 + 12000 - 20000 - 2000) });
+  });
+
   it('mês sem nada e lançamentos de outro usuário não aparecem', async () => {
     const { como } = await cenario();
     expect(await como('2026-12-15', (e) => eventosDoMes(e, '2026-10'))).toEqual([]);

@@ -51,10 +51,11 @@
   }
 }
 
+/* Os rótulos são absolutos e não alargam a coluna: a largura cobre até "R$ 12,5 mil". */
 .eixoY {
   position: relative;
   grid-row: 1;
-  min-width: 4.5ch;
+  min-width: 8ch;
   font-size: var(--tamanho-legenda);
   color: var(--texto-terciario);
   font-variant-numeric: tabular-nums;
@@ -103,10 +104,12 @@
   opacity: 0.6;
 }
 
+/* A linha da grade fica na altura do plano; sem isso, o SVG cresce pela proporção do viewBox no celular. */
 .colunas {
   position: relative;
   display: grid;
   grid-template-columns: repeat(var(--meses), minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
   height: 100%;
 }
 
@@ -196,9 +199,18 @@
   translate: calc(-100% + 8px) 10px;
 }
 
+.rotuloFinal[data-lado='esquerda'] {
+  translate: calc(-100% - 12px) -50%;
+}
+
 .barraHorizontal {
   width: 100%;
   height: 8px;
+}
+
+/* Item da grade do gráfico: sem o mínimo zero, a tabela aberta estica o cartão no celular. */
+.detalhes {
+  min-width: 0;
 }
 
 .detalhes summary {
@@ -207,6 +219,12 @@
   font-weight: 650;
   color: var(--texto-secundario);
   cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  .detalhes summary {
+    line-height: var(--alvo-minimo);
+  }
 }
 
 .detalhes[open] summary {
@@ -237,7 +255,11 @@
   font-weight: 650;
 }
 
+/* O mês fica à vista quando a tabela rola para o lado. */
 .tabela th:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--superficie);
   text-align: left;
 }
 

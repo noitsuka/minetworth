@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { marcasDoEixo, rotuloCompacto } from '@/componentes/graficos/escala';
 import { Valor, textoDoValor } from '@/componentes/valor';
 import { formatarMes } from '@/dominio/datas';
-import { ALTURA_DO_PLANO, caminhoDaBarra, larguraDaColuna, segmentosDaColuna } from './geometria';
+import { ALTURA_DO_PLANO, caminhoDaBarra, ladoDoRotuloFinal, larguraDaColuna, segmentosDaColuna } from './geometria';
 import estilos from './graficos.module.css';
 
 export interface SerieMensal {
@@ -156,7 +156,7 @@ export function GraficoDeLinha({ rotulo, meses, valores, oculto }: { rotulo: str
             <span key={mes} className={estilos.ponto} style={posicao(i)} title={oculto ? formatarMes(mes) : `${formatarMes(mes)}: ${textoDoValor(valores[i]!)}`} />
           ))}
           {!oculto && (
-            <span className={estilos.rotuloFinal} style={posicao(ultimo)} data-lado={y(valores[ultimo]!) < 25 ? 'abaixo' : 'acima'}>
+            <span className={estilos.rotuloFinal} style={posicao(ultimo)} data-lado={ladoDoRotuloFinal(valores, y)}>
               {textoDoValor(valores[ultimo]!)}
             </span>
           )}
@@ -193,7 +193,8 @@ export function TabelaPorMes({
   linhas: { mes: string; valores: number[] }[];
   oculto: boolean;
   mesAtual: string;
-  notaDoMesAtual?: string;
+  /** null: o mês atual já vem completo, como a fatura com as cobranças previstas. */
+  notaDoMesAtual?: string | null;
 }) {
   return (
     // Rola na horizontal no celular; o foco pelo teclado deixa rolar sem mouse.
@@ -215,7 +216,7 @@ export function TabelaPorMes({
             <tr key={mes}>
               <th scope="row">
                 {formatarMes(mes)}
-                {mes === mesAtual && ` (${notaDoMesAtual})`}
+                {mes === mesAtual && notaDoMesAtual && ` (${notaDoMesAtual})`}
               </th>
               {colunas.map((c, i) => (
                 <td key={`${i}-${c.nome}`}>
