@@ -4,7 +4,7 @@
  * Contrastes conferidos para WCAG AA: texto ≥ 4,5:1 sobre a superfície; bordas de
  * controles e cores de gráfico ≥ 3:1.
  *
- * Cores de série (--entrada e --cat-*): no escuro ficam entre L 0,58 e 0,69 em OKLCH, para
+ * Cores de série (--entrada e --cat-*): no escuro ficam entre L 0,57 e 0,69 em OKLCH, para
  * não brilharem sobre o fundo. As 10 cores de categoria são escolhidas pela pessoa e sempre
  * aparecem com o nome ao lado. Nos relatórios, o que não é categoria usa neutros: despesas
  * em --borda-controle ao lado de receitas em --entrada (o cinza reprova de propósito no piso
