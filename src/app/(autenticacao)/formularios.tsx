@@ -39,8 +39,8 @@ export function FormularioDeEntrada({ para }: { para?: string }) {
         <CaixaDeMarcacao rotulo="Manter conectado" name="lembrar" defaultChecked={estado?.lembrar ?? true} />
         <Link href="/recuperar-senha">Esqueci a senha</Link>
       </div>
-      <Botao type="submit" largo disabled={pendente}>
-        {pendente ? 'Entrando…' : 'Entrar'}
+      <Botao type="submit" largo pendente={pendente} rotuloPendente="Entrando…">
+        Entrar
       </Botao>
     </form>
   );
@@ -89,12 +89,21 @@ export function FormularioDeCadastro() {
         erro={estado?.campos?.termos}
         rotulo={
           <>
-            Li e aceito os <Link href="/termos">termos de uso</Link> e a <Link href="/privacidade">política de privacidade</Link>.
+            {/* Em nova aba: na mesma, a volta apagaria o que já foi digitado. */}
+            Li e aceito os{' '}
+            <Link href="/termos" target="_blank">
+              termos de uso<span className="so-leitor"> (abre em nova aba)</span>
+            </Link>{' '}
+            e a{' '}
+            <Link href="/privacidade" target="_blank">
+              política de privacidade<span className="so-leitor"> (abre em nova aba)</span>
+            </Link>
+            .
           </>
         }
       />
-      <Botao type="submit" largo disabled={pendente}>
-        {pendente ? 'Criando conta…' : 'Criar conta'}
+      <Botao type="submit" largo pendente={pendente} rotuloPendente="Criando conta…">
+        Criar conta
       </Botao>
     </form>
   );
@@ -118,8 +127,8 @@ export function FormularioDeRecuperacao() {
         </Aviso>
       )}
       <CampoTexto rotulo="E-mail da conta" name="email" type="email" autoComplete="email" defaultValue={estado?.email} erro={estado?.campos?.email} autoFocus />
-      <Botao type="submit" largo disabled={pendente}>
-        {pendente ? 'Enviando…' : 'Enviar link'}
+      <Botao type="submit" largo pendente={pendente} rotuloPendente="Enviando…">
+        Enviar link
       </Botao>
     </form>
   );
@@ -138,8 +147,8 @@ export function FormularioDeNovaSenha({ token }: { token: string }) {
       <input type="hidden" name="token" value={token} />
       <CampoTexto rotulo="Nova senha" name="senha" type="password" autoComplete="new-password" minLength={10} maxLength={128} erro={estado?.campos?.senha} autoFocus />
       <CampoTexto rotulo="Repita a nova senha" name="confirmacao" type="password" autoComplete="new-password" erro={estado?.campos?.confirmacao} />
-      <Botao type="submit" largo disabled={pendente}>
-        {pendente ? 'Salvando…' : 'Salvar nova senha'}
+      <Botao type="submit" largo pendente={pendente} rotuloPendente="Salvando…">
+        Salvar nova senha
       </Botao>
     </form>
   );
@@ -166,8 +175,8 @@ export function FormularioDeVerificacao({ para }: { para?: string }) {
         ajuda="Os 6 números do app autenticador. Sem o celular, use um código de recuperação."
         autoFocus
       />
-      <Botao type="submit" largo disabled={pendente}>
-        {pendente ? 'Verificando…' : 'Verificar'}
+      <Botao type="submit" largo pendente={pendente} rotuloPendente="Verificando…">
+        Verificar
       </Botao>
     </form>
   );

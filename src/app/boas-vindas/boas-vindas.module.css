@@ -7,13 +7,12 @@
   padding: var(--espaco-8) var(--espaco-4) var(--espaco-12);
 }
 
-.marca {
+.topo {
+  width: min(100%, 560px);
   display: flex;
   align-items: center;
-  gap: var(--espaco-2);
-  font-size: 1.125rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  justify-content: space-between;
+  gap: var(--espaco-3);
 }
 
 .cartao {
@@ -24,7 +23,7 @@
   background: var(--superficie);
   border: 1px solid var(--borda);
   border-radius: var(--raio-grande);
-  box-shadow: var(--sombra-media);
+  box-shadow: var(--sombra-baixa);
 }
 
 @media (max-width: 480px) {
@@ -48,6 +47,12 @@
 .cartao header p {
   margin-top: var(--espaco-1);
   color: var(--texto-secundario);
+}
+
+/* "Olá, Ana." vem acima da pergunta do passo, fora do h1. */
+.cartao header .saudacao {
+  margin: 0 0 var(--espaco-1);
+  font-weight: 650;
 }
 
 .formulario {
@@ -95,6 +100,20 @@
   font-weight: 650;
 }
 
+/* Como numa tabela: "Valor" e "Dia" aparecem só na primeira linha; nas outras, ficam para o leitor de tela. */
+.linhaDaConta + .linhaDaConta label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.linhaDaConta + .linhaDaConta legend {
+  padding-top: 0;
+}
+
 @media (max-width: 480px) {
   .linhaDaConta {
     grid-template-columns: 1fr 5rem;
@@ -109,18 +128,38 @@
 
 .rodape {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--espaco-3);
   margin-top: var(--espaco-2);
 }
 
+/* Voltar fica à esquerda; pular e continuar, juntos à direita, também quando descem de linha. */
+.avancar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--espaco-2) var(--espaco-4);
+  margin-left: auto;
+}
+
+.voltar,
 .pular {
   display: inline-flex;
   align-items: center;
   min-height: var(--alvo-minimo);
   font-weight: 650;
   color: var(--texto-secundario);
+}
+
+.voltar {
+  gap: var(--espaco-1);
+  text-decoration: none;
+}
+
+.voltar:hover {
+  color: var(--texto);
 }
 
 .jaCadastrado h2 {

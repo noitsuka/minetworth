@@ -19,7 +19,7 @@ export function ArquivarOuExcluir({ id, arquivada, cartao }: { id: string; arqui
       <form ref={formulario} action={alternar} className={estilos.arquivar}>
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="arquivada" value={String(!arquivada)} />
-        <Botao type="submit" variante="secundario" pequeno disabled={pendente}>
+        <Botao type="submit" variante="secundario" pequeno pendente={pendente} rotuloPendente={arquivada ? 'Reativando…' : 'Arquivando…'}>
           {arquivada ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />}
           {arquivada ? `Reativar ${nome}` : `Arquivar ${nome}`}
         </Botao>

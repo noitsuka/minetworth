@@ -2,8 +2,12 @@
   position: fixed;
   z-index: 30;
   left: 50%;
-  bottom: calc(88px + env(safe-area-inset-bottom));
+  /* Acima da barra inferior do celular, com o mesmo respiro das outras distâncias. */
+  bottom: calc(var(--altura-da-barra-inferior) + var(--espaco-6) + env(safe-area-inset-bottom));
   translate: -50% 0;
+  /* Sem isto a largura para na metade da tela (o left de 50%) e a frase quebra no celular. */
+  width: max-content;
+  max-width: calc(100vw - var(--espaco-8));
   pointer-events: none;
 }
 
@@ -13,26 +17,39 @@
   }
 }
 
+/* Entra subindo e sai descendo um pouco, mais rápido do que entrou. O próprio aviso recebe o
+   ponteiro, para pausar o tempo; o resto da região deixa os cliques passarem. */
 .aviso {
   display: flex;
   align-items: center;
   gap: var(--espaco-2);
   padding: var(--espaco-3) var(--espaco-4);
+  border: 1px solid transparent;
   border-radius: var(--raio);
   background: var(--texto);
   color: var(--superficie);
   font-weight: 650;
   box-shadow: var(--sombra-alta);
+  pointer-events: auto;
   transition:
-    opacity var(--duracao-longa) var(--curva),
-    transform var(--duracao-longa) var(--curva);
+    opacity var(--duracao-media) var(--curva),
+    translate var(--duracao-media) var(--curva),
+    display var(--duracao-media) allow-discrete;
 
   @starting-style {
     opacity: 0;
-    transform: translateY(12px);
+    translate: 0 var(--deslocamento);
   }
 }
 
-.aviso .lucide {
+.aviso[hidden] {
+  display: none;
+  opacity: 0;
+  translate: 0 var(--deslocamento-curto);
+  transition-duration: var(--duracao-curta);
+  transition-timing-function: var(--curva-saida);
+}
+
+.aviso :global(.lucide) {
   color: var(--marca-suave);
 }

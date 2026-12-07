@@ -3,6 +3,18 @@
   white-space: nowrap;
 }
 
+/* Duas classes: vence a regra global .valor, que pede algarismos tabulares. */
+.valor.destaque {
+  font-variant-numeric: proportional-nums;
+}
+
+.moeda {
+  font-size: 0.55em;
+  font-weight: 650;
+  letter-spacing: 0;
+  color: var(--texto-secundario);
+}
+
 .entrada {
   color: var(--entrada);
 }

@@ -1,14 +1,16 @@
-import { CalendarClock, Eye, EyeOff, Wallet } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarClock, ChartBar, Check, Eye, EyeOff, Wallet } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import type { CSSProperties } from 'react';
 import { BarraDeProgresso, Etiqueta, NavegadorDeMes, PontoDeCor, Secao, Vazio } from '@/componentes/basicos';
-import { Botao, LinkDeBotao } from '@/componentes/botao';
+import { Botao } from '@/componentes/botao';
 import { GraficoDeSaldo } from '@/componentes/graficos/grafico-de-saldo';
+import plano from '@/componentes/graficos/plano.module.css';
+import { Linha, Lista } from '@/componentes/lista';
 import { Valor, textoDoValor } from '@/componentes/valor';
 import { ehContaDoDiaADia } from '@/dominio/contas';
-import { ehMesValido, fimDoMes, formatarData, formatarMes, mesDaData, primeiroDiaDoMes } from '@/dominio/datas';
+import { adicionarMeses, diferencaEmDias, ehMesValido, fimDoMes, formatarData, formatarMes, mesDaData, primeiroDiaDoMes } from '@/dominio/datas';
 import { formatarPercentual } from '@/dominio/dinheiro';
+import type { PassoDaProjecao } from '@/dominio/projecao';
 import { DIAS_DOS_PROXIMOS, obterPainel, type Painel } from '@/servidor/casos-de-uso/painel';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { alternarValoresOcultos } from '../acoes-da-sessao';
@@ -20,21 +22,55 @@ import estilos from './painel.module.css';
 
 export const metadata: Metadata = { title: 'Painel' };
 
-/** A conta que dá o número, com os mesmos valores: livre = saldo do dia mais apertado − reservado. */
-function explicacaoDoLivre(p: Painel, oculto: boolean, hoje: string): string {
-  const projecao = p.projecao!;
-  const fim = formatarData(fimDoMes(primeiroDiaDoMes(p.mes)), 'diaMes');
-  if (oculto) return `É o saldo do dia mais apertado até ${fim}${p.reservado > 0 ? ', menos o que está reservado em metas' : ''}.`;
-  const { data, saldo } = projecao.menorSaldo;
-  const dia = data === hoje ? 'hoje' : formatarData(data, 'diaMes');
-  const conta = `É o saldo do dia mais apertado até ${fim} (${dia}, ${textoDoValor(saldo)})${p.reservado > 0 ? ` menos ${textoDoValor(p.reservado)} reservados em metas` : ''}.`;
-  if ((p.livreParaGastar ?? 0) >= 0) {
-    return `${conta} Até lá entram ${textoDoValor(projecao.entradas)} e saem ${textoDoValor(projecao.saidas)}, entre contas e faturas.`;
-  }
-  if (projecao.primeiroDiaNegativo) {
-    return `${conta} As contas passam do que entra antes delas, e o saldo fica negativo em ${formatarData(projecao.primeiroDiaNegativo, 'diaMes')}.`;
-  }
-  return `${conta} O saldo não fica negativo, mas para pagar tudo será preciso usar parte da reserva.`;
+const capitalizar = (texto: string) => `${texto[0]!.toUpperCase()}${texto.slice(1)}`;
+
+/** A conta que dá o número, em linhas e com os mesmos valores: livre = saldo do dia mais apertado − reservado em metas. */
+function ContaDoLivre({ p, oculto, hoje }: { p: Painel; oculto: boolean; hoje: string }) {
+  const { menorSaldo, primeiroDiaNegativo } = p.projecao!;
+  const livre = p.livreParaGastar ?? 0;
+  return (
+    <>
+      <dl className={estilos.conta}>
+        <div>
+          <dt>
+            Saldo no dia mais apertado <span className={estilos.semQuebra}>({menorSaldo.data === hoje ? 'hoje' : formatarData(menorSaldo.data, 'diaMes')})</span>
+          </dt>
+          <dd>
+            <Valor centavos={menorSaldo.saldo} oculto={oculto} />
+          </dd>
+        </div>
+        {p.reservado > 0 && (
+          <>
+            <div>
+              <dt>Reservado em metas</dt>
+              <dd>
+                <Valor centavos={-p.reservado} oculto={oculto} />
+              </dd>
+            </div>
+            <div className={estilos.resultado}>
+              <dt>Livre para gastar</dt>
+              <dd>
+                <Valor centavos={livre} oculto={oculto} />
+              </dd>
+            </div>
+          </>
+        )}
+      </dl>
+      {livre < 0 && (
+        <p className={estilos.explicacao}>
+          {primeiroDiaNegativo
+            ? `As contas passam do que entra antes delas, e o saldo fica negativo em ${formatarData(primeiroDiaNegativo, 'diaMes')}.`
+            : 'O saldo não fica negativo, mas para pagar tudo será preciso usar parte da reserva.'}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** "hoje", "amanhã", "em 6 dias": o prazo pesa mais que a data no que vence em breve. */
+function prazo(data: string, hoje: string): string {
+  const dias = diferencaEmDias(hoje, data);
+  return dias <= 0 ? 'hoje' : dias === 1 ? 'amanhã' : `em ${dias} dias`;
 }
 
 export default async function PaginaDoPainel({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
@@ -49,7 +85,7 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
 
   const cabecalho = (
     <header className={estilos.cabecalho}>
-      <NavegadorDeMes mes={mes} mesAtual={mesAtual} caminho="/painel" titulo />
+      <NavegadorDeMes mes={mes} mesAtual={mesAtual} caminho="/painel" titulo secao="Painel" />
     </header>
   );
   // O rótulo muda com o estado; aria-pressed junto faria o leitor anunciar "Mostrar valores, pressionado".
@@ -67,11 +103,7 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
       <>
         {cabecalho}
         <Secao>
-          <Vazio
-            icone={Wallet}
-            titulo="Nenhuma conta cadastrada"
-            acao={<LinkDeBotao href="/contas/nova">Adicionar conta</LinkDeBotao>}
-          >
+          <Vazio icone={Wallet} titulo="Nenhuma conta cadastrada" nivel={2} link={{ href: '/contas/nova', rotulo: 'Adicionar conta' }}>
             Cadastre a conta onde seu dinheiro fica, com o saldo de hoje. A partir dela o painel mostra quanto está livre até o fim do mês.
           </Vazio>
         </Secao>
@@ -81,19 +113,28 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
 
   const proximos = p.proximos?.slice(0, 5) ?? [];
   const foraDaLista = (p.proximos?.length ?? 0) - proximos.length;
+  const aPagar = (p.proximos ?? []).reduce((total, passo) => (passo.valor < 0 ? total - passo.valor : total), 0);
   const contasDoDiaADia = p.contas.filter((c) => ehContaDoDiaADia(c.tipo));
-  const maiorCategoria = Math.max(...p.categorias.map((c) => c.total), 1);
   // Uma categoria só não vira "Outras": aparece pelo nome.
   const categoriasVisiveis = p.categorias.length > 7 ? p.categorias.slice(0, 6) : p.categorias;
   const outras = p.categorias.slice(categoriasVisiveis.length);
   const totalDasOutras = outras.reduce((total, c) => total + c.total, 0);
+  // "Outras" soma várias categorias e pode passar da maior: a escala vai até a maior das duas.
+  const escalaDasCategorias = Math.max(...categoriasVisiveis.map((c) => c.total), totalDasOutras, 1);
   const gastoTotal = p.despesas.pagas;
+  // Um bloco por cartão, com as faturas na ordem de vencimento: a primeira é a que pesa agora.
+  const faturasPorCartao = [...Map.groupBy(p.faturas, (f) => f.cartaoId)];
+  const nomeDoPasso = (passo: PassoDaProjecao) => {
+    const cartao = passo.tipo === 'fatura' && p.contas.find((c) => c.id === passo.cartaoId);
+    // O mês já está no prazo ao lado; sem ele o nome cabe numa linha.
+    return cartao ? `Fatura ${cartao.nome}` : passo.descricao;
+  };
   // Como em /contas: só a fatura que já fechou e ainda tem saldo pode ser paga.
   const pagarFatura = (cartaoId: string | undefined, fatura: string | undefined) => {
     const f = p.faturas.find((g) => g.cartaoId === cartaoId && g.fatura === fatura && (g.situacao === 'fechada' || g.situacao === 'vencida') && g.saldo > 0);
     return (
       f && (
-        <div className={estilos.acao}>
+        <div className={estilos.pagar}>
           <PagarFatura
             cartaoId={f.cartaoId}
             cartaoNome={f.cartaoNome}
@@ -111,9 +152,12 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
     p.gastoNoMesmoPontoDoMesAnterior && p.gastoNoMesmoPontoDoMesAnterior > 0
       ? gastoTotal / p.gastoNoMesmoPontoDoMesAnterior - 1
       : null;
+  // Pelo percentual escrito: abaixo de 0,5% a tela diz "0%", e a seta mentiria.
+  const sentido = comparacao === null || Math.round(Math.abs(comparacao) * 100) === 0 ? 0 : Math.sign(comparacao);
 
   return (
-    <>
+    // Na troca de mês, o gráfico do saldo esmaece enquanto o mês novo não chega.
+    <div className={plano.trocaDePeriodo}>
       {cabecalho}
       <div className={estilos.grade}>
         <Secao className={estilos.principal}>
@@ -124,9 +168,9 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
                 {alternarValores}
               </div>
               <p className={`${estilos.numero} ${p.livreParaGastar < 0 ? estilos.negativo : ''}`}>
-                <Valor centavos={p.livreParaGastar} oculto={oculto} />
+                <Valor centavos={p.livreParaGastar} oculto={oculto} destaque />
               </p>
-              <p className={estilos.explicacao}>{explicacaoDoLivre(p, oculto, contexto.hoje)}</p>
+              <ContaDoLivre p={p} oculto={oculto} hoje={contexto.hoje} />
             </>
           ) : (
             <>
@@ -137,7 +181,7 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
                 {alternarValores}
               </div>
               <p className={estilos.numero}>
-                <Valor centavos={p.saldoDiario.at(-1)?.saldo ?? 0} oculto={oculto} />
+                <Valor centavos={p.saldoDiario.at(-1)?.saldo ?? 0} oculto={oculto} destaque />
               </p>
               <p className={estilos.explicacao}>
                 {p.momento === 'passado'
@@ -151,6 +195,7 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
             hoje={p.momento === 'atual' ? contexto.hoje : undefined}
             oculto={oculto}
             rotulo={`Saldo das contas dia a dia em ${formatarMes(mes)}`}
+            legenda
             destaque={
               p.momento === 'atual' && p.projecao && !oculto
                 ? {
@@ -161,65 +206,79 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
                 : null
             }
           />
-          {p.saldoDiario.length > 0 && (
-            <ul className={estilos.legenda} aria-label="Legenda do gráfico">
-              {p.momento !== 'futuro' && <li className={estilos.legendaRealizado}>Realizado</li>}
-              {p.momento !== 'passado' && <li className={estilos.legendaPrevisto}>Previsto</li>}
-            </ul>
-          )}
         </Secao>
 
-        <Secao titulo="Vence em breve" link={{ href: '/calendario', rotulo: 'Calendário' }} className={estilos.lateral}>
+        <Secao
+          titulo="Vence em breve"
+          rotuloId="vence-em-breve"
+          descricao={
+            aPagar > 0 && (
+              <>
+                <strong className={estilos.totalAPagar}>
+                  <Valor centavos={aPagar} oculto={oculto} />
+                </strong>{' '}
+                a pagar em {DIAS_DOS_PROXIMOS} dias
+              </>
+            )
+          }
+          link={{ href: '/calendario', rotulo: 'Calendário' }}
+          className={estilos.lateral}
+        >
           {p.proximos === null ? (
-            <Vazio
-              icone={CalendarClock}
-              titulo="Os próximos vencimentos aparecem no mês atual"
-              acao={
-                <LinkDeBotao href="/painel" variante="secundario" pequeno>
-                  Ir para o mês atual
-                </LinkDeBotao>
-              }
-            />
+            <Vazio icone={CalendarClock} titulo="Os próximos vencimentos aparecem no mês atual" link={{ href: '/painel', rotulo: 'Ir para o mês atual' }} />
           ) : proximos.length === 0 ? (
             <Vazio icone={CalendarClock} titulo={`Nada vence nos próximos ${DIAS_DOS_PROXIMOS} dias`} />
           ) : (
             <ul className={estilos.proximos}>
-              {proximos.map((passo) => (
-                <li key={passo.id}>
-                  <div className={estilos.quando}>
-                    {passo.emAtraso ? <Etiqueta tom="alerta">Atrasada</Etiqueta> : <time dateTime={passo.data}>{formatarData(passo.data, 'diaMes')}</time>}
-                  </div>
-                  <div className={estilos.oQue}>
-                    <span>{passo.descricao}</span>
-                    {passo.certeza === 'previsto' && passo.tipo === 'fatura' && <small>inclui cobranças previstas</small>}
-                  </div>
-                  <Valor centavos={passo.valor} sinal="sempre" colorir oculto={oculto} />
-                  {passo.tipo === 'fatura' ? (
-                    pagarFatura(passo.cartaoId, passo.fatura)
-                  ) : (
-                    passo.certeza === 'previsto' && (
-                      <div className={estilos.acao}>
-                        <AcaoComErro acao={alternarEfetivado} campos={{ id: passo.id, efetivado: 'sim' }}>
-                          <Botao type="submit" variante="secundario" pequeno>
-                            {passo.valor > 0 ? 'Marcar como recebido' : 'Marcar como pago'}
-                            <span className="so-leitor">: {passo.descricao}</span>
-                          </Botao>
-                        </AcaoComErro>
-                      </div>
-                    )
-                  )}
-                </li>
-              ))}
+              {proximos.map((passo) => {
+                const pagar = passo.tipo === 'fatura' && pagarFatura(passo.cartaoId, passo.fatura);
+                const dias = diferencaEmDias(contexto.hoje, passo.data);
+                return (
+                  <li key={passo.id} className={pagar ? estilos.comPagar : undefined}>
+                    <p className={estilos.oQue}>{nomeDoPasso(passo)}</p>
+                    <p className={estilos.quando}>
+                      {passo.emAtraso ? (
+                        <Etiqueta tom="alerta">Atrasada</Etiqueta>
+                      ) : (
+                        <>
+                          <time dateTime={passo.data}>{formatarData(passo.data, 'diaMes')}</time>
+                          {' · '}
+                          <span className={dias <= 1 ? estilos.proximo : undefined}>{prazo(passo.data, contexto.hoje)}</span>
+                        </>
+                      )}
+                      {passo.certeza === 'previsto' && passo.tipo === 'fatura' && ' · inclui cobranças previstas'}
+                    </p>
+                    <Valor centavos={passo.valor} sinal="sempre" colorir oculto={oculto} className={estilos.valorDoPasso} />
+                    {pagar ||
+                      (passo.tipo !== 'fatura' && passo.certeza === 'previsto' && (
+                        <div className={estilos.marcar}>
+                          <AcaoComErro acao={alternarEfetivado} campos={{ id: passo.id, efetivado: 'sim' }}>
+                            <Botao
+                              type="submit"
+                              variante="secundario"
+                              pequeno
+                              icone
+                              aria-label={`Marcar ${passo.descricao} como ${passo.valor > 0 ? 'recebido' : 'pago'}`}
+                              title={passo.valor > 0 ? 'Marcar como recebido' : 'Marcar como pago'}
+                            >
+                              <Check aria-hidden />
+                            </Botao>
+                          </AcaoComErro>
+                        </div>
+                      ))}
+                  </li>
+                );
+              })}
             </ul>
           )}
           {foraDaLista > 0 && (
-            <p className={estilos.semDados}>
-              Mais {foraDaLista} nos próximos {DIAS_DOS_PROXIMOS} dias. Veja todos no calendário.
+            <p className={estilos.foraDaLista}>
+              Mais {foraDaLista} nos próximos {DIAS_DOS_PROXIMOS} dias, no calendário.
             </p>
           )}
         </Secao>
 
-        <Secao titulo={`${nomeDoMes[0]!.toUpperCase()}${nomeDoMes.slice(1)} em números`} className={estilos.numeros}>
+        <Secao titulo={`${capitalizar(nomeDoMes)} em números`} className={estilos.numeros}>
           <dl className={estilos.indicadores}>
             <div>
               <dt>Recebido</dt>
@@ -249,12 +308,15 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
             {comparacao !== null && (
               <div>
                 <dt>Comparado ao mês passado</dt>
-                <dd className={comparacao > 0 ? estilos.subiu : estilos.desceu}>
-                  {comparacao > 0 ? '+' : '−'}
+                {/* Seta e texto dizem o sentido; a cor só reforça. */}
+                <dd className={`${estilos.comparacao} ${sentido > 0 ? estilos.subiu : sentido < 0 ? estilos.desceu : ''}`}>
+                  {sentido > 0 && <ArrowUp aria-hidden />}
+                  {sentido < 0 && <ArrowDown aria-hidden />}
                   {formatarPercentual(Math.abs(comparacao))}
                 </dd>
                 <dd className={estilos.detalhe}>
-                  {oculto ? 'em gastos' : `${textoDoValor(p.gastoNoMesmoPontoDoMesAnterior ?? 0)} gastos até o mesmo dia`}
+                  {sentido > 0 ? 'a mais' : sentido < 0 ? 'a menos' : 'o mesmo'} que de 1º a {formatarData(adicionarMeses(contexto.hoje, -1), 'diaMes')}
+                  {!oculto && ` (${textoDoValor(p.gastoNoMesmoPontoDoMesAnterior ?? 0)})`}
                 </dd>
               </div>
             )}
@@ -263,12 +325,13 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
 
         <Secao
           titulo="Gastos por categoria"
+          rotuloId="gastos-por-categoria"
           descricao={p.momento === 'atual' ? 'Do dia 1º até hoje' : undefined}
           link={{ href: '/relatorios', rotulo: 'Relatórios' }}
           className={estilos.categorias}
         >
           {p.categorias.length === 0 ? (
-            <p className={estilos.semDados}>Nenhum gasto registrado neste mês.</p>
+            <Vazio icone={ChartBar} titulo={p.momento === 'futuro' ? `Nenhum gasto em ${nomeDoMes} ainda` : `Nenhum gasto registrado em ${nomeDoMes}`} />
           ) : (
             <ul className={estilos.listaDeCategorias}>
               {categoriasVisiveis.map((c) => (
@@ -278,22 +341,25 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
                     {c.nome}
                   </span>
                   <Valor centavos={c.total} oculto={oculto} />
-                  <span className={estilos.barra} style={{ '--largura': `${(c.total / maiorCategoria) * 100}%`, '--cor': `var(--cat-${c.cor})` } as CSSProperties} aria-hidden />
+                  {/* Com uma categoria só, a barra seria sempre cheia e não compararia nada. */}
+                  {p.categorias.length > 1 && (
+                    <div className={estilos.barra}>
+                      <BarraDeProgresso proporcao={c.total / escalaDasCategorias} />
+                    </div>
+                  )}
                 </li>
               ))}
               {outras.length > 0 && (
                 <li>
-                  {/* Ponto vazado e barra neutra: nenhuma cor de categoria real. */}
+                  {/* Ponto vazado: nenhuma cor de categoria real. */}
                   <span className={estilos.nomeDaCategoria}>
                     <span className={estilos.pontoDasOutras} aria-hidden />
                     Outras {outras.length} categorias
                   </span>
                   <Valor centavos={totalDasOutras} oculto={oculto} />
-                  <span
-                    className={estilos.barra}
-                    style={{ '--largura': `${Math.min(totalDasOutras / maiorCategoria, 1) * 100}%`, '--cor': 'var(--texto-terciario)' } as CSSProperties}
-                    aria-hidden
-                  />
+                  <div className={estilos.barra}>
+                    <BarraDeProgresso proporcao={totalDasOutras / escalaDasCategorias} />
+                  </div>
                 </li>
               )}
             </ul>
@@ -302,54 +368,76 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
 
         <Secao
           titulo="Contas e cartões"
+          rotuloId="contas-e-cartoes"
           descricao={p.momento === 'atual' ? undefined : 'Saldos e faturas de hoje'}
           link={{ href: '/contas', rotulo: 'Ver todas' }}
           className={estilos.contas}
         >
-          <ul className={estilos.listaDeContas}>
+          <Lista rotulo="Contas do dia a dia">
             {contasDoDiaADia.map((c) => (
-              <li key={c.id}>
-                <PontoDeCor cor={c.cor} />
-                <Link href={`/contas/${c.id}` as never}>{c.nome}</Link>
-                <Valor centavos={c.saldo} oculto={oculto} />
-              </li>
+              <Linha
+                key={c.id}
+                href={`/contas/${c.id}`}
+                inicio={<PontoDeCor cor={c.cor} />}
+                titulo={c.nome}
+                valor={<Valor centavos={c.saldo} oculto={oculto} className={c.saldo < 0 ? estilos.negativo : undefined} />}
+              />
             ))}
-            <li className={estilos.total}>
-              <span />
-              <span>Total nas contas</span>
-              <Valor centavos={p.saldoEmContas} oculto={oculto} />
-            </li>
-          </ul>
-          {p.faturas.length > 0 && (
-            <ul className={estilos.listaDeFaturas}>
-              {p.faturas.map((f, i) => (
-                <li key={`${f.cartaoId}-${f.fatura}`}>
-                  <div>
-                    <Link href={`/cartoes/${f.cartaoId}?fatura=${f.fatura}` as never}>{f.cartaoNome}</Link>
-                    <small>
-                      <EtiquetaDaFatura situacao={f.situacao} /> {quandoDaFatura(f, contexto.hoje)}
-                    </small>
-                  </div>
-                  <Valor centavos={f.saldo} oculto={oculto} />
-                  {p.faturas.findIndex((g) => g.cartaoId === f.cartaoId) === i && <LimiteUsado cartao={p.contas.find((c) => c.id === f.cartaoId)} />}
-                </li>
-              ))}
+          </Lista>
+          <p className={estilos.total}>
+            <span>Total nas contas</span>
+            <Valor centavos={p.saldoEmContas} oculto={oculto} className={p.saldoEmContas < 0 ? estilos.negativo : undefined} />
+          </p>
+          {faturasPorCartao.length > 0 && (
+            <ul className={estilos.cartoes} aria-label="Cartões de crédito">
+              {faturasPorCartao.map(([cartaoId, [primeira, ...seguintes]]) => {
+                const cartao = p.contas.find((c) => c.id === cartaoId);
+                return (
+                  primeira && (
+                    <li key={cartaoId} className={estilos.cartao}>
+                      <PontoDeCor cor={cartao?.cor ?? 'ardosia'} />
+                      <div className={estilos.sobreOCartao}>
+                        <Link href={`/cartoes/${cartaoId}?fatura=${primeira.fatura}` as never} className={estilos.alvo}>
+                          {primeira.cartaoNome}
+                        </Link>
+                        <p>
+                          <EtiquetaDaFatura situacao={primeira.situacao} /> {quandoDaFatura(primeira, contexto.hoje)}
+                        </p>
+                        {seguintes.map((f) => (
+                          <p key={f.fatura} className={estilos.seguinte}>
+                            {capitalizar(formatarMes(mesDaData(f.fatura), 'nomeDoMes'))}: <Valor centavos={f.saldo} oculto={oculto} />,{' '}
+                            {quandoDaFatura(f, contexto.hoje)}
+                          </p>
+                        ))}
+                      </div>
+                      <Valor centavos={primeira.saldo} oculto={oculto} className={estilos.valorDoCartao} />
+                      <LimiteUsado cartao={cartao} oculto={oculto} />
+                    </li>
+                  )
+                );
+              })}
             </ul>
           )}
         </Secao>
       </div>
-    </>
+    </div>
   );
 }
 
-/** Uma vez por cartão, na primeira fatura dele: a barra mede o limite do cartão inteiro, não a fatura. */
-function LimiteUsado({ cartao }: { cartao: Painel['contas'][number] | undefined }) {
+/** A barra mede o limite do cartão inteiro, não a fatura: quanto mais cheia, menos sobra para comprar. */
+function LimiteUsado({ cartao, oculto }: { cartao: Painel['contas'][number] | undefined; oculto: boolean }) {
   if (!cartao?.cartao) return null;
-  const usado = cartao.limiteUtilizado / Math.max(cartao.cartao.limite, 1);
+  const { limite } = cartao.cartao;
+  const usado = cartao.limiteUtilizado / Math.max(limite, 1);
   return (
     <div className={estilos.limite}>
-      <BarraDeProgresso proporcao={usado} rotulo={`Limite usado do ${cartao.nome}`} />
-      <small>{formatarPercentual(usado)} do limite do cartão usado</small>
+      <BarraDeProgresso
+        tom="consumo"
+        proporcao={usado}
+        rotulo={`Limite usado do ${cartao.nome}`}
+        texto={oculto ? undefined : `${textoDoValor(cartao.limiteUtilizado)} de ${textoDoValor(limite)}`}
+      />
+      <small>{formatarPercentual(usado)} do limite usado</small>
     </div>
   );
 }

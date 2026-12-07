@@ -10,12 +10,17 @@
   gap: var(--espaco-4);
 }
 
+/* À esquerda, o número, o mês e as categorias; à direita, o que vence e as contas, cada coluna no
+   próprio ritmo: "Contas e cartões" começa logo abaixo de "Vence em breve", e a sobra de altura vai
+   para a última linha, no pé da página, e não para um buraco entre duas seções. */
 @media (min-width: 1100px) {
   .grade {
     grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr;
     grid-template-areas:
       'principal lateral'
-      'numeros numeros'
+      'principal contas'
+      'numeros contas'
       'categorias contas';
     gap: var(--espaco-5);
     align-items: start;
@@ -70,7 +75,7 @@
 }
 
 .numero {
-  margin: var(--espaco-1) 0 var(--espaco-2);
+  margin: var(--espaco-1) 0 var(--espaco-3);
   font-size: var(--tamanho-destaque);
   font-weight: 800;
   line-height: 1.05;
@@ -81,106 +86,162 @@
   color: var(--alerta);
 }
 
+/* A conta do número, como num extrato: rótulo à esquerda, valor alinhado à direita, resultado sob um fio. */
+.conta {
+  display: grid;
+  max-width: 26rem;
+  margin-bottom: var(--espaco-6);
+  color: var(--texto-secundario);
+}
+
+.conta > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espaco-4);
+  padding-block: 2px;
+}
+
+.conta dd {
+  color: var(--texto);
+  font-weight: 650;
+}
+
+/* "(28 de dez)" quebra inteiro, nunca entre o dia e o mês. */
+.semQuebra {
+  white-space: nowrap;
+}
+
+.conta .resultado {
+  margin-top: var(--espaco-1);
+  padding-top: var(--espaco-2);
+  border-top: 1px solid var(--borda);
+  color: var(--texto);
+  font-weight: 700;
+}
+
+.resultado dd {
+  font-weight: 750;
+}
+
 .explicacao {
   max-width: 62ch;
   margin-bottom: var(--espaco-6);
   color: var(--texto-secundario);
 }
 
-.legenda {
-  display: flex;
-  gap: var(--espaco-5);
-  margin-top: var(--espaco-2);
-  padding: 0;
-  list-style: none;
-  font-size: var(--tamanho-pequeno);
-  color: var(--texto-secundario);
+.conta + .explicacao {
+  margin-top: calc(var(--espaco-3) - var(--espaco-6));
 }
 
-.legenda li {
-  display: flex;
-  align-items: center;
-  gap: var(--espaco-2);
-}
-
-.legenda li::before {
-  content: '';
-  width: 22px;
-  border-top: 2.5px solid var(--marca);
-}
-
-.legendaPrevisto::before {
-  border-top: 2px dashed var(--previsto) !important;
+/* Vence em breve: uma linha por conta, com o prazo embaixo do nome e a ação na ponta. A coluna da
+   ação tem sempre a largura do botão, para os valores ficarem alinhados com ou sem ele. */
+.totalAPagar {
+  color: var(--texto);
+  font-weight: 700;
 }
 
 .proximos {
+  --coluna-da-acao: 36px;
   list-style: none;
   padding: 0;
   display: grid;
+}
+
+@media (pointer: coarse) {
+  .proximos {
+    --coluna-da-acao: var(--alvo-minimo);
+  }
 }
 
 .proximos li {
   display: grid;
-  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto var(--coluna-da-acao);
   grid-template-areas:
-    'quando oque valor'
-    'quando acao acao';
-  align-items: baseline;
-  row-gap: var(--espaco-2);
+    'oque valor acao'
+    'quando quando acao';
+  align-items: center;
   column-gap: var(--espaco-3);
+  row-gap: 2px;
   padding: var(--espaco-3) 0;
-  border-bottom: 1px solid var(--borda);
 }
 
-.proximos li:last-child {
-  border-bottom: 0;
+.proximos li + li {
+  border-top: 1px solid var(--borda);
 }
 
-/* Sem ação, a segunda linha fica vazia e o espaçamento dela sobraria embaixo do item. */
-.proximos li:not(:has(> .acao)) {
-  row-gap: 0;
+/* "Pagar fatura" é outro fluxo, com texto: vai para a linha do prazo, alinhado à direita. */
+.proximos li.comPagar {
+  grid-template-areas:
+    'oque valor .'
+    'quando pagar pagar';
+  row-gap: var(--espaco-1);
+}
+
+/* Sem corte: duas faturas de cartões com nomes parecidos só se distinguem pelo nome inteiro. */
+.oQue {
+  grid-area: oque;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
 }
 
 .quando {
   grid-area: quando;
-  font-size: var(--tamanho-pequeno);
-  font-weight: 650;
-  color: var(--texto-secundario);
-}
-
-.oQue {
-  grid-area: oque;
-  min-width: 0;
-}
-
-/* Duas linhas antes de cortar: o nome do cartão fica no fim de "Fatura Cartão principal de dezembro". */
-.oQue span {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  font-weight: 600;
-}
-
-.oQue small {
-  color: var(--texto-terciario);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--espaco-1);
   font-size: var(--tamanho-legenda);
+  font-weight: 600;
+  color: var(--texto-terciario);
 }
 
-.proximos li > :nth-child(3) {
+/* Hoje e amanhã pedem atenção antes da data. */
+.proximo {
+  color: var(--texto-secundario);
+  font-weight: 750;
+}
+
+.valorDoPasso {
   grid-area: valor;
   justify-self: end;
   font-weight: 650;
 }
 
-.acao {
+/* O invólucro e o formulário não criam caixa: o botão vai para a coluna da ação e um erro ocupa a
+   linha inteira embaixo. */
+.marcar,
+.marcar > form {
+  display: contents;
+}
+
+.marcar button {
   grid-area: acao;
+}
+
+.marcar [role='alert'] {
+  grid-column: 1 / -1;
+  max-width: none;
+  padding-inline: 0;
+}
+
+.pagar {
+  grid-area: pagar;
   justify-self: end;
 }
 
-.lateral > .semDados {
+.foraDaLista {
   margin-top: var(--espaco-3);
+  padding-top: var(--espaco-3);
+  border-top: 1px solid var(--borda);
   font-size: var(--tamanho-pequeno);
+  color: var(--texto-terciario);
+}
+
+/* O mês em números: duas colunas na coluna da esquerda, quatro quando a seção tem a largura toda. */
+.numeros {
+  container-type: inline-size;
 }
 
 .indicadores {
@@ -188,13 +249,13 @@
   gap: var(--espaco-5) var(--espaco-6);
 }
 
-@media (min-width: 640px) {
+@container (min-width: 18rem) {
   .indicadores {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (min-width: 1100px) {
+@container (min-width: 48rem) {
   .indicadores {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -223,16 +284,24 @@
   color: var(--texto-terciario);
 }
 
+.comparacao {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.comparacao :global(.lucide) {
+  width: 0.9em;
+  height: 0.9em;
+  stroke-width: 2.5;
+}
+
 .subiu {
   color: var(--atencao);
 }
 
 .desceu {
   color: var(--entrada);
-}
-
-.semDados {
-  color: var(--texto-terciario);
 }
 
 .listaDeCategorias {
@@ -265,72 +334,125 @@
   border-radius: 50%;
 }
 
-.listaDeCategorias .valor {
+.listaDeCategorias li > :nth-child(2) {
   font-weight: 650;
 }
 
 .barra {
   grid-column: 1 / -1;
-  height: 6px;
-  border-radius: var(--raio-pilula);
-  background: linear-gradient(to right, var(--cor) var(--largura), var(--superficie-sutil) var(--largura));
 }
 
-.listaDeContas,
-.listaDeFaturas {
+/* Contas e cartões */
+
+.total {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--espaco-3);
+  margin-top: var(--espaco-1);
+  padding: var(--espaco-3) 0 0 calc(10px + var(--espaco-3));
+  border-top: 1px solid var(--borda);
+  font-weight: 750;
+}
+
+/* Um bloco por cartão, com a mesma resposta ao ponteiro e ao foco das linhas de lista: o nome é o
+   link, e o ::after estende o alvo para o bloco inteiro. */
+.cartoes {
   list-style: none;
   padding: 0;
   display: grid;
+  margin: var(--espaco-5) calc(var(--espaco-2) * -1) 0;
 }
 
-/* Coluna do ponto com largura fixa: a linha do total, sem ponto, alinha com os nomes. */
-.listaDeContas li {
+.cartao {
+  position: relative;
   display: grid;
   grid-template-columns: 10px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--espaco-3);
-  padding: var(--espaco-2) 0;
+  align-items: baseline;
+  gap: var(--espaco-1) var(--espaco-3);
+  padding: var(--espaco-3) var(--espaco-2);
+  border-radius: var(--raio-pequeno);
+  transition: background-color var(--duracao-curta) var(--curva);
 }
 
-.listaDeContas a,
-.listaDeFaturas a {
+.cartao + .cartao::before {
+  content: '';
+  position: absolute;
+  inset-inline: var(--espaco-2);
+  top: 0;
+  border-top: 1px solid var(--borda);
+}
+
+.cartao:has(.alvo:hover) {
+  background: var(--superficie-sutil);
+}
+
+.cartao:has(.alvo:focus-visible) {
+  outline: 2px solid var(--foco);
+  outline-offset: -2px;
+}
+
+.alvo {
   color: var(--texto);
   font-weight: 600;
   text-decoration: none;
 }
 
-.listaDeContas a:hover,
-.listaDeFaturas a:hover {
-  text-decoration: underline;
+.alvo:hover {
+  text-decoration: none;
 }
 
-.listaDeContas .total {
-  margin-top: var(--espaco-1);
-  border-top: 1px solid var(--borda);
-  padding-top: var(--espaco-3);
+.alvo:focus-visible {
+  outline: none;
+}
+
+.alvo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.sobreOCartao {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sobreOCartao p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--espaco-1);
+  font-size: var(--tamanho-legenda);
+  font-weight: 600;
+  color: var(--texto-terciario);
+}
+
+/* As faturas seguintes são texto corrido: quebram entre palavras, não entre o valor e a data. */
+.sobreOCartao .seguinte {
+  display: block;
+}
+
+.valorDoCartao {
   font-weight: 700;
 }
 
-.listaDeFaturas {
-  margin-top: var(--espaco-5);
-  gap: var(--espaco-4);
-}
-
-.listaDeFaturas li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--espaco-2) var(--espaco-3);
-  align-items: center;
-}
-
-.listaDeFaturas small {
-  display: block;
-  color: var(--texto-terciario);
-  font-size: var(--tamanho-legenda);
-}
-
 .limite {
-  grid-column: 1 / -1;
+  grid-column: 2 / -1;
   display: grid;
   gap: var(--espaco-1);
+  margin-top: var(--espaco-2);
+}
+
+.limite small {
+  font-size: var(--tamanho-legenda);
+  font-weight: 600;
+  color: var(--texto-terciario);
+}
+
+@media (forced-colors: active) {
+  .cartao:has(.alvo:hover) {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
 }

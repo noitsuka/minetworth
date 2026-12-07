@@ -40,13 +40,53 @@ export default function PoliticaDePrivacidade() {
         </ul>
       </section>
 
-      <h2>1. Quem é o responsável</h2>
+      {/* Os itens repetem os títulos das seções abaixo. */}
+      <nav className={estilos.sumario} aria-labelledby="titulo-do-sumario">
+        <h2 id="titulo-do-sumario">Nesta página</h2>
+        <ol>
+          <li>
+            <a href="#secao-1">Quem é o responsável</a>
+          </li>
+          <li>
+            <a href="#secao-2">Quais dados tratamos</a>
+          </li>
+          <li>
+            <a href="#secao-3">Para que usamos e com qual base legal</a>
+          </li>
+          <li>
+            <a href="#secao-4">Com quem compartilhamos</a>
+          </li>
+          <li>
+            <a href="#secao-5">Onde os dados ficam e transferência internacional</a>
+          </li>
+          <li>
+            <a href="#secao-6">Cookies</a>
+          </li>
+          <li>
+            <a href="#secao-7">Por quanto tempo guardamos</a>
+          </li>
+          <li>
+            <a href="#secao-8">Segurança</a>
+          </li>
+          <li>
+            <a href="#secao-9">Seus direitos e como exercê-los</a>
+          </li>
+          <li>
+            <a href="#secao-10">Idade mínima</a>
+          </li>
+          <li>
+            <a href="#secao-11">Mudanças nesta política</a>
+          </li>
+        </ol>
+      </nav>
+
+      <h2 id="secao-1">1. Quem é o responsável</h2>
       <p>
         O responsável pelo tratamento dos seus dados (o controlador, na linguagem da LGPD) é {nome}. Para qualquer assunto de
         privacidade, inclusive pedidos sobre os seus direitos, escreva para {contato}.
       </p>
 
-      <h2>2. Quais dados tratamos</h2>
+      <h2 id="secao-2">2. Quais dados tratamos</h2>
       <ul>
         <li>
           <strong>Cadastro:</strong> nome, e-mail, se o e-mail foi confirmado e a data de criação da conta. A senha não é
@@ -81,7 +121,7 @@ export default function PoliticaDePrivacidade() {
         não são analisadas para formar perfil nem compartilhadas.
       </p>
 
-      <h2>3. Para que usamos e com qual base legal</h2>
+      <h2 id="secao-3">3. Para que usamos e com qual base legal</h2>
       <ul>
         <li>
           <strong>Criar e manter a sua conta</strong>: cadastro, confirmação de e-mail, entrada, redefinição de senha e e-mails
@@ -107,7 +147,7 @@ export default function PoliticaDePrivacidade() {
         inteligência artificial.
       </p>
 
-      <h2>4. Com quem compartilhamos</h2>
+      <h2 id="secao-4">4. Com quem compartilhamos</h2>
       <p>
         A MiNetworth usa empresas que tratam dados em nome do responsável (operadores, na LGPD). Cada uma recebe só o
         necessário para a sua parte:
@@ -137,7 +177,7 @@ export default function PoliticaDePrivacidade() {
         Não vendemos nem alugamos dados. Dados só são entregues a autoridades quando a lei ou uma ordem judicial obrigar.
       </p>
 
-      <h2>5. Onde os dados ficam e transferência internacional</h2>
+      <h2 id="secao-5">5. Onde os dados ficam e transferência internacional</h2>
       <p>
         O banco de dados (Neon) e a aplicação (Vercel) rodam na região escolhida pelo responsável na implantação. A
         configuração recomendada para a MiNetworth é São Paulo, no Brasil. A região em uso fica registrada na documentação de
@@ -150,11 +190,11 @@ export default function PoliticaDePrivacidade() {
       </ul>
       <p>
         Essas transferências servem para prestar o serviço que você contratou (LGPD, art. 33, IX, combinado com o art. 7º, V)
-        e duram enquanto o dado precisar existir em cada provedor, conforme a seção 7. Os direitos da seção 9 valem também
+        e duram enquanto o dado precisar existir em cada provedor, conforme a <a href="#secao-7">seção 7</a>. Os direitos da <a href="#secao-9">seção 9</a> valem também
         para os dados transferidos.
       </p>
 
-      <h2>6. Cookies</h2>
+      <h2 id="secao-6">6. Cookies</h2>
       <p>
         A MiNetworth usa só cookies necessários para funcionar. Nenhum é de terceiros, de análise de uso ou de publicidade:
       </p>
@@ -175,7 +215,7 @@ export default function PoliticaDePrivacidade() {
         admite o guia de cookies da ANPD. Você pode apagá-los no navegador; sem o de sessão, será preciso entrar de novo.
       </p>
 
-      <h2>7. Por quanto tempo guardamos</h2>
+      <h2 id="secao-7">7. Por quanto tempo guardamos</h2>
       <ul>
         <li>
           <strong>Enquanto a conta existir</strong>, os dados ficam guardados para você usá-los.
@@ -210,7 +250,7 @@ export default function PoliticaDePrivacidade() {
         </li>
       </ul>
 
-      <h2>8. Segurança</h2>
+      <h2 id="secao-8">8. Segurança</h2>
       <p>Medidas adotadas hoje:</p>
       <ul>
         <li>conexão cifrada (HTTPS) em todas as páginas;</li>
@@ -232,7 +272,7 @@ export default function PoliticaDePrivacidade() {
         15/2024.
       </p>
 
-      <h2>9. Seus direitos e como exercê-los</h2>
+      <h2 id="secao-9">9. Seus direitos e como exercê-los</h2>
       <p>
         A LGPD (art. 18) garante os direitos abaixo, sem custo. A maior parte você exerce direto no app; para o resto, escreva
         para {contato}.
@@ -256,10 +296,10 @@ export default function PoliticaDePrivacidade() {
         </li>
         <li>
           <strong>Eliminação:</strong> exclua a conta em Configurações, na seção “Excluir a conta”. Os dados saem do banco na
-          hora; veja na seção 7 o que acontece com as cópias de segurança.
+          hora; veja na <a href="#secao-7">seção 7</a> o que acontece com as cópias de segurança.
         </li>
         <li>
-          <strong>Saber com quem compartilhamos:</strong> está na seção 4.
+          <strong>Saber com quem compartilhamos:</strong> está na <a href="#secao-4">seção 4</a>.
         </li>
         <li>
           <strong>Consentimento:</strong> hoje nada depende do seu consentimento. Se algum tratamento passar a depender, você
@@ -280,13 +320,13 @@ export default function PoliticaDePrivacidade() {
         ou pode ser preciso confirmar a sua identidade.
       </p>
 
-      <h2>10. Idade mínima</h2>
+      <h2 id="secao-10">10. Idade mínima</h2>
       <p>
         A MiNetworth é só para maiores de 18 anos. Se o responsável souber que uma conta pertence a menor de idade, ela será
         excluída.
       </p>
 
-      <h2>11. Mudanças nesta política</h2>
+      <h2 id="secao-11">11. Mudanças nesta política</h2>
       <p>
         Mudanças relevantes serão avisadas por e-mail ou no app antes de entrarem em vigor. A data no topo mostra a versão
         atual.

@@ -1,11 +1,13 @@
 'use client';
 
-import { type ReactNode, useActionState, useId, useState } from 'react';
+import { Archive, CircleCheck, Pencil, Trash2 } from 'lucide-react';
+import { type ReactNode, useActionState, useId, useRef, useState } from 'react';
 import { Aviso, PontoDeCor } from '@/componentes/basicos';
 import { Botao, type VarianteDeBotao } from '@/componentes/botao';
 import { CaixaDeMarcacao, CampoSelecao, CampoTexto, CampoValor, GrupoDeOpcoes } from '@/componentes/campos';
 import estilosDosCampos from '@/componentes/campos.module.css';
-import { Dialogo } from '@/componentes/dialogo';
+import { Dialogo, Folha, MenuDeAcoes } from '@/componentes/dialogo';
+import estilosDoDialogo from '@/componentes/dialogo.module.css';
 import { useFocoNoErro } from '@/componentes/foco-no-erro';
 import { CORES, type Cor, ROTULOS_DAS_CORES } from '@/dominio/categorias';
 import { adicionarMesesAoMes, formatarMes } from '@/dominio/datas';
@@ -13,10 +15,13 @@ import type { EstadoDoFormulario } from '../resultado';
 import {
   alterarSituacaoDaMeta,
   criarDivida,
+  excluirDivida,
+  excluirMeta,
   informarSaldo,
   movimentarMeta,
   quitarDivida,
   registrarPagamento,
+  removerOrcamento,
   salvarMeta,
   salvarOrcamento,
 } from './acoes';
@@ -96,8 +101,76 @@ function Formulario({
         <Botao variante="secundario" onClick={fechar}>
           Cancelar
         </Botao>
-        <Botao type="submit" disabled={pendente}>
-          {pendente ? 'Salvando…' : confirmar}
+        <Botao type="submit" pendente={pendente} rotuloPendente="Salvando…">
+          {confirmar}
+        </Botao>
+      </div>
+    </form>
+  );
+}
+
+interface FolhaDoMenu {
+  titulo: string;
+  descricao?: ReactNode;
+  conteudo: (fechar: () => void) => ReactNode;
+}
+
+/**
+ * Menu "…" de uma linha do planejamento. Um item de menu não pode abrir um <dialog> que mora dentro
+ * do menu, que fecha junto: os itens abrem folhas, e o foco volta ao botão do menu quando elas fecham.
+ */
+function MenuComFolhas<Nome extends string>({
+  rotulo,
+  folhas,
+  children,
+}: {
+  rotulo: string;
+  folhas: Partial<Record<Nome, FolhaDoMenu>>;
+  children: (abrir: (nome: Nome) => void) => ReactNode;
+}) {
+  const [aberta, setAberta] = useState<Nome | null>(null);
+  const botaoDoMenu = useRef<HTMLButtonElement>(null);
+  const folha = aberta && folhas[aberta];
+  return (
+    <>
+      <MenuDeAcoes rotulo={rotulo} ref={botaoDoMenu}>
+        {children(setAberta)}
+      </MenuDeAcoes>
+      {folha && (
+        <Folha
+          titulo={folha.titulo}
+          descricao={folha.descricao}
+          aoFechar={() => {
+            setAberta(null);
+            botaoDoMenu.current?.focus();
+          }}
+        >
+          {folha.conteudo}
+        </Folha>
+      )}
+    </>
+  );
+}
+
+/** Confirmação de exclusão dentro da folha; a recusa do servidor aparece acima dos botões. */
+function Exclusao({ acao, campos, confirmar, fechar }: { acao: Acao; campos: Record<string, string>; confirmar: string; fechar: () => void }) {
+  const [estado, enviar, pendente] = useActionState(acao, null);
+  return (
+    <form action={enviar} className={estilos.formulario}>
+      {estado && !estado.ok && estado.erro && (
+        <Aviso tom="alerta" papel="alert">
+          {estado.erro}
+        </Aviso>
+      )}
+      {Object.entries(campos).map(([nome, valor]) => (
+        <input key={nome} type="hidden" name={nome} value={valor} />
+      ))}
+      <div className={estilos.rodapeDoFormulario}>
+        <Botao variante="secundario" onClick={fechar}>
+          Cancelar
+        </Botao>
+        <Botao type="submit" variante="perigo" pendente={pendente} rotuloPendente="Excluindo…">
+          {confirmar}
         </Botao>
       </div>
     </form>
@@ -151,13 +224,11 @@ function RotuloDoGrupo({ children }: { children: string }) {
 export function DialogoDeOrcamento({
   mes,
   categorias,
-  valor,
   ...gatilho
 }: Gatilho & {
   mes: string;
   /** Com uma só, a categoria fica fixa; com várias, a pessoa escolhe. */
   categorias: Opcao[];
-  valor?: number;
 }) {
   const [fixa] = categorias.length === 1 ? categorias : [];
   return (
@@ -167,8 +238,48 @@ export function DialogoDeOrcamento({
       titulo={fixa ? `Orçamento de ${fixa.nome}` : 'Definir orçamento'}
       confirmar="Salvar orçamento"
     >
-      {(estado) => <CamposDoOrcamento estado={estado} mes={mes} categorias={categorias} fixa={fixa} valor={valor} />}
+      {(estado) => <CamposDoOrcamento estado={estado} mes={mes} categorias={categorias} fixa={fixa} />}
     </DialogoDeFormulario>
+  );
+}
+
+/** Editar e excluir o orçamento de uma categoria, no menu "…" da linha. */
+export function AcoesDoOrcamento({ mes, categoria, valor }: { mes: string; categoria: Opcao; valor: number }) {
+  return (
+    <MenuComFolhas
+      rotulo={`Ações do orçamento de ${categoria.nome}`}
+      folhas={{
+        edicao: {
+          titulo: `Orçamento de ${categoria.nome}`,
+          conteudo: (fechar) => (
+            <Formulario
+              acao={salvarOrcamento}
+              confirmar="Salvar orçamento"
+              fechar={fechar}
+              campos={(estado) => <CamposDoOrcamento estado={estado} mes={mes} categorias={[categoria]} fixa={categoria} valor={valor} />}
+            />
+          ),
+        },
+        exclusao: {
+          titulo: `Excluir o orçamento de ${categoria.nome}?`,
+          descricao: `Ele deixa de valer a partir de ${formatarMes(mes)}, inclusive valores já definidos para os meses seguintes. Os meses anteriores ficam como estavam.`,
+          conteudo: (fechar) => <Exclusao acao={removerOrcamento} campos={{ categoriaId: categoria.id, mes }} confirmar="Excluir orçamento" fechar={fechar} />,
+        },
+      }}
+    >
+      {(abrir) => (
+        <>
+          <button type="button" onClick={() => abrir('edicao')}>
+            <Pencil aria-hidden />
+            Editar
+          </button>
+          <button type="button" className={estilosDoDialogo.perigoso} onClick={() => abrir('exclusao')}>
+            <Trash2 aria-hidden />
+            Excluir
+          </button>
+        </>
+      )}
+    </MenuComFolhas>
   );
 }
 
@@ -242,13 +353,20 @@ export function SituacaoDaMeta({ metaId, children }: { metaId: string; children:
   );
 }
 
-export function DialogoDeMeta({
-  meta,
+interface MetaEditavel {
+  id: string;
+  nome: string;
+  valorAlvo: number;
+  dataAlvo: string | null;
+  cor: string;
+  contaId: string | null;
+}
+
+export function DialogoDeNovaMeta({
   contas,
   hoje,
   ...gatilho
 }: Gatilho & {
-  meta?: { id: string; nome: string; valorAlvo: number; dataAlvo: string | null; cor: string; contaId: string | null };
   /** Contas onde o dinheiro pode estar guardado, sem cartões. */
   contas: Opcao[];
   hoje: string;
@@ -257,68 +375,117 @@ export function DialogoDeMeta({
     <DialogoDeFormulario
       {...gatilho}
       acao={salvarMeta}
-      titulo={meta ? `Editar ${meta.nome}` : 'Nova meta'}
-      descricao={meta ? undefined : 'Separe dinheiro para um objetivo. Guardado nas contas do dia a dia, ele deixa de contar no livre para gastar.'}
-      confirmar={meta ? 'Salvar meta' : 'Criar meta'}
+      titulo="Nova meta"
+      descricao="Separe dinheiro para um objetivo. Guardado nas contas do dia a dia, ele deixa de contar no livre para gastar."
+      confirmar="Criar meta"
     >
-      {(estado) => (
+      {(estado) => <CamposDaMeta estado={estado} contas={contas} hoje={hoje} />}
+    </DialogoDeFormulario>
+  );
+}
+
+/** Editar, concluir, arquivar e excluir uma meta ativa, no menu "…"; aportar e retirar ficam à vista. */
+export function AcoesDaMeta({ meta, contas, hoje }: { meta: MetaEditavel; contas: Opcao[]; hoje: string }) {
+  return (
+    <MenuComFolhas
+      rotulo={`Mais ações de ${meta.nome}`}
+      folhas={{
+        edicao: {
+          titulo: `Editar ${meta.nome}`,
+          conteudo: (fechar) => (
+            <Formulario acao={salvarMeta} confirmar="Salvar meta" fechar={fechar} campos={(estado) => <CamposDaMeta estado={estado} meta={meta} contas={contas} hoje={hoje} />} />
+          ),
+        },
+        exclusao: {
+          titulo: `Excluir a meta ${meta.nome}?`,
+          descricao: 'Os aportes e retiradas registrados saem junto. O dinheiro nas contas não muda.',
+          conteudo: (fechar) => <Exclusao acao={excluirMeta} campos={{ metaId: meta.id }} confirmar="Excluir meta" fechar={fechar} />,
+        },
+      }}
+    >
+      {(abrir) => (
         <>
-          {meta && <input type="hidden" name="id" value={meta.id} />}
-          <CampoTexto
-            rotulo="Nome"
-            name="nome"
-            maxLength={60}
-            placeholder="Ex.: Reserva de emergência"
-            defaultValue={enviado(estado, 'nome') ?? meta?.nome}
-            erro={erroDe(estado, 'nome')}
-          />
-          <CampoValor rotulo="Quanto quer juntar" name="valorAlvo" valorInicial={meta?.valorAlvo} erro={erroDe(estado, 'valorAlvo')} />
-          <CampoTexto
-            rotulo="Data-alvo"
-            name="dataAlvo"
-            type="date"
-            opcional
-            min={hoje}
-            defaultValue={enviado(estado, 'dataAlvo') ?? meta?.dataAlvo ?? ''}
-            erro={erroDe(estado, 'dataAlvo')}
-            ajuda="Com data, o app calcula quanto guardar por mês."
-          />
-          <CampoSelecao
-            key={chave(estado, 'contaId')}
-            rotulo="Onde o dinheiro fica"
-            name="contaId"
-            opcional
-            defaultValue={enviado(estado, 'contaId') ?? meta?.contaId ?? ''}
-            erro={erroDe(estado, 'contaId')}
-            ajuda="Numa conta de investimento, o dinheiro já saiu do dia a dia e não é descontado de novo do livre para gastar."
-          >
-            <option value="">Nas contas do dia a dia</option>
-            {contas.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nome}
-              </option>
-            ))}
-          </CampoSelecao>
-          <div className={estilosDosCampos.campo}>
-            <RotuloDoGrupo>Cor</RotuloDoGrupo>
-            <GrupoDeOpcoes
-              legenda="Cor"
-              name="cor"
-              valor={(enviado(estado, 'cor') ?? meta?.cor ?? 'jade') as Cor}
-              opcoes={CORES.map((cor) => ({
-                valor: cor,
-                rotulo: (
-                  <>
-                    <PontoDeCor cor={cor} />
-                    {ROTULOS_DAS_CORES[cor]}
-                  </>
-                ),
-              }))}
-            />
-          </div>
+          <button type="button" onClick={() => abrir('edicao')}>
+            <Pencil aria-hidden />
+            Editar
+          </button>
+          <SituacaoDaMeta metaId={meta.id}>
+            <button type="submit" name="situacao" value="concluida">
+              <CircleCheck aria-hidden />
+              Marcar como concluída
+            </button>
+            <button type="submit" name="situacao" value="arquivada">
+              <Archive aria-hidden />
+              Arquivar
+            </button>
+          </SituacaoDaMeta>
+          <button type="button" className={estilosDoDialogo.perigoso} onClick={() => abrir('exclusao')}>
+            <Trash2 aria-hidden />
+            Excluir
+          </button>
         </>
       )}
-    </DialogoDeFormulario>
+    </MenuComFolhas>
+  );
+}
+
+function CamposDaMeta({ estado, meta, contas, hoje }: { estado: EstadoDoFormulario; meta?: MetaEditavel; contas: Opcao[]; hoje: string }) {
+  return (
+    <>
+      {meta && <input type="hidden" name="id" value={meta.id} />}
+      <CampoTexto
+        rotulo="Nome"
+        name="nome"
+        maxLength={60}
+        placeholder="Ex.: Reserva de emergência"
+        defaultValue={enviado(estado, 'nome') ?? meta?.nome}
+        erro={erroDe(estado, 'nome')}
+      />
+      <CampoValor rotulo="Quanto quer juntar" name="valorAlvo" valorInicial={meta?.valorAlvo} erro={erroDe(estado, 'valorAlvo')} />
+      <CampoTexto
+        rotulo="Data-alvo"
+        name="dataAlvo"
+        type="date"
+        opcional
+        min={hoje}
+        defaultValue={enviado(estado, 'dataAlvo') ?? meta?.dataAlvo ?? ''}
+        erro={erroDe(estado, 'dataAlvo')}
+        ajuda="Com data, o app calcula quanto guardar por mês."
+      />
+      <CampoSelecao
+        key={chave(estado, 'contaId')}
+        rotulo="Onde o dinheiro fica"
+        name="contaId"
+        opcional
+        defaultValue={enviado(estado, 'contaId') ?? meta?.contaId ?? ''}
+        erro={erroDe(estado, 'contaId')}
+        ajuda="Numa conta de investimento, o dinheiro já saiu do dia a dia e não é descontado de novo do livre para gastar."
+      >
+        <option value="">Nas contas do dia a dia</option>
+        {contas.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.nome}
+          </option>
+        ))}
+      </CampoSelecao>
+      <div className={estilosDosCampos.campo}>
+        <RotuloDoGrupo>Cor</RotuloDoGrupo>
+        <GrupoDeOpcoes
+          legenda="Cor"
+          name="cor"
+          valor={(enviado(estado, 'cor') ?? meta?.cor ?? 'jade') as Cor}
+          opcoes={CORES.map((cor) => ({
+            valor: cor,
+            rotulo: (
+              <>
+                <PontoDeCor cor={cor} />
+                {ROTULOS_DAS_CORES[cor]}
+              </>
+            ),
+          }))}
+        />
+      </div>
+    </>
   );
 }
 
@@ -491,29 +658,57 @@ export function DialogoDePagamento({ divida, contas, hoje, ...gatilho }: Gatilho
   );
 }
 
-export function DialogoDeQuitacao({ divida, contas, hoje, ...gatilho }: Gatilho & { divida: Opcao; contas: Opcao[]; hoje: string }) {
+/** Quitar e excluir uma dívida em aberto, no menu "…": lado a lado, os dois botões se distinguiam só pelo ícone. */
+export function AcoesDaDivida({ divida, contas, hoje }: { divida: Opcao; contas: Opcao[]; hoje: string }) {
   return (
-    <DialogoDeFormulario
-      {...gatilho}
-      acao={quitarDivida}
-      titulo={`Quitar a dívida com ${divida.nome}`}
-      descricao="A dívida passa a constar como paga, e as parcelas ainda não pagas são apagadas. Se houve um último pagamento, como numa quitação com desconto, informe o valor e a conta."
-      confirmar="Quitar dívida"
+    <MenuComFolhas
+      rotulo={`Mais ações da dívida com ${divida.nome}`}
+      folhas={{
+        quitacao: {
+          titulo: `Quitar a dívida com ${divida.nome}`,
+          descricao:
+            'A dívida passa a constar como paga, e as parcelas ainda não pagas são apagadas. Se houve um último pagamento, como numa quitação com desconto, informe o valor e a conta.',
+          conteudo: (fechar) => (
+            <Formulario
+              acao={quitarDivida}
+              confirmar="Quitar dívida"
+              fechar={fechar}
+              campos={(estado) => (
+                <>
+                  <input type="hidden" name="dividaId" value={divida.id} />
+                  <CampoDeData estado={estado} nome="data" rotulo="Data da quitação" hoje={hoje} />
+                  <CampoValor
+                    rotulo="Pagamento final"
+                    name="valorFinal"
+                    opcional
+                    erro={erroDe(estado, 'valorFinal')}
+                    ajuda="Em branco se não houve pagamento na quitação."
+                  />
+                  <CampoDeConta estado={estado} contas={contas} opcional ajuda="De onde saiu o pagamento final." />
+                </>
+              )}
+            />
+          ),
+        },
+        exclusao: {
+          titulo: `Excluir a dívida com ${divida.nome}?`,
+          descricao: 'As parcelas ainda não pagas são apagadas. Os pagamentos já feitos continuam no extrato, sem a ligação com a dívida.',
+          conteudo: (fechar) => <Exclusao acao={excluirDivida} campos={{ dividaId: divida.id }} confirmar="Excluir dívida" fechar={fechar} />,
+        },
+      }}
     >
-      {(estado) => (
+      {(abrir) => (
         <>
-          <input type="hidden" name="dividaId" value={divida.id} />
-          <CampoDeData estado={estado} nome="data" rotulo="Data da quitação" hoje={hoje} />
-          <CampoValor
-            rotulo="Pagamento final"
-            name="valorFinal"
-            opcional
-            erro={erroDe(estado, 'valorFinal')}
-            ajuda="Em branco se não houve pagamento na quitação."
-          />
-          <CampoDeConta estado={estado} contas={contas} opcional ajuda="De onde saiu o pagamento final." />
+          <button type="button" onClick={() => abrir('quitacao')}>
+            <CircleCheck aria-hidden />
+            Quitar
+          </button>
+          <button type="button" className={estilosDoDialogo.perigoso} onClick={() => abrir('exclusao')}>
+            <Trash2 aria-hidden />
+            Excluir
+          </button>
         </>
       )}
-    </DialogoDeFormulario>
+    </MenuComFolhas>
   );
 }

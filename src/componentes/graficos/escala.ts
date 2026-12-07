@@ -1,10 +1,13 @@
 /**
  * Marcas "redondas" para um eixo de valores em centavos: 0, 500, 1.000… em reais.
  * Devolve o domínio ampliado até as marcas, para nenhuma linha encostar na borda.
+ * O zero sempre entra, por baixo ou por cima: barras crescem dele, e nas linhas de saldo
+ * ele é a pergunta ("vai faltar?").
  */
 export function marcasDoEixo(minimo: number, maximo: number, quantidade = 4): { inicio: number; fim: number; marcas: number[] } {
   const baixo = Math.min(minimo, 0);
-  const alto = Math.max(maximo, baixo + 100);
+  // Tudo zero (conta sem movimento) não tem ordem de grandeza: eixo até R$ 100, e não de centavos até R$ 1.
+  const alto = Math.max(maximo, 0, baixo + (minimo || maximo ? 100 : 10000));
   const bruto = (alto - baixo) / quantidade;
   const potencia = 10 ** Math.floor(Math.log10(bruto));
   const passo = [1, 2, 2.5, 5, 10].map((m) => m * potencia).find((p) => p >= bruto) ?? 10 * potencia;
@@ -15,14 +18,15 @@ export function marcasDoEixo(minimo: number, maximo: number, quantidade = 4): { 
   return { inicio, fim, marcas };
 }
 
-/** Valor compacto para eixo: R$ 1,2 mil; R$ 35 mil; −R$ 5 mil, com o sinal de menos das outras cifras. */
-export function rotuloCompacto(centavos: number): string {
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  })
-    .format(centavos / 100)
-    .replace('-', '−');
+const compacto = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 2 });
+const centavos = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/**
+ * Rótulos do eixo de valores, sem "R$" em cada marca: "0", "2,5 mil", "1,25 mi". A unidade vai
+ * uma vez, na marca do topo. Com passo abaixo de R$ 1, duas casas, sem arredondar 0,25 para 0,3.
+ */
+export function rotulosDoEixo(marcas: number[]): string[] {
+  const passo = marcas.length > 1 ? marcas[1]! - marcas[0]! : 100;
+  const formato = passo < 100 ? centavos : compacto;
+  return marcas.map((m, i) => `${i === marcas.length - 1 ? 'R$ ' : ''}${formato.format(m / 100).replace('-', '−')}`);
 }

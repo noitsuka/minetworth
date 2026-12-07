@@ -1,28 +1,45 @@
-import { CircleAlert, PiggyBank, Plus, Trash2, TriangleAlert } from 'lucide-react';
+import { CircleAlert, PiggyBank, Plus } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import type { CSSProperties } from 'react';
 import { BarraDeProgresso, Etiqueta, NavegadorDeMes, PontoDeCor, Secao, Vazio } from '@/componentes/basicos';
-import { Valor } from '@/componentes/valor';
-import { adicionarMesesAoMes, ehMesValido, formatarMes, mesDaData, separarData } from '@/dominio/datas';
+import { TabelaDeValores } from '@/componentes/lista';
+import { textoDoValor, Valor } from '@/componentes/valor';
+import { adicionarMesesAoMes, diasNoMes, ehMesValido, formatarMes, mesDaData, primeiroDiaDoMes, separarData } from '@/dominio/datas';
 import { formatarPercentual } from '@/dominio/dinheiro';
-import { type NivelDoOrcamento, avaliarOrcamento, percentualParaBaixo } from '@/dominio/planejamento';
+import { avaliarOrcamento, percentualParaBaixo } from '@/dominio/planejamento';
 import { listarCategorias } from '@/servidor/casos-de-uso/categorias';
 import { type OrcamentoDoMes, listarOrcamentosDoMes } from '@/servidor/casos-de-uso/orcamentos';
 import { gastosPorCategoria } from '@/servidor/casos-de-uso/relatorios';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
-import { ConfirmacaoComErro } from '../contas/confirmacao-com-erro';
-import { removerOrcamento } from './acoes';
-import { DialogoDeOrcamento } from './formularios';
+import { AcoesDoOrcamento, DialogoDeOrcamento } from './formularios';
 import estilos from './planejamento.module.css';
 
 export const metadata: Metadata = { title: 'Orçamentos' };
 
-const COR_DO_NIVEL: Record<NivelDoOrcamento, string> = { ok: 'var(--marca)', atencao: 'var(--atencao)', estourado: 'var(--alerta)' };
-
 const percentual = (proporcao: number) => formatarPercentual(percentualParaBaixo(proporcao));
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+const capitalizar = (texto: string) => `${texto.charAt(0).toUpperCase()}${texto.slice(1)}`;
+
+/** Onde o mês está: o dia de hoje sobre os dias do mês, para o traço da barra. Fora do mês corrente, sem traço. */
+interface Ritmo {
+  dia: number;
+  dias: number;
+}
+
+/** O traço do ritmo só cabe enquanto gasto e pendente não passam do planejado; depois, o traço da barra marca o limite. */
+const tracoDoRitmo = (planejado: number, gasto: number, pendente: number, ritmo: Ritmo | null) =>
+  ritmo && gasto + pendente <= planejado ? ritmo.dia / ritmo.dias : undefined;
+
+/** O que a barra lê: gasto e pendente sobre o planejado, e o texto para o leitor de tela. */
+function medidasDaBarra(planejado: number, gasto: number, pendente: number, ritmo: Ritmo | null, oculto: boolean) {
+  const sobre = (valor: number) => (planejado > 0 ? valor / planejado : 0);
+  const texto = oculto
+    ? `${percentual(sobre(gasto))} do planejado`
+    : `${textoDoValor(gasto)} de ${textoDoValor(planejado)}${pendente > 0 ? `, mais ${textoDoValor(pendente)} em contas pendentes` : ''}`;
+  return { tom: 'consumo' as const, proporcao: sobre(gasto), pendente: sobre(pendente), marca: tracoDoRitmo(planejado, gasto, pendente, ritmo), texto };
+}
 
 export default async function PaginaDeOrcamentos({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
   const contexto = await obterContexto();
@@ -43,6 +60,8 @@ export default async function PaginaDeOrcamentos({ searchParams }: { searchParam
   const sugestoes = maisGastas.filter((g) => semOrcamento.some((c) => c.id === g.categoriaId)).slice(0, 3);
   // Com menos de uma semana de gastos, o ritmo do mês é ruído: uma compra no dia 3 vira 10 vezes ela no fim do mês.
   const comRitmo = separarData(contexto.hoje).dia >= 7;
+  const { ano, mes: numeroDoMes } = separarData(primeiroDiaDoMes(mes));
+  const ritmo = mes === mesAtual ? { dia: separarData(contexto.hoje).dia, dias: diasNoMes(ano, numeroDoMes) } : null;
   const definir = (
     <DialogoDeOrcamento
       mes={mes}
@@ -72,6 +91,7 @@ export default async function PaginaDeOrcamentos({ searchParams }: { searchParam
           <Vazio
             icone={PiggyBank}
             titulo={`Nenhum orçamento em ${formatarMes(mes)}`}
+            nivel={2}
             acao={
               definirNoVazio ? (
                 semOrcamento.length > 0 && definir
@@ -108,30 +128,28 @@ export default async function PaginaDeOrcamentos({ searchParams }: { searchParam
         </Secao>
       ) : (
         <>
-          <Resumo orcamentos={orcamentos} mes={mes} hoje={contexto.hoje} oculto={oculto} />
-          <section aria-labelledby="orcamentos-por-categoria">
-            <h2 id="orcamentos-por-categoria" className={estilos.tituloDoBloco}>
-              Por categoria
-            </h2>
-            <ul className={estilos.cartoes}>
+          <Resumo orcamentos={orcamentos} mes={mes} hoje={contexto.hoje} ritmo={ritmo} oculto={oculto} />
+          <Secao titulo="Por categoria" rotuloId="orcamentos-por-categoria" className={estilos.bloco}>
+            <ul className={estilos.itens}>
               {orcamentos.map((o) => (
-                <CartaoDeOrcamento key={o.categoria.id} orcamento={o} mes={mes} comRitmo={comRitmo} oculto={oculto} />
+                <LinhaDoOrcamento key={o.categoria.id} orcamento={o} mes={mes} comRitmo={comRitmo} ritmo={ritmo} oculto={oculto} />
               ))}
             </ul>
-          </section>
+          </Secao>
+          <Historico orcamentos={orcamentos} mes={mes} oculto={oculto} />
         </>
       )}
     </>
   );
 }
 
-function Resumo({ orcamentos, mes, hoje, oculto }: { orcamentos: OrcamentoDoMes[]; mes: string; hoje: string; oculto: boolean }) {
+function Resumo({ orcamentos, mes, hoje, ritmo, oculto }: { orcamentos: OrcamentoDoMes[]; mes: string; hoje: string; ritmo: Ritmo | null; oculto: boolean }) {
   const planejado = orcamentos.reduce((total, o) => total + o.planejado, 0);
   const gasto = orcamentos.reduce((total, o) => total + o.utilizado, 0);
+  const pendente = orcamentos.reduce((total, o) => total + o.previsto, 0);
   const depoisDeHoje = orcamentos.reduce((total, o) => total + o.depoisDeHoje, 0);
   const total = avaliarOrcamento(planejado, gasto, mes, hoje, depoisDeHoje);
   const estourados = orcamentos.filter((o) => o.avaliacao.nivel === 'estourado').length;
-  const emAtencao = orcamentos.filter((o) => o.avaliacao.nivel === 'atencao').length;
   return (
     <Secao className={estilos.resumo}>
       <dl className={estilos.numeros}>
@@ -154,43 +172,42 @@ function Resumo({ orcamentos, mes, hoje, oculto }: { orcamentos: OrcamentoDoMes[
           </dd>
         </div>
       </dl>
-      <BarraDeProgresso
-        proporcao={Math.min(total.consumido ?? 0, 1)}
-        rotulo={`Total planejado usado em ${formatarMes(mes)}`}
-        cor={COR_DO_NIVEL[total.nivel]}
-      />
+      <BarraDeProgresso rotulo={`Total planejado usado em ${formatarMes(mes)}`} {...medidasDaBarra(planejado, gasto, pendente, ritmo, oculto)} />
       <div className={estilos.rodapeDoResumo}>
         <p className={estilos.nota}>
-          {percentual(total.consumido ?? 0)} do planejado. Só entram as categorias com orçamento. Gastos pela data da compra, inclusive no
-          cartão, descontados os estornos.
+          {percentual(total.consumido ?? 0)} do planejado
+          {ritmo && `, no dia ${ritmo.dia} de ${ritmo.dias}${tracoDoRitmo(planejado, gasto, pendente, ritmo) === undefined ? '' : ' (o traço na barra)'}`}.
+          {pendente > 0 && (oculto ? ' O trecho listrado são contas pendentes.' : ` O trecho listrado são ${textoDoValor(pendente)} em contas pendentes.`)} Só entram
+          as categorias com orçamento. Gastos pela data da compra, inclusive no cartão, descontados os estornos.
         </p>
-        {(estourados > 0 || emAtencao > 0) && (
-          <div className={estilos.etiquetas}>
-            {estourados > 0 && (
-              <Etiqueta tom="alerta" icone={CircleAlert}>
-                {plural(estourados, 'estourado', 'estourados')}
-              </Etiqueta>
-            )}
-            {emAtencao > 0 && (
-              <Etiqueta tom="atencao" icone={TriangleAlert}>
-                {emAtencao} com 80% ou mais
-              </Etiqueta>
-            )}
-          </div>
+        {estourados > 0 && (
+          <Etiqueta tom="alerta" icone={CircleAlert}>
+            {plural(estourados, 'estourado', 'estourados')}
+          </Etiqueta>
         )}
       </div>
     </Secao>
   );
 }
 
-function CartaoDeOrcamento({ orcamento: o, mes, comRitmo, oculto }: { orcamento: OrcamentoDoMes; mes: string; comRitmo: boolean; oculto: boolean }) {
+function LinhaDoOrcamento({
+  orcamento: o,
+  mes,
+  comRitmo,
+  ritmo,
+  oculto,
+}: {
+  orcamento: OrcamentoDoMes;
+  mes: string;
+  comRitmo: boolean;
+  ritmo: Ritmo | null;
+  oculto: boolean;
+}) {
   const { restante, consumido, nivel, projecaoNoFimDoMes: projecao } = o.avaliacao;
-  const usado = consumido ?? 0;
   const nome = o.categoria.nome;
-  const escala = Math.max(o.planejado, ...o.mesesAnteriores.map((m) => m.utilizado));
   return (
-    <li className={estilos.cartao}>
-      <div className={estilos.topoDoCartao}>
+    <li className={`${estilos.item} ${estilos.itemComMenu}`}>
+      <div className={estilos.cabecaDoItem}>
         <h3 className={estilos.nome}>
           <PontoDeCor cor={o.categoria.cor} />
           <Link href={`/lancamentos?mes=${mes}&categoria=${o.categoria.id}` as never}>
@@ -203,96 +220,82 @@ function CartaoDeOrcamento({ orcamento: o, mes, comRitmo, oculto }: { orcamento:
             Estourou
           </Etiqueta>
         )}
-        {nivel === 'atencao' && (
-          <Etiqueta tom="atencao" icone={TriangleAlert}>
-            Atenção: {percentual(usado)} usado
-          </Etiqueta>
-        )}
       </div>
-      <p className={estilos.valores}>
-        <span>
-          <strong>
-            <Valor centavos={o.utilizado} oculto={oculto} />
-          </strong>{' '}
-          de <Valor centavos={o.planejado} oculto={oculto} />
-        </span>
-        <span>{percentual(usado)}</span>
+      <p className={estilos.quanto}>
+        <strong>
+          <Valor centavos={o.utilizado} oculto={oculto} />
+        </strong>{' '}
+        de <Valor centavos={o.planejado} oculto={oculto} />
+        <span className={estilos.percentual}>{percentual(consumido ?? 0)}</span>
       </p>
-      <BarraDeProgresso proporcao={Math.min(usado, 1)} rotulo={`Orçamento de ${nome} usado`} cor={COR_DO_NIVEL[nivel]} />
-      <p className={estilos.detalhe}>
-        {restante >= 0 ? (
-          <>
-            Restam <Valor centavos={restante} oculto={oculto} />.
-          </>
-        ) : (
-          <>
-            <Valor centavos={-restante} oculto={oculto} /> acima do planejado.
-          </>
-        )}
-        {o.previsto > 0 && (
-          <>
-            {' '}
-            Há mais <Valor centavos={o.previsto} oculto={oculto} /> em contas pendentes.
-          </>
-        )}
-      </p>
-      {comRitmo && projecao !== null && o.utilizado > 0 && (
-        <p className={estilos.detalhe}>
-          No ritmo atual, termina o mês em <Valor centavos={projecao} oculto={oculto} />
-          {projecao > o.planejado ? (
+      <div className={estilos.barraDoItem}>
+        <BarraDeProgresso rotulo={`Orçamento de ${nome}`} {...medidasDaBarra(o.planejado, o.utilizado, o.previsto, ritmo, oculto)} />
+      </div>
+      <div className={estilos.detalheDoItem}>
+        <p>
+          {restante >= 0 ? (
             <>
-              , <Valor centavos={projecao - o.planejado} oculto={oculto} /> acima do planejado.
+              Restam <Valor centavos={restante} oculto={oculto} />.
             </>
           ) : (
-            '.'
+            <>
+              <Valor centavos={-restante} oculto={oculto} /> acima do planejado.
+            </>
+          )}
+          {o.previsto > 0 && (
+            <>
+              {' '}
+              Há mais <Valor centavos={o.previsto} oculto={oculto} /> em contas pendentes.
+            </>
           )}
         </p>
-      )}
-      <div>
-        <p className={estilos.legenda}>Gasto nos 3 meses anteriores</p>
-        <dl className={estilos.historico}>
-          {o.mesesAnteriores.map((m) => (
-            <div key={m.mes}>
-              <dt>{formatarMes(m.mes, 'nomeDoMes')}</dt>
-              <dd>
-                <Valor centavos={m.utilizado} oculto={oculto} />
-                <span
-                  className={estilos.miniBarra}
-                  style={{ '--largura': `${(Math.max(m.utilizado, 0) / escala) * 100}%` } as CSSProperties}
-                  aria-hidden
-                />
-              </dd>
-            </div>
-          ))}
-        </dl>
+        {comRitmo && projecao !== null && o.utilizado > 0 && (
+          <p>
+            No ritmo atual, termina o mês em <Valor centavos={projecao} oculto={oculto} />
+            {projecao > o.planejado ? (
+              <>
+                , <Valor centavos={projecao - o.planejado} oculto={oculto} /> acima do planejado.
+              </>
+            ) : (
+              '.'
+            )}
+          </p>
+        )}
       </div>
-      <div className={estilos.acoesDoCartao}>
-        <DialogoDeOrcamento
-          // O cartão continua montado ao trocar de mês; o campo de valor guarda o valor com que nasceu.
-          key={`${mes}:${o.planejado}`}
-          mes={mes}
-          categorias={[{ id: o.categoria.id, nome }]}
-          valor={o.planejado}
-          rotulo={
-            <>
-              Editar<span className="so-leitor"> o orçamento de {nome}</span>
-            </>
-          }
-        />
-        <ConfirmacaoComErro
-          acao={removerOrcamento}
-          campos={{ categoriaId: o.categoria.id, mes }}
-          rotulo={
-            <>
-              <Trash2 aria-hidden />
-              Excluir<span className="so-leitor"> o orçamento de {nome}</span>
-            </>
-          }
-          titulo={`Excluir o orçamento de ${nome}?`}
-          descricao={`Ele deixa de valer a partir de ${formatarMes(mes)}, inclusive valores já definidos para os meses seguintes. Os meses anteriores ficam como estavam.`}
-          confirmar="Excluir orçamento"
-        />
+      <div className={estilos.acoesDoItem}>
+        <AcoesDoOrcamento mes={mes} categoria={{ id: o.categoria.id, nome }} valor={o.planejado} />
       </div>
     </li>
+  );
+}
+
+/** Os meses anteriores numa tabela só, com o orçamento atual na última coluna: os nomes dos meses aparecem uma vez. */
+function Historico({ orcamentos, mes, oculto }: { orcamentos: OrcamentoDoMes[]; mes: string; oculto: boolean }) {
+  const meses = orcamentos[0]!.mesesAnteriores.map((m) => m.mes);
+  const soma = (valores: number[]) => valores.reduce((total, v) => total + v, 0);
+  return (
+    <Secao titulo="Gasto nos meses anteriores" rotuloId="historico-dos-orcamentos" className={estilos.bloco}>
+      <TabelaDeValores
+        legenda={`Gasto por categoria de ${formatarMes(meses[0]!, 'nomeDoMes')} a ${formatarMes(meses.at(-1)!, 'nomeDoMes')}, com o orçamento de ${formatarMes(mes)}`}
+        colunas={['Categoria', ...meses.map((m) => capitalizar(formatarMes(m, 'nomeDoMes'))), `Orçamento de ${formatarMes(mes, 'nomeDoMes')}`]}
+        linhas={orcamentos.map((o) => ({
+          chave: o.categoria.id,
+          titulo: (
+            <span className={estilos.nomeNaTabela}>
+              <PontoDeCor cor={o.categoria.cor} />
+              {o.categoria.nome}
+            </span>
+          ),
+          valores: [...o.mesesAnteriores.map((m) => <Valor key={m.mes} centavos={m.utilizado} oculto={oculto} />), <Valor key="planejado" centavos={o.planejado} oculto={oculto} />],
+        }))}
+        total={{
+          titulo: 'Total',
+          valores: [
+            ...meses.map((m, i) => <Valor key={m} centavos={soma(orcamentos.map((o) => o.mesesAnteriores[i]?.utilizado ?? 0))} oculto={oculto} />),
+            <Valor key="planejado" centavos={soma(orcamentos.map((o) => o.planejado))} oculto={oculto} />,
+          ],
+        }}
+      />
+    </Secao>
   );
 }

@@ -2,7 +2,7 @@
 
 import { CircleCheck } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import estilos from './aviso-da-acao.module.css';
 
 /**
@@ -65,14 +65,23 @@ export const AVISOS = {
 
 export type CodigoDeAviso = keyof typeof AVISOS;
 
+const TEMPO_NA_TELA = 4000;
+
 function Conteudo() {
   const codigo = useSearchParams().get('aviso');
-  const [aviso, setAviso] = useState<{ codigo: string | null; mensagem: string | null }>({ codigo: null, mensagem: null });
+  const [aviso, setAviso] = useState<{ codigo: string | null; mensagem: string | null; vez: number; visivel: boolean }>({
+    codigo: null,
+    mensagem: null,
+    vez: 0,
+    visivel: false,
+  });
+  const ref = useRef<HTMLParagraphElement>(null);
 
   // Estado ajustado durante a renderização, como recomenda o React para reagir a uma
   // mudança de entrada: a mensagem continua na tela depois que o parâmetro sai da URL.
   if (codigo !== aviso.codigo) {
-    setAviso({ codigo, mensagem: codigo && Object.hasOwn(AVISOS, codigo) ? AVISOS[codigo as CodigoDeAviso] : aviso.mensagem });
+    const nova = codigo && Object.hasOwn(AVISOS, codigo) ? AVISOS[codigo as CodigoDeAviso] : null;
+    setAviso(nova ? { codigo, mensagem: nova, vez: aviso.vez + 1, visivel: true } : { ...aviso, codigo });
   }
 
   // replaceState nativo atualiza useSearchParams sem pedir a página de novo ao servidor.
@@ -83,16 +92,50 @@ function Conteudo() {
     window.history.replaceState(null, '', url);
   }, [codigo]);
 
+  // O tempo para enquanto o ponteiro está sobre o aviso, enquanto ele tem o foco (um toque no
+  // aviso o segura no celular) e enquanto a aba está oculta; depois continua de onde parou.
   useEffect(() => {
-    if (!aviso.mensagem) return;
-    const tempo = setTimeout(() => setAviso((atual) => ({ ...atual, mensagem: null })), 4000);
-    return () => clearTimeout(tempo);
-  }, [aviso]);
+    const elemento = ref.current;
+    if (!aviso.visivel || !elemento) return;
+    const pausas = { ponteiro: false, foco: false, aba: document.hidden };
+    let restante = TEMPO_NA_TELA;
+    let inicio = 0;
+    let tempo: number | undefined;
+    const atualizar = () => {
+      const pausado = pausas.ponteiro || pausas.foco || pausas.aba;
+      if (pausado && tempo !== undefined) {
+        window.clearTimeout(tempo);
+        tempo = undefined;
+        restante -= performance.now() - inicio;
+      } else if (!pausado && tempo === undefined) {
+        inicio = performance.now();
+        tempo = window.setTimeout(() => setAviso((atual) => ({ ...atual, visivel: false })), restante);
+      }
+    };
+    const quando = (motivo: keyof typeof pausas, valor: () => boolean) => () => {
+      pausas[motivo] = valor();
+      atualizar();
+    };
+    const ouvintes: [EventTarget, string, () => void][] = [
+      [elemento, 'pointerenter', quando('ponteiro', () => true)],
+      [elemento, 'pointerleave', quando('ponteiro', () => false)],
+      [elemento, 'focusin', quando('foco', () => true)],
+      [elemento, 'focusout', quando('foco', () => false)],
+      [document, 'visibilitychange', quando('aba', () => document.hidden)],
+    ];
+    for (const [alvo, evento, ouvinte] of ouvintes) alvo.addEventListener(evento, ouvinte);
+    atualizar();
+    return () => {
+      window.clearTimeout(tempo);
+      for (const [alvo, evento, ouvinte] of ouvintes) alvo.removeEventListener(evento, ouvinte);
+    };
+  }, [aviso.vez, aviso.visivel]);
 
+  // O parágrafo fica montado depois de sumir, para a saída animar; oculto, ele não é lido.
   return (
     <div role="status" aria-live="polite" className={estilos.regiao}>
       {aviso.mensagem && (
-        <p className={estilos.aviso}>
+        <p ref={ref} className={estilos.aviso} hidden={!aviso.visivel} tabIndex={-1}>
           <CircleCheck aria-hidden />
           {aviso.mensagem}
         </p>

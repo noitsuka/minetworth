@@ -2,6 +2,11 @@
   min-height: 100dvh;
 }
 
+/* Com barra de rolagem clássica, a página não anda de lado quando a troca muda a altura (o fallback tem 100dvh). */
+:global(html):has(.casca) {
+  scrollbar-gutter: stable;
+}
+
 .pular {
   position: absolute;
   left: var(--espaco-4);
@@ -25,7 +30,7 @@
   width: 100%;
   max-width: var(--largura-conteudo);
   margin: 0 auto;
-  padding: var(--espaco-5) var(--espaco-4) calc(96px + env(safe-area-inset-bottom));
+  padding: var(--espaco-5) var(--espaco-4) calc(var(--altura-da-barra-inferior) + var(--espaco-8) + env(safe-area-inset-bottom));
 }
 
 @media (min-width: 640px) {
@@ -62,20 +67,13 @@
   }
 }
 
+/* Só o recuo, alinhado aos ícones dos itens: tamanho e símbolo vêm da Marca. */
 .marca {
-  display: flex;
-  align-items: center;
-  gap: var(--espaco-2);
-  padding: 0 var(--espaco-2);
-  font-size: 1.125rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: var(--texto);
-  text-decoration: none;
+  padding-inline: var(--espaco-2);
 }
 
-.marca:hover {
-  text-decoration: none;
+.novo :global(.lucide) {
+  color: var(--marca);
 }
 
 .listaLateral,
@@ -96,7 +94,13 @@
   color: var(--texto-secundario);
   font-weight: 600;
   text-decoration: none;
-  transition: background-color var(--duracao-curta) var(--curva);
+  transition:
+    background-color var(--duracao-curta) var(--curva),
+    color var(--duracao-curta) var(--curva);
+}
+
+.item :global(.lucide) {
+  transition: color var(--duracao-curta) var(--curva);
 }
 
 .item:hover {
@@ -105,13 +109,35 @@
   text-decoration: none;
 }
 
-.item[aria-current='page'] {
-  background: var(--marca-suave);
-  color: var(--texto);
+/* O ícone do item é o do link; o invólucro só carrega o data-pendente. */
+.icone {
+  display: contents;
 }
 
-.item[aria-current='page'] .lucide {
+/* Item atual em verde-claro, texto principal e mais peso (a marca não depende só da cor). O item
+   tocado ganha a marca enquanto a página carrega, e o atual a perde no mesmo quadro: nunca há dois
+   marcados, nem nenhum. O aria-current continua dizendo a página que está de fato na tela. */
+.item[aria-current='page'],
+.item:has([data-pendente]) {
+  background: var(--marca-suave);
+  color: var(--texto);
+  font-weight: 700;
+}
+
+.item[aria-current='page'] :global(.lucide),
+.item:has([data-pendente]) :global(.lucide) {
   color: var(--marca);
+}
+
+:is(.listaLateral, .listaDaFolha):has([data-pendente]) .item[aria-current='page']:not(:has([data-pendente])) {
+  background: transparent;
+  color: var(--texto-secundario);
+  font-weight: 600;
+  forced-color-adjust: auto;
+}
+
+:is(.listaLateral, .listaDaFolha):has([data-pendente]) .item[aria-current='page']:not(:has([data-pendente])) :global(.lucide) {
+  color: inherit;
 }
 
 .separador {
@@ -180,24 +206,63 @@
   font-size: var(--tamanho-legenda);
   font-weight: 650;
   text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--duracao-curta) var(--curva);
 }
 
-.itemInferior .lucide {
+.itemInferior :global(.lucide) {
   width: 22px;
   height: 22px;
 }
 
-.itemInferior[aria-current='page'] {
+/* Na barra, o invólucro do ícone é a pílula que marca o atual e responde ao toque. */
+.itemInferior .icone {
+  display: grid;
+  place-items: center;
+  padding: var(--espaco-1) var(--espaco-4);
+  border-radius: var(--raio-pilula);
+  transition: background-color var(--duracao-curta) var(--curva);
+}
+
+.itemInferior:active .icone {
+  background: var(--superficie-sutil);
+}
+
+/* Atual, tocado enquanto carrega, ou "Mais" quando a seção atual (ou a tocada) está na folha. */
+.itemInferior:is([aria-current='page'], [data-atual], :has([data-pendente])),
+.barraInferior:has(~ .folhaMais [data-pendente]) .itemInferior[aria-haspopup] {
   color: var(--marca);
 }
 
-.sairDaFolha {
+.itemInferior:is([aria-current='page'], [data-atual], :has([data-pendente])) .icone,
+.barraInferior:has(~ .folhaMais [data-pendente]) .itemInferior[aria-haspopup] .icone {
+  background: var(--marca-suave);
+}
+
+/* Só um item da barra desmarca o atual: o "+" pendente não, porque não tem pílula para assumir a marca. */
+.barraInferior:has(.itemInferior [data-pendente]) .itemInferior:is([aria-current='page'], [data-atual]):not(:has([data-pendente])),
+.barraInferior:has(~ .folhaMais [data-pendente]) .itemInferior[aria-current='page'] {
+  color: var(--texto-terciario);
+  forced-color-adjust: auto;
+}
+
+.barraInferior:has(.itemInferior [data-pendente]) .itemInferior:is([aria-current='page'], [data-atual]):not(:has([data-pendente])) .icone,
+.barraInferior:has(~ .folhaMais [data-pendente]) .itemInferior[aria-current='page'] .icone {
+  background: transparent;
+  color: inherit;
+  forced-color-adjust: auto;
+}
+
+.acoesDaFolha {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--espaco-1);
   margin-top: var(--espaco-2);
   padding-top: var(--espaco-2);
   border-top: 1px solid var(--borda);
 }
 
-.sairDaFolha .item {
+.acoesDaFolha .item {
   width: 100%;
   border: 0;
   background: none;
@@ -220,15 +285,16 @@
 }
 
 .lancar:active {
-  transform: scale(0.94);
+  transform: scale(var(--escala-pressao-forte));
 }
 
-.lancar .lucide {
+.lancar :global(.lucide) {
   width: 26px;
   height: 26px;
   stroke-width: 2.25;
 }
 
+/* Sobe em --duracao-longa, porque percorre a própria altura, e desce mais rápido, acelerando. */
 .folhaMais {
   margin: auto 0 0;
   width: 100%;
@@ -240,24 +306,60 @@
   color: var(--texto);
   box-shadow: var(--sombra-alta);
   transition:
-    transform var(--duracao-media) var(--curva),
+    transform var(--duracao-media) var(--curva-saida),
+    opacity var(--duracao-media) var(--curva-saida),
     overlay var(--duracao-media) allow-discrete,
     display var(--duracao-media) allow-discrete;
-  transform: translateY(100%);
+  transform: translateY(var(--deslocamento-folha));
 }
 
 .folhaMais[open] {
   transform: translateY(0);
+  transition-duration: var(--duracao-longa);
+  transition-timing-function: var(--curva);
 }
 
 @starting-style {
   .folhaMais[open] {
-    transform: translateY(100%);
+    transform: translateY(var(--deslocamento-folha));
   }
 }
 
+/* Com movimento reduzido a folha não sobe (o deslocamento vira 0): aparece e some por opacidade. */
+@media (prefers-reduced-motion: reduce) {
+  .folhaMais {
+    opacity: 0;
+  }
+
+  .folhaMais[open] {
+    opacity: 1;
+  }
+
+  @starting-style {
+    .folhaMais[open] {
+      opacity: 0;
+    }
+  }
+}
+
+/* O fundo escurece e clareia junto com a folha, como no Dialogo. */
 .folhaMais::backdrop {
-  background: rgb(0 0 0 / 0.35);
+  background-color: transparent;
+  transition:
+    background-color var(--duracao-media) var(--curva-saida),
+    overlay var(--duracao-media) allow-discrete,
+    display var(--duracao-media) allow-discrete;
+}
+
+.folhaMais[open]::backdrop {
+  background-color: var(--fundo-do-modal);
+  transition-timing-function: var(--curva);
+}
+
+@starting-style {
+  .folhaMais[open]::backdrop {
+    background-color: transparent;
+  }
 }
 
 .topoDaFolha {
@@ -265,6 +367,10 @@
   justify-content: space-between;
   align-items: center;
   margin-bottom: var(--espaco-2);
+}
+
+.topoDaFolha h2 {
+  font-size: var(--tamanho-medio);
 }
 
 .fechar {
@@ -276,4 +382,21 @@
   border-radius: var(--raio-pequeno);
   background: none;
   color: var(--texto-secundario);
+}
+
+/* Cores forçadas apagam o fundo verde-claro: o item atual (e o tocado) vira seleção do sistema. */
+@media (forced-colors: active) {
+  .item[aria-current='page'],
+  .item:has([data-pendente]),
+  .itemInferior:is([aria-current='page'], [data-atual], :has([data-pendente])) .icone,
+  .barraInferior:has(~ .folhaMais [data-pendente]) .itemInferior[aria-haspopup] .icone {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .item[aria-current='page'] :global(.lucide),
+  .item:has([data-pendente]) :global(.lucide) {
+    color: HighlightText;
+  }
 }

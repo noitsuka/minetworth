@@ -22,10 +22,13 @@ export function EtiquetaDaFatura({ situacao }: { situacao: SituacaoDaFatura }) {
 export const nomeDaFatura = (fatura: string, estilo: 'mes' | 'nomeDoMes' = 'mes') => `Fatura de ${formatarMes(mesDaData(fatura), estilo)}`;
 
 
-/** A data que importa agora: o fechamento enquanto a fatura não fechou; depois, o vencimento. */
-export function quandoDaFatura(f: Pick<ResumoDeFatura, 'situacao' | 'fechamento' | 'vencimento'>, hoje: string): string {
-  if (f.situacao === 'aberta' || f.situacao === 'futura') return `fecha ${formatarDataCurta(f.fechamento, hoje)}`;
-  return `${f.vencimento < hoje ? 'venceu' : 'vence'} ${formatarDataCurta(f.vencimento, hoje)}`;
+/**
+ * A data que importa agora: o fechamento enquanto a fatura não fechou; depois, o vencimento. A data só
+ * leva o ano quando ele difere do de `referencia` (na tabela de faturas, o ano já está no nome da linha).
+ */
+export function quandoDaFatura(f: Pick<ResumoDeFatura, 'situacao' | 'fechamento' | 'vencimento'>, hoje: string, referencia = hoje): string {
+  if (f.situacao === 'aberta' || f.situacao === 'futura') return `fecha ${formatarDataCurta(f.fechamento, referencia)}`;
+  return `${f.vencimento < hoje ? 'venceu' : 'vence'} ${formatarDataCurta(f.vencimento, referencia)}`;
 }
 
 /** Contas que pagam a fatura: as do dia a dia primeiro e, entre elas, a de maior saldo, que vem sugerida. */

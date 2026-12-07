@@ -24,12 +24,55 @@ export default function TermosDeUso() {
         O tratamento dos seus dados está descrito na <Link href="/privacidade">política de privacidade</Link>.
       </p>
 
-      <h2>1. Quem oferece o serviço</h2>
+      {/* Os itens repetem os títulos das seções abaixo. */}
+      <nav className={estilos.sumario} aria-labelledby="titulo-do-sumario">
+        <h2 id="titulo-do-sumario">Nesta página</h2>
+        <ol>
+          <li>
+            <a href="#secao-1">Quem oferece o serviço</a>
+          </li>
+          <li>
+            <a href="#secao-2">O que a MiNetworth faz e o que não faz</a>
+          </li>
+          <li>
+            <a href="#secao-3">Quem pode usar</a>
+          </li>
+          <li>
+            <a href="#secao-4">Sua conta e sua senha</a>
+          </li>
+          <li>
+            <a href="#secao-5">Uso permitido</a>
+          </li>
+          <li>
+            <a href="#secao-6">Seus dados</a>
+          </li>
+          <li>
+            <a href="#secao-7">Preço</a>
+          </li>
+          <li>
+            <a href="#secao-8">Disponibilidade</a>
+          </li>
+          <li>
+            <a href="#secao-9">Suspensão e encerramento</a>
+          </li>
+          <li>
+            <a href="#secao-10">Responsabilidade</a>
+          </li>
+          <li>
+            <a href="#secao-11">Mudanças nestes termos</a>
+          </li>
+          <li>
+            <a href="#secao-12">Lei aplicável</a>
+          </li>
+        </ol>
+      </nav>
+
+      <h2 id="secao-1">1. Quem oferece o serviço</h2>
       <p>
         A MiNetworth é oferecida por {nome}, chamado aqui de responsável. Dúvidas, pedidos e avisos: {contato}.
       </p>
 
-      <h2>2. O que a MiNetworth faz e o que não faz</h2>
+      <h2 id="secao-2">2. O que a MiNetworth faz e o que não faz</h2>
       <p>
         A MiNetworth é um aplicativo web para organizar finanças pessoais. Você registra contas, cartões e faturas,
         lançamentos, contas fixas, dívidas, orçamentos e metas, e acompanha o saldo de hoje e a projeção do saldo dia a dia.
@@ -47,20 +90,20 @@ export default function TermosDeUso() {
         <li>Simulações não alteram os seus dados reais.</li>
       </ul>
 
-      <h2>3. Quem pode usar</h2>
+      <h2 id="secao-3">3. Quem pode usar</h2>
       <p>
         Qualquer pessoa com 18 anos ou mais pode criar uma conta, que é pessoal e intransferível. O e-mail informado deve ser
         seu e precisa ser confirmado antes do primeiro acesso.
       </p>
 
-      <h2>4. Sua conta e sua senha</h2>
+      <h2 id="secao-4">4. Sua conta e sua senha</h2>
       <p>
         Guarde a sua senha e não a compartilhe. Recomendamos ativar a verificação em duas etapas em Configurações. Se
         suspeitar de acesso indevido, troque a senha, encerre as outras sessões em Configurações e avise o responsável pelo
         e-mail {contato}.
       </p>
 
-      <h2>5. Uso permitido</h2>
+      <h2 id="secao-5">5. Uso permitido</h2>
       <p>Não é permitido:</p>
       <ul>
         <li>tentar acessar dados de outras pessoas ou partes do sistema que não sejam suas;</li>
@@ -72,47 +115,47 @@ export default function TermosDeUso() {
         Testes que exponham dados de outras pessoas não são permitidos.
       </p>
 
-      <h2>6. Seus dados</h2>
+      <h2 id="secao-6">6. Seus dados</h2>
       <p>
         Os dados que você registra são seus. Você pode exportá-los a qualquer momento, em uma cópia completa em JSON e nos
         lançamentos em CSV, e excluir a conta pelo próprio app. O responsável usa esses dados só para prestar o serviço, como
         descreve a política de privacidade.
       </p>
 
-      <h2>7. Preço</h2>
+      <h2 id="secao-7">7. Preço</h2>
       <p>
         Não há cobrança pelo uso da MiNetworth. Se isso mudar, você será avisado antes e poderá exportar os seus dados e
         excluir a conta, se não quiser continuar.
       </p>
 
-      <h2>8. Disponibilidade</h2>
+      <h2 id="secao-8">8. Disponibilidade</h2>
       <p>
         O serviço pode ficar fora do ar por manutenção, falhas de provedores ou outros motivos. O responsável trabalha para
         mantê-lo estável e os dados protegidos, mas não garante funcionamento sem interrupções. Se quiser uma cópia própria dos
         seus dados, exporte-os de tempos em tempos.
       </p>
 
-      <h2>9. Suspensão e encerramento</h2>
+      <h2 id="secao-9">9. Suspensão e encerramento</h2>
       <p>
         Você pode excluir a sua conta quando quiser. O responsável pode suspender ou encerrar contas que violem estes termos
         ou ponham em risco a segurança de outras pessoas, informando o motivo sempre que possível. Se a MiNetworth for
         descontinuada, você será avisado por e-mail com antecedência para exportar os seus dados.
       </p>
 
-      <h2>10. Responsabilidade</h2>
+      <h2 id="secao-10">10. Responsabilidade</h2>
       <p>
         As decisões financeiras que você toma com base na MiNetworth são suas. O responsável responde pelos danos que causar,
         nos termos da lei. Nada nestes termos limita direitos garantidos por lei, inclusive pelo Código de Defesa do
         Consumidor (Lei 8.078/1990), quando aplicável.
       </p>
 
-      <h2>11. Mudanças nestes termos</h2>
+      <h2 id="secao-11">11. Mudanças nestes termos</h2>
       <p>
         Mudanças relevantes serão avisadas por e-mail ou no app antes de entrarem em vigor. Se não concordar, você pode
         exportar os seus dados e excluir a conta. A data no topo mostra a versão atual.
       </p>
 
-      <h2>12. Lei aplicável</h2>
+      <h2 id="secao-12">12. Lei aplicável</h2>
       <p>Valem as leis do Brasil. Você pode recorrer ao foro do seu domicílio.</p>
     </article>
   );

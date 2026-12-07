@@ -32,7 +32,7 @@ function MudarSituacao({ id, acao, rotulo, explicacao }: { id: string; acao: Aca
       <p className={estilos.explicacao}>{explicacao}</p>
       <form action={enviar}>
         <input type="hidden" name="id" value={id} />
-        <Botao type="submit" variante="secundario" pequeno disabled={pendente}>
+        <Botao type="submit" variante="secundario" pequeno pendente={pendente}>
           {rotulo}
         </Botao>
       </form>
@@ -70,8 +70,8 @@ function FormularioDeEncerramento({ id, inicio, padrao, aoCancelar }: { id: stri
         <Botao variante="secundario" onClick={aoCancelar}>
           Cancelar
         </Botao>
-        <Botao type="submit" disabled={pendente}>
-          {pendente ? 'Encerrando…' : 'Encerrar'}
+        <Botao type="submit" pendente={pendente} rotuloPendente="Encerrando…">
+          Encerrar
         </Botao>
       </div>
     </form>

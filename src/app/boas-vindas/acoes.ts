@@ -8,9 +8,9 @@ import { concluirBoasVindas } from '@/servidor/casos-de-uso/preferencias';
 import { criarRecorrencia, editarRecorrencia, listarRecorrencias } from '@/servidor/casos-de-uso/recorrencias';
 import { limitarEscritas } from '@/servidor/limite-de-taxa';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
-import { lerFormulario, zId, zMarcado, zTexto, zValor, zValorComSinal } from '@/servidor/validacao';
+import { lerFormulario, zId, zMarcado, zTexto, zTextoOpcional, zValor, zValorComSinal } from '@/servidor/validacao';
 import { type EstadoDoFormulario, falha } from '../(app)/resultado';
-import { inicioDaContaFixa, inicioDaRenda, mudaOInicio, serieRepetida } from './regras';
+import { inicioDaContaFixa, inicioDaRenda, mudaOInicio, nomeDaContaPrincipal, serieRepetida } from './regras';
 import { CONTAS_SUGERIDAS } from './sugestoes';
 
 const zDia = z.coerce.number('Informe o dia.').int('Use um dia de 1 a 31.').min(1, 'Use um dia de 1 a 31.').max(31, 'Use um dia de 1 a 31.');
@@ -23,12 +23,13 @@ export async function salvarContaPrincipal(_: EstadoDoFormulario, dados: FormDat
     await limitar();
     const entrada = z
       .object({
-        nome: zTexto(40),
+        nome: zTextoOpcional(40),
         tipo: z.enum(['corrente', 'poupanca', 'carteira_digital', 'pagamento', 'dinheiro'], 'Escolha o tipo.'),
         saldo: zValorComSinal,
       })
       .parse(campos);
-    await noEscopoDoUsuario((escopo) => criarConta(escopo, { nome: entrada.nome, tipo: entrada.tipo, cor: 'azul', saldoInicial: entrada.saldo }));
+    const nome = nomeDaContaPrincipal(entrada.nome, entrada.tipo);
+    await noEscopoDoUsuario((escopo) => criarConta(escopo, { nome, tipo: entrada.tipo, cor: 'azul', saldoInicial: entrada.saldo }));
   } catch (erro) {
     return falha(erro, campos);
   }

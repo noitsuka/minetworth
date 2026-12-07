@@ -14,7 +14,7 @@ export default async function PaginaDeCadastro() {
     <section className={estilos.cartao} aria-labelledby="titulo">
       <header>
         <h1 id="titulo">Criar conta</h1>
-        <p>Gratuito. Seus dados financeiros ficam só com você.</p>
+        <p>Gratuito e sem anúncios. Você exporta ou exclui tudo pelo app.</p>
       </header>
       <FormularioDeCadastro />
       <p className={estilos.rodape}>

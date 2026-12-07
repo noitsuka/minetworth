@@ -34,12 +34,15 @@ export function viradasDeMes(hoje: string, ate: string): string[] {
 /**
  * Rótulos do eixo do tempo. Dentro de um mês, alguns dias, como no gráfico do painel; em
  * períodos maiores, o começo de cada mês, um sim e outro não acima de seis meses para
- * caberem no celular. "hoje" sempre abre o eixo; o rótulo que encostaria nele sai.
+ * caberem no celular. "hoje" sempre abre o eixo; o rótulo que encostaria nele sai, e o que fica
+ * a menos de 20% dele leva `vizinhoDoHoje`, para sair também quando o gráfico é estreito: o
+ * servidor não mede texto, e 12% de 260 px não cabem "hoje" e "jan".
  */
-export function marcasDoTempo(hoje: string, ate: string): { data: string; rotulo: string }[] {
+export function marcasDoTempo(hoje: string, ate: string): { data: string; rotulo: string; vizinhoDoHoje?: true }[] {
   const viradas = viradasDeMes(hoje, ate);
   const mes = mesDaData(hoje);
-  const encostaNoHoje = (data: string) => escalaDoTempo(hoje, ate)(data) < 12;
+  const x = escalaDoTempo(hoje, ate);
+  const encostaNoHoje = (data: string) => x(data) < 12;
   const marcas =
     viradas.length === 0
       ? [8, 15, 22, separarData(ate).dia]
@@ -50,5 +53,8 @@ export function marcasDoTempo(hoje: string, ate: string): { data: string; rotulo
           // Se o primeiro mês encosta no "hoje", a alternância começa no segundo e os intervalos ficam iguais.
           .filter((_, i) => viradas.length <= 6 || i % 2 === (encostaNoHoje(viradas[0]!) ? 1 : 0))
           .map((data) => ({ data, rotulo: formatarMes(mesDaData(data), 'nomeDoMes').slice(0, 3) }));
-  return [{ data: hoje, rotulo: 'hoje' }, ...marcas.filter((m, i) => i > 0 || !encostaNoHoje(m.data))];
+  return [
+    { data: hoje, rotulo: 'hoje' },
+    ...marcas.filter((m, i) => i > 0 || !encostaNoHoje(m.data)).map((m) => (x(m.data) < 20 ? { ...m, vizinhoDoHoje: true as const } : m)),
+  ];
 }

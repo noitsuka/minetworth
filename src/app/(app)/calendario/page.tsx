@@ -2,7 +2,6 @@ import { CalendarDays } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CabecalhoDaPagina, Etiqueta, NavegadorDeMes, PontoDeCor, Secao, Vazio } from '@/componentes/basicos';
-import { LinkDeBotao } from '@/componentes/botao';
 import { Valor } from '@/componentes/valor';
 import { diaDaSemana, diasNoMes, ehMesValido, formatarData, formatarMes, mesDaData, montarData, primeiroDiaDoMes, separarData } from '@/dominio/datas';
 import { type EventoDoCalendario, eventosDoMes } from '@/servidor/casos-de-uso/calendario';
@@ -16,7 +15,7 @@ const DIAS_DA_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
 function Evento({ evento, hoje, oculto, voltar }: { evento: EventoDoCalendario; hoje: string; oculto: boolean; voltar: string }) {
   const atrasado = estaAtrasado(evento, hoje);
-  const detalhe = detalheDoEvento(evento, hoje);
+  const { oQueE, situacao } = detalheDoEvento(evento, hoje);
   const href =
     evento.tipo === 'fatura' && evento.cartaoId
       ? `/cartoes/${evento.cartaoId}?fatura=${evento.fatura}`
@@ -25,7 +24,9 @@ function Evento({ evento, hoje, oculto, voltar }: { evento: EventoDoCalendario; 
   const conteudo = (
     <>
       <PontoDeCor cor={evento.cor ?? 'ardosia'} />
-      <span className={estilos.descricao}>{evento.descricao}</span>{' '}
+      <span className={estilos.descricao} title={evento.descricao}>
+        {evento.descricao}
+      </span>{' '}
       {evento.valor !== 0 && (
         <Valor
           centavos={evento.interna ? Math.abs(evento.valor) : evento.valor}
@@ -35,12 +36,21 @@ function Evento({ evento, hoje, oculto, voltar }: { evento: EventoDoCalendario; 
           className={estilos.valorDoEvento}
         />
       )}{' '}
-      {(detalhe || atrasado) && (
+      {(oQueE || situacao || atrasado) && (
         <span className={estilos.detalhe}>
-          {detalhe}{' '}
-          {atrasado && (
-            <Etiqueta tom="alerta">Em atraso</Etiqueta>
-          )}
+          {/* Na grade do mês, o que é fica para o leitor de tela e para o lançamento; a situação e o atraso aparecem. */}
+          {(oQueE || situacao) && (
+            <span>
+              {oQueE && (
+                <span className={estilos.oQueE}>
+                  {oQueE}
+                  {situacao && ' · '}
+                </span>
+              )}
+              {situacao && <span className={estilos.situacao}>{situacao}</span>}
+            </span>
+          )}{' '}
+          {atrasado && <Etiqueta tom="alerta">Em atraso</Etiqueta>}
         </span>
       )}
     </>
@@ -77,7 +87,12 @@ function Dia({ data, eventos, hoje, oculto, voltar }: { data: string; eventos: E
           {separarData(data).dia}
         </span>
         <span className={estilos.extenso}>{extenso.charAt(0).toUpperCase() + extenso.slice(1)}</span>{' '}
-        {ehHoje && <Etiqueta tom="marca">Hoje</Etiqueta>}
+        {/* Na grade, o número em círculo já marca o dia; a etiqueta fica para a lista do celular. */}
+        {ehHoje && (
+          <span className={estilos.etiquetaDeHoje}>
+            <Etiqueta tom="marca">Hoje</Etiqueta>
+          </span>
+        )}
       </h2>
       {vazio ? (
         ehHoje && <p className={estilos.nada}>Nada para hoje.</p>
@@ -122,6 +137,7 @@ export default async function PaginaDoCalendario({ searchParams }: { searchParam
   const voltar = encodeURIComponent(mes === mesAtual ? '/calendario' : `/calendario?mes=${mes}`);
   const foraDoMes = (quantidade: number, lado: string) =>
     Array.from({ length: quantidade }, (_, i) => <li key={`${lado}-${i}`} className={estilos.foraDoMes} aria-hidden />);
+  const { entradas, saidas } = totaisDoDia(eventos);
 
   return (
     <>
@@ -133,27 +149,44 @@ export default async function PaginaDoCalendario({ searchParams }: { searchParam
         <Secao>
           <Vazio
             icone={CalendarDays}
-            titulo={`Nada registrado em ${formatarMes(mes, 'nomeDoMes')}`}
-            acao={<LinkDeBotao href={`/lancamentos/novo?voltar=${voltar}` as never}>Registrar um lançamento</LinkDeBotao>}
-          >
-            Receitas, despesas e vencimentos de fatura aparecem aqui no dia em que acontecem.
-          </Vazio>
+            titulo={`Nada registrado em ${formatarMes(mes)}`}
+            nivel={2}
+            link={{ href: `/lancamentos/novo?voltar=${voltar}`, rotulo: 'Novo lançamento' }}
+          />
         </Secao>
       ) : (
-        <div className={estilos.calendario}>
-          <div className={estilos.semana} aria-hidden>
-            {DIAS_DA_SEMANA.map((d) => (
-              <span key={d}>{d}</span>
-            ))}
+        <>
+          {/* Mês só com transferências entre contas ou fatura zerada não tem total a mostrar. */}
+          {(entradas > 0 || saidas < 0) && (
+            <p className={estilos.totaisDoMes}>
+              {entradas > 0 && (
+                <span>
+                  Entram <Valor centavos={entradas} sinal="sempre" colorir oculto={contexto.ocultarValores} />
+                </span>
+              )}
+              {saidas < 0 && (
+                <span>
+                  Saem <Valor centavos={saidas} oculto={contexto.ocultarValores} />
+                </span>
+              )}
+              <span className={estilos.criterio}>no mês inteiro, com os pendentes</span>
+            </p>
+          )}
+          <div className={estilos.calendario}>
+            <div className={estilos.semana} aria-hidden>
+              {DIAS_DA_SEMANA.map((d) => (
+                <span key={d}>{d}</span>
+              ))}
+            </div>
+            <ol className={estilos.dias}>
+              {foraDoMes(antes, 'antes')}
+              {dias.map((data) => (
+                <Dia key={data} data={data} eventos={porDia.get(data) ?? []} hoje={contexto.hoje} oculto={contexto.ocultarValores} voltar={voltar} />
+              ))}
+              {foraDoMes(depois, 'depois')}
+            </ol>
           </div>
-          <ol className={estilos.dias}>
-            {foraDoMes(antes, 'antes')}
-            {dias.map((data) => (
-              <Dia key={data} data={data} eventos={porDia.get(data) ?? []} hoje={contexto.hoje} oculto={contexto.ocultarValores} voltar={voltar} />
-            ))}
-            {foraDoMes(depois, 'depois')}
-          </ol>
-        </div>
+        </>
       )}
     </>
   );

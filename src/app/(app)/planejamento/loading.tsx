@@ -1,6 +1,6 @@
-import { CarregandoPagina } from '@/componentes/basicos';
+import { Carregamento } from '@/componentes/transicao/carregamento';
 
 // Sem título: o título e as abas ficam no layout.
 export default function CarregandoPlanejamento() {
-  return <CarregandoPagina mensagem="Carregando o planejamento…" />;
+  return <Carregamento mensagem="Carregando o planejamento…" />;
 }

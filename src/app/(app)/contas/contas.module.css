@@ -40,76 +40,24 @@
   }
 }
 
-.contas {
-  list-style: none;
-  padding: 0;
-}
-
-.conta {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--espaco-3);
-  min-height: 56px;
-  padding: var(--espaco-2) 0;
-  border-bottom: 1px solid var(--borda);
-}
-
-.nome {
-  display: grid;
-  min-width: 0;
-}
-
-.nome a,
-.nome span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.nome a {
-  color: var(--texto);
-  font-weight: 650;
-  text-decoration: none;
-}
-
-/* O nome é o link; o ::after estende o alvo de toque para a linha inteira. */
-.nome a::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-
-.conta:hover .nome a {
-  text-decoration: underline;
-}
-
-.nome span {
-  font-size: var(--tamanho-legenda);
-  color: var(--texto-terciario);
-}
-
-.saldoDaConta {
-  font-weight: 650;
-}
-
 .negativo {
   color: var(--alerta);
 }
 
+/* O total fecha a lista sob um fio, com o rótulo na coluna dos nomes (depois do ponto de 10 px). */
 .total {
   display: flex;
   justify-content: space-between;
   gap: var(--espaco-3);
-  padding-top: var(--espaco-3);
+  margin-top: var(--espaco-1);
+  padding: var(--espaco-3) 0 0 calc(10px + var(--espaco-3));
+  border-top: 1px solid var(--borda);
   font-weight: 750;
 }
 
 .acoesDoVazio {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: var(--espaco-2);
 }
 
@@ -185,21 +133,29 @@
   list-style: none;
   padding: 0;
   display: grid;
-  gap: var(--espaco-2);
 }
 
+/* Cada fatura é uma linha do cartão, separada por um fio: sem fundo, sem cartão dentro do cartão. */
 .faturaDoCartao {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--espaco-1) var(--espaco-3);
-  padding: var(--espaco-2) var(--espaco-3);
-  border-radius: var(--raio-pequeno);
-  background: var(--superficie-sutil);
+  grid-template-areas:
+    'sobre saldo'
+    'nota pagar';
+  /* O saldo acompanha a primeira linha (o mês), também quando a data quebra para baixo. */
+  align-items: baseline;
+  gap: 2px var(--espaco-3);
+  padding-block: var(--espaco-3);
+  border-top: 1px solid var(--borda);
   font-size: var(--tamanho-pequeno);
 }
 
-.faturaDoCartao > div {
+.faturaDoCartao:last-child {
+  padding-bottom: 0;
+}
+
+.sobreAFatura {
+  grid-area: sobre;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -207,26 +163,31 @@
   min-width: 0;
 }
 
-.faturaDoCartao strong {
+.sobreAFatura strong {
   font-weight: 650;
 }
 
-.faturaDoCartao .quando {
+.quando {
   color: var(--texto-terciario);
 }
 
-.faturaDoCartao > :nth-child(2) {
+/* Na ponta direita mesmo quando o "Pagar fatura", mais largo, alarga a coluna. */
+.saldoDaFatura {
+  grid-area: saldo;
+  justify-self: end;
   font-weight: 700;
 }
 
-.previstoNaFatura,
-.pagar {
-  grid-column: 1 / -1;
-}
-
 .previstoNaFatura {
+  grid-area: nota;
   font-size: var(--tamanho-legenda);
   color: var(--texto-secundario);
+}
+
+.pagar {
+  grid-area: pagar;
+  justify-self: end;
+  margin-top: var(--espaco-2);
 }
 
 .arquivadas {
@@ -239,18 +200,32 @@
 .arquivadas summary {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-3);
   min-height: 56px;
   font-weight: 650;
   color: var(--texto-secundario);
+  list-style: none;
   cursor: pointer;
+}
+
+.arquivadas summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Girar é movimento: com movimento reduzido a seta só troca de lado. */
+@media (prefers-reduced-motion: no-preference) {
+  .arquivadas summary :global(.lucide) {
+    transition: rotate var(--duracao-media) var(--curva);
+  }
+}
+
+.arquivadas[open] summary :global(.lucide) {
+  rotate: 180deg;
 }
 
 .arquivadas[open] {
   padding-bottom: var(--espaco-3);
-}
-
-.arquivadas .conta:last-child {
-  border-bottom: 0;
 }
 
 /* Formulários */
@@ -260,8 +235,22 @@
   gap: var(--espaco-4);
 }
 
+/* Os dois dias do cartão dividem a linha: cada campo recebe um ou dois algarismos. */
+.dias {
+  display: grid;
+  gap: var(--espaco-4);
+  align-items: start;
+}
+
+@media (min-width: 640px) {
+  .dias {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Envio à direita, como nos outros formulários e nos diálogos. */
 .formulario > button[type='submit'] {
-  justify-self: start;
+  justify-self: end;
 }
 
 @media (max-width: 639px) {
@@ -288,7 +277,7 @@
   font-weight: 600;
 }
 
-.erroNaConfirmacao .lucide {
+.erroNaConfirmacao :global(.lucide) {
   margin-top: 2px;
 }
 
@@ -336,72 +325,7 @@
   font-size: var(--tamanho-pequeno);
 }
 
-.linhas {
-  list-style: none;
-  padding: 0;
-}
-
-.linha {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--espaco-3);
-  min-height: 60px;
-  padding: var(--espaco-2) 0;
-  border-bottom: 1px solid var(--borda);
-}
-
-.linha:last-child {
-  border-bottom: 0;
-}
-
-.linha .descricao {
-  min-width: 0;
-}
-
-.descricao a {
-  display: block;
-  color: var(--texto);
-  font-weight: 650;
-  text-decoration: none;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.descricao a::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-
-.linha:hover .descricao a {
-  text-decoration: underline;
-}
-
-.detalhes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--espaco-2);
-  font-size: var(--tamanho-legenda);
-  color: var(--texto-terciario);
-}
-
-/* O ponto fica no fim de cada parte, e não no começo da seguinte: quando a linha quebra, ela não começa com ele. */
-.detalhes span:not(:last-child)::after {
-  content: '·';
-  margin-left: var(--espaco-2);
-}
-
-.valorDaLinha {
-  display: grid;
-  justify-items: end;
-  gap: 2px;
-  font-weight: 700;
-  text-align: right;
-}
-
+/* Valor mais leve, sempre ao lado da etiqueta que diz o estado (Pendente, Prevista, Agendado). */
 .previsto {
   color: var(--texto-secundario);
   font-weight: 600;

@@ -4,8 +4,8 @@ import { useEffect, useRef } from 'react';
 
 /**
  * Depois de um envio recusado, leva o foco ao primeiro campo com erro ou, sem campo
- * marcado, ao aviso geral. Durante o envio o botão fica desabilitado e perde o foco: sem
- * isto, o foco cai no <body> e o leitor de tela não anuncia nada.
+ * marcado, ao aviso geral. Um botão com `disabled` durante o envio perde o foco, que cai no
+ * <body>; com `pendente` o botão fica focável, mas é no erro que a pessoa precisa chegar.
  *
  * `estado` é o retorno da Server Action (um objeto novo a cada envio); `temErro` diz se
  * esse retorno é uma recusa.

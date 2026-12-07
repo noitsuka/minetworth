@@ -1,0 +1,42 @@
+{
+  "painel": {
+    "desktop": [
+      1116,
+      623
+    ],
+    "celular": [
+      390,
+      614
+    ]
+  },
+  "lancamento": {
+    "desktop": [
+      684,
+      475
+    ],
+    "celular": [
+      390,
+      586
+    ]
+  },
+  "projecao": {
+    "desktop": [
+      684,
+      695
+    ],
+    "celular": [
+      390,
+      496
+    ]
+  },
+  "calendario": {
+    "desktop": [
+      684,
+      382
+    ],
+    "celular": [
+      390,
+      404
+    ]
+  }
+}

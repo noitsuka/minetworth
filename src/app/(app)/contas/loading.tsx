@@ -1,5 +1,10 @@
-import { CarregandoPagina } from '@/componentes/basicos';
+import { CabecalhoDaPagina } from '@/componentes/basicos';
+import { AcoesReservadas, Carregamento } from '@/componentes/transicao/carregamento';
 
 export default function Carregando() {
-  return <CarregandoPagina titulo="Contas e cartões" mensagem="Carregando contas e cartões…" />;
+  return (
+    <Carregamento mensagem="Carregando contas e cartões…">
+      <CabecalhoDaPagina titulo="Contas e cartões" acoes={<AcoesReservadas rotulos={['Nova conta', 'Novo cartão']} />} />
+    </Carregamento>
+  );
 }

@@ -10,23 +10,57 @@ interface PropsDoValor {
   colorir?: boolean;
   /** Modo privacidade: o valor some da tela, mas o leitor de tela sabe que há um valor oculto. */
   oculto?: boolean;
+  /**
+   * O número principal da tela: algarismos proporcionais (o "1" tabular abre vãos em corpo grande)
+   * e o símbolo da moeda menor, em texto secundário. Listas e colunas continuam tabulares.
+   */
+  destaque?: boolean;
   className?: string;
 }
 
 const MENOS = '−';
 
-export function textoDoValor(centavos: number, moeda: Moeda = 'BRL', sinal: PropsDoValor['sinal'] = 'auto'): string {
-  const absoluto = formatarValor(Math.abs(centavos), moeda);
-  if (sinal === 'nenhum' || centavos === 0) return absoluto;
-  if (centavos < 0) return `${MENOS}${absoluto}`;
-  return sinal === 'sempre' ? `+${absoluto}` : absoluto;
+function prefixoDoSinal(centavos: number, sinal: PropsDoValor['sinal']): string {
+  if (sinal === 'nenhum' || centavos === 0) return '';
+  if (centavos < 0) return MENOS;
+  return sinal === 'sempre' ? '+' : '';
 }
 
-export function Valor({ centavos, moeda = 'BRL', sinal = 'auto', colorir = false, oculto = false, className }: PropsDoValor) {
-  const classes = [estilos.valor, 'valor', colorir && centavos > 0 && estilos.entrada, className].filter(Boolean).join(' ');
+export function textoDoValor(centavos: number, moeda: Moeda = 'BRL', sinal: PropsDoValor['sinal'] = 'auto'): string {
+  return `${prefixoDoSinal(centavos, sinal)}${formatarValor(Math.abs(centavos), moeda)}`;
+}
+
+export function Valor({ centavos, moeda = 'BRL', sinal = 'auto', colorir = false, oculto = false, destaque = false, className }: PropsDoValor) {
+  const classes = [estilos.valor, 'valor', destaque && estilos.destaque, colorir && centavos > 0 && estilos.entrada, className]
+    .filter(Boolean)
+    .join(' ');
+  // O sinal continua com o valor oculto: só a cor não pode distinguir entrada de saída.
+  const prefixo = prefixoDoSinal(centavos, sinal);
+  if (destaque) {
+    const absoluto = formatarValor(Math.abs(centavos), moeda);
+    const inicioDoNumero = absoluto.search(/\d/);
+    // O sinal vem antes do símbolo, como em textoDoValor: "−R$ 6.110,28".
+    return (
+      <span className={classes}>
+        {oculto ? (
+          <>
+            <span aria-hidden>
+              {prefixo}
+              <span className={estilos.moeda}>{absoluto.slice(0, inicioDoNumero)}</span>••••
+            </span>
+            <span className="so-leitor">{centavos < 0 && sinal !== 'nenhum' ? 'valor negativo oculto' : 'valor oculto'}</span>
+          </>
+        ) : (
+          <>
+            {prefixo}
+            <span className={estilos.moeda}>{absoluto.slice(0, inicioDoNumero)}</span>
+            {absoluto.slice(inicioDoNumero)}
+          </>
+        )}
+      </span>
+    );
+  }
   if (oculto) {
-    // O sinal continua: só a cor não pode distinguir entrada de saída.
-    const prefixo = sinal === 'nenhum' || centavos === 0 ? '' : centavos < 0 ? MENOS : sinal === 'sempre' ? '+' : '';
     return (
       <span className={classes}>
         <span aria-hidden>{prefixo}R$ ••••</span>

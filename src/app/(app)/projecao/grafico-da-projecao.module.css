@@ -1,93 +1,38 @@
-.grafico {
-  display: grid;
-  gap: var(--espaco-2);
-}
-
-.area {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  grid-template-rows: 180px auto;
-  column-gap: var(--espaco-2);
-}
-
-@media (min-width: 900px) {
-  .area {
-    grid-template-rows: 220px auto;
-  }
-}
-
-.eixoY {
-  position: relative;
-  grid-row: 1;
-  min-width: 4.5ch;
-  font-size: var(--tamanho-legenda);
-  color: var(--texto-terciario);
-  font-variant-numeric: tabular-nums;
-}
-
-.eixoY span {
-  position: absolute;
-  right: 0;
-  top: var(--y);
-  translate: 0 -50%;
-  white-space: nowrap;
-}
-
-.eixoY .medida {
-  position: static;
-  display: block;
-  height: 0;
-  translate: none;
-  visibility: hidden;
-}
-
-.plano {
-  position: relative;
-  grid-row: 1;
-  grid-column: 2;
-}
-
-.svg {
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-.grade,
 .virada {
-  stroke: var(--borda);
+  stroke: var(--grade);
   stroke-width: 1;
 }
 
-.zero {
-  stroke: var(--alerta);
-  stroke-width: 1;
-  stroke-dasharray: 2 3;
-}
-
-.faixaNegativa {
-  fill: var(--alerta-suave);
-  opacity: 0.6;
-}
-
-.previsto,
-.cenario {
+/* Tudo aqui é futuro: 2 px, como o previsto do painel. */
+.linha {
   fill: none;
+  stroke-width: 2;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
 
 .previsto {
   stroke: var(--previsto);
-  stroke-width: 2;
-  stroke-dasharray: 5 4;
 }
 
-/* Pontilhado: o previsto é tracejado e o sólido é o realizado. */
 .cenario {
   stroke: var(--marca);
-  stroke-width: 3;
-  stroke-dasharray: 0.5 5;
+}
+
+/* Tracejado só quando divide o plano com o cenário: sozinho, tudo é previsto e o traço quebraria os degraus curtos. */
+.linha[data-tracejado] {
+  stroke-dasharray: 4 3;
+}
+
+/* Área chapada sob a linha, clara como a do previsto no painel. */
+.areaPrevista {
+  fill: var(--previsto);
+  fill-opacity: 0.08;
+}
+
+.areaDoCenario {
+  fill: var(--marca);
+  fill-opacity: 0.1;
 }
 
 .fimDoMes,
@@ -98,6 +43,7 @@
   translate: -50% -50%;
   border-radius: 50%;
   background: var(--superficie);
+  box-shadow: 0 0 0 2px var(--superficie);
 }
 
 .fimDoMes {
@@ -109,7 +55,7 @@
 .destaque {
   width: 10px;
   height: 10px;
-  border: 2.5px solid var(--previsto);
+  border: 2px solid var(--previsto);
 }
 
 .fimDoMes.negativo,
@@ -117,73 +63,111 @@
   border-color: var(--alerta);
 }
 
+/* Preso ao plano em qualquer x: no "hoje" ele começa no ponto, no fim do horizonte termina nele; mais largo que o plano, quebra a linha. */
 .rotuloDoDestaque {
   position: absolute;
-  top: calc(100% + 4px);
+  left: var(--x);
+  top: calc(var(--y) + 9px);
+  translate: calc(var(--p) * -1%) 0;
+  width: max-content;
+  max-width: 100%;
   padding: 2px var(--espaco-2);
   border-radius: var(--raio-pequeno);
   background: var(--superficie-elevada);
   box-shadow: var(--sombra-media);
   font-size: var(--tamanho-legenda);
   font-weight: 650;
-  white-space: nowrap;
 }
 
-.rotuloDoDestaque[data-acima] {
+.rotuloDoDestaque[data-estreito='acima'] {
   top: auto;
-  bottom: calc(100% + 4px);
+  bottom: calc(100% - var(--y) + 9px);
 }
 
-.rotuloDoDestaque[data-lado='direita'] {
-  left: -4px;
+.rotuloDoDestaque[data-estreito='nenhum'] {
+  display: none;
 }
 
-.rotuloDoDestaque[data-lado='esquerda'] {
-  right: -4px;
+/* Com o gráfico a partir de 480 px, o plano tem ao menos PLANO_LARGO (400 px): vale o lugar calculado para ele. */
+@container (min-width: 480px) {
+  /* Com o atributo, para vencer as regras do celular acima (a container query não soma especificidade). */
+  .rotuloDoDestaque[data-largo] {
+    display: block;
+    top: calc(var(--y) + 9px);
+    bottom: auto;
+  }
+
+  .rotuloDoDestaque[data-largo='acima'] {
+    top: auto;
+    bottom: calc(100% - var(--y) + 9px);
+  }
+
+  .rotuloDoDestaque[data-largo='nenhum'] {
+    display: none;
+  }
 }
 
-.eixoX {
-  position: relative;
-  grid-column: 2;
-  height: 1.5em;
-  margin-top: var(--espaco-1);
-  font-size: var(--tamanho-legenda);
-  color: var(--texto-terciario);
-}
-
-.eixoX span {
+/* Chave e valor no fim de cada linha do simulador, à direita do plano, sobre a linha que passar por baixo. */
+.rotuloFinal {
   position: absolute;
-  left: var(--x);
-  translate: -50% 0;
-  white-space: nowrap;
-}
-
-.eixoX span[data-inicio] {
-  translate: 0 0;
-}
-
-.legenda {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espaco-2) var(--espaco-5);
-  padding: 0;
-  list-style: none;
-  font-size: var(--tamanho-pequeno);
-  color: var(--texto-secundario);
-}
-
-.legenda li {
+  right: 0;
+  bottom: calc(100% - var(--y) + 6px);
   display: flex;
   align-items: center;
   gap: var(--espaco-2);
+  padding: 2px var(--espaco-2);
+  border-radius: var(--raio-pequeno);
+  background: var(--superficie-elevada);
+  box-shadow: var(--sombra-media);
+  font-size: var(--tamanho-legenda);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.legenda li::before {
-  content: '';
-  width: 22px;
-  border-top: 2px dashed var(--previsto);
+.rotuloFinal[data-abaixo] {
+  top: calc(var(--y) + 6px);
+  bottom: auto;
 }
 
-.legenda li[data-estilo='cenario']::before {
-  border-top: 3px dotted var(--marca);
+/* Com o plano estreito, o mês a menos de 20% do "hoje" encostaria nele. */
+@container (width < 640px) {
+  .vizinhoDoHoje {
+    visibility: hidden;
+  }
+}
+
+/* No celular os dois valores cobririam metade das linhas: ficam a legenda logo acima, a leitura e a tabela. */
+@container (width < 480px) {
+  .rotuloFinal {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .linha {
+    stroke: CanvasText;
+  }
+
+  .areaPrevista,
+  .areaDoCenario {
+    display: none;
+  }
+
+  .virada {
+    stroke: GrayText;
+  }
+
+  .fimDoMes,
+  .destaque {
+    forced-color-adjust: none;
+    background: Canvas;
+    border-color: CanvasText;
+    box-shadow: 0 0 0 2px Canvas;
+  }
+
+  .rotuloDoDestaque,
+  .rotuloFinal {
+    border: 1px solid CanvasText;
+  }
 }

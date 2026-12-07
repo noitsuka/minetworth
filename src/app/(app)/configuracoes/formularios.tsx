@@ -1,9 +1,11 @@
 'use client';
 
-import { type ReactNode, useActionState, useState } from 'react';
+import { Check, ChevronDown, Copy } from 'lucide-react';
+import { type ReactNode, useActionState, useRef, useState } from 'react';
 import { Aviso } from '@/componentes/basicos';
 import { Botao } from '@/componentes/botao';
 import { CampoSelecao, CampoTexto } from '@/componentes/campos';
+import estilosDosCampos from '@/componentes/campos.module.css';
 import { Dialogo } from '@/componentes/dialogo';
 import estilosDoDialogo from '@/componentes/dialogo.module.css';
 import { useFocoNoErro } from '@/componentes/foco-no-erro';
@@ -41,15 +43,13 @@ export function FormularioDePerfil({ nome, email }: { nome: string; email: strin
     <form ref={formulario} action={acao} className={estilos.formulario}>
       <Retorno estado={estado} />
       <CampoTexto rotulo="Nome" name="nome" defaultValue={anteriorDe(estado, 'nome') ?? nome} maxLength={60} autoComplete="given-name" erro={erroDe(estado, 'nome')} />
-      <div className={estilos.linha}>
-        <p>
-          <strong>E-mail de acesso</strong>
-          {email}
-        </p>
+      <div className={estilosDosCampos.campo}>
+        <span className={estilosDosCampos.rotulo}>E-mail de acesso</span>
+        <p className={estilos.email}>{email}</p>
       </div>
       <div className={estilos.acoes}>
-        <Botao type="submit" variante="secundario" disabled={pendente}>
-          {pendente ? 'Salvando…' : 'Salvar nome'}
+        <Botao type="submit" variante="secundario" pendente={pendente} rotuloPendente="Salvando…">
+          Salvar nome
         </Botao>
       </div>
     </form>
@@ -94,8 +94,8 @@ export function FormularioDePreferencias({ moeda, fuso }: { moeda: string; fuso:
         </CampoSelecao>
       </div>
       <div className={estilos.acoes}>
-        <Botao type="submit" variante="secundario" disabled={pendente}>
-          {pendente ? 'Salvando…' : 'Salvar preferências'}
+        <Botao type="submit" variante="secundario" pendente={pendente} rotuloPendente="Salvando…">
+          Salvar preferências
         </Botao>
       </div>
     </form>
@@ -115,8 +115,8 @@ export function FormularioDeSenha() {
       </div>
       <p className={estilos.nota}>Ao trocar a senha, as sessões abertas em outros aparelhos são encerradas.</p>
       <div className={estilos.acoes}>
-        <Botao type="submit" variante="secundario" disabled={pendente}>
-          {pendente ? 'Trocando…' : 'Trocar senha'}
+        <Botao type="submit" variante="secundario" pendente={pendente} rotuloPendente="Trocando…">
+          Trocar senha
         </Botao>
       </div>
     </form>
@@ -124,6 +124,31 @@ export function FormularioDeSenha() {
 }
 
 type Ativacao = Extract<EstadoDoDoisFatores, { etapa: 'confirmar' }>;
+
+/** O rótulo não muda, e o botão não muda de largura: a confirmação aparece ao lado, num role="status". */
+function Copiar({ texto, rotulo }: { texto: string; rotulo: string }) {
+  const [resultado, setResultado] = useState<'copiado' | 'falhou' | null>(null);
+  const espera = useRef<ReturnType<typeof setTimeout>>(undefined);
+  async function copiar() {
+    clearTimeout(espera.current);
+    try {
+      await navigator.clipboard.writeText(texto);
+      setResultado('copiado');
+    } catch {
+      setResultado('falhou');
+    }
+    espera.current = setTimeout(() => setResultado(null), 4000);
+  }
+  return (
+    <div className={estilos.copiar}>
+      <Botao variante="secundario" pequeno onClick={copiar}>
+        {resultado === 'copiado' ? <Check aria-hidden /> : <Copy aria-hidden />}
+        {rotulo}
+      </Botao>
+      <span role="status">{resultado === 'copiado' ? 'Copiado.' : resultado === 'falhou' ? 'Não deu para copiar. Selecione o texto e copie.' : ''}</span>
+    </div>
+  );
+}
 
 export function AtivarDoisFatores() {
   // Fora do diálogo para sobreviver ao fechar: pedir de novo gera outro segredo e outros códigos, e o que o app já leu deixa de valer.
@@ -149,11 +174,17 @@ function ConfirmacaoDaAtivacao({ ativacao, fechar }: { ativacao: Ativacao; fecha
         <rect width={ativacao.qr.tamanho} height={ativacao.qr.tamanho} fill="#fff" />
         <path d={ativacao.qr.caminho} fill="#000" />
       </svg>
-      <p className={estilos.nota}>
-        Sem câmera? Digite esta chave no app: <code className={estilos.segredo}>{ativacao.segredo}</code>
-      </p>
+      <div className={estilos.chave}>
+        <p className={estilos.nota}>
+          Sem câmera? Digite esta chave no app: <code className={estilos.segredo}>{ativacao.segredo}</code>
+        </p>
+        <Copiar texto={ativacao.segredo} rotulo="Copiar chave" />
+      </div>
       <details className={estilos.codigos}>
-        <summary>Códigos de recuperação (guarde agora)</summary>
+        <summary>
+          Códigos de recuperação (guarde agora)
+          <ChevronDown aria-hidden />
+        </summary>
         <p className={estilos.nota}>Cada código entra uma vez, se você perder o celular. Eles não serão mostrados de novo.</p>
         <ul>
           {ativacao.codigosDeRecuperacao.map((c) => (
@@ -162,15 +193,17 @@ function ConfirmacaoDaAtivacao({ ativacao, fechar }: { ativacao: Ativacao; fecha
             </li>
           ))}
         </ul>
+        <Copiar texto={ativacao.codigosDeRecuperacao.join('\n')} rotulo={`Copiar os ${ativacao.codigosDeRecuperacao.length} códigos`} />
       </details>
       {erroDaConfirmacao && <Aviso tom="alerta" papel="alert">{erroDaConfirmacao}</Aviso>}
-      <CampoTexto rotulo="Código de 6 números" name="codigo" inputMode="numeric" autoComplete="one-time-code" maxLength={6} />
+      {/* Sem maxLength: colado do app, "123 456" tem 7 caracteres e o servidor tira o espaço. */}
+      <CampoTexto rotulo="Código de 6 números" name="codigo" inputMode="numeric" autoComplete="one-time-code" />
       <div className={estilosDoDialogo.acoes}>
         <Botao variante="secundario" onClick={fechar}>
           Cancelar
         </Botao>
-        <Botao type="submit" disabled={confirmando}>
-          {confirmando ? 'Confirmando…' : 'Confirmar e ativar'}
+        <Botao type="submit" pendente={confirmando} rotuloPendente="Confirmando…">
+          Confirmar e ativar
         </Botao>
       </div>
     </form>
@@ -193,8 +226,8 @@ function InicioDaAtivacao({ aoGerar, fechar }: { aoGerar: (ativacao: Ativacao) =
         <Botao variante="secundario" onClick={fechar}>
           Cancelar
         </Botao>
-        <Botao type="submit" disabled={iniciando}>
-          {iniciando ? 'Gerando…' : 'Continuar'}
+        <Botao type="submit" pendente={iniciando} rotuloPendente="Gerando…">
+          Continuar
         </Botao>
       </div>
     </form>
@@ -221,8 +254,8 @@ function FormularioDeDesativacao({ aoCancelar }: { aoCancelar: () => void }) {
         <Botao variante="secundario" onClick={aoCancelar}>
           Cancelar
         </Botao>
-        <Botao type="submit" disabled={pendente}>
-          {pendente ? 'Desativando…' : 'Desativar'}
+        <Botao type="submit" pendente={pendente} rotuloPendente="Desativando…">
+          Desativar
         </Botao>
       </div>
     </form>
@@ -236,7 +269,7 @@ export function EncerrarSessao({ id, children }: { id?: string; children: ReactN
   return (
     <form ref={formulario} action={acao} className={estilos.encerrar}>
       {id && <input type="hidden" name="id" value={id} />}
-      <Botao type="submit" variante={id ? 'fantasma' : 'secundario'} pequeno disabled={pendente}>
+      <Botao type="submit" variante={id ? 'fantasma' : 'secundario'} pequeno pendente={pendente}>
         {children}
       </Botao>
       <Retorno estado={estado} />
@@ -270,8 +303,8 @@ function FormularioDeExclusao({ aoCancelar }: { aoCancelar: () => void }) {
         <Botao variante="secundario" onClick={aoCancelar}>
           Cancelar
         </Botao>
-        <Botao type="submit" variante="perigo" disabled={pendente}>
-          {pendente ? 'Excluindo…' : 'Excluir definitivamente'}
+        <Botao type="submit" variante="perigo" pendente={pendente} rotuloPendente="Excluindo…">
+          Excluir definitivamente
         </Botao>
       </div>
     </form>

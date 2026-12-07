@@ -15,20 +15,92 @@
   transition:
     background-color var(--duracao-curta) var(--curva),
     border-color var(--duracao-curta) var(--curva),
-    transform var(--duracao-rapida) var(--curva);
+    color var(--duracao-curta) var(--curva),
+    scale var(--duracao-rapida) var(--curva);
 }
 
 .botao:hover {
   text-decoration: none;
 }
 
-.botao:active:not(:disabled) {
-  transform: scale(0.97);
+.botao:active:not(:disabled, [aria-busy='true']) {
+  scale: var(--escala-pressao);
 }
 
 .botao:disabled,
-.botao[aria-disabled='true'] {
+.botao[aria-disabled='true']:not([aria-busy='true']) {
   opacity: 0.55;
+}
+
+/* Enviando: continua com a cara de botão ativo, porque está trabalhando, não desligado. */
+.botao[aria-busy='true'] {
+  cursor: progress;
+}
+
+/* Rótulo normal e rótulo pendente na mesma célula: o mais largo define a largura, e nada pula. */
+.pilha {
+  display: inline-grid;
+}
+
+.pilha > span {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espaco-2);
+}
+
+.pilha > [aria-hidden='true'] {
+  visibility: hidden;
+}
+
+.indicador {
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.botao[aria-busy='true'] .indicador {
+  animation: aparecer var(--duracao-curta) var(--curva) var(--atraso-pendente) forwards;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .botao[aria-busy='true'] .indicador {
+    animation:
+      aparecer var(--duracao-curta) var(--curva) var(--atraso-pendente) forwards,
+      girar var(--duracao-laco) linear infinite;
+  }
+}
+
+/* Parado, um anel aberto parece quebrado: com movimento reduzido fica só o rótulo pendente. */
+@media (prefers-reduced-motion: reduce) {
+  .indicador {
+    display: none;
+  }
+}
+
+/* Cores forçadas pintariam a abertura do anel, e ele pareceria um botão de rádio parado. */
+@media (forced-colors: active) {
+  .indicador {
+    forced-color-adjust: none;
+    border-color: ButtonText;
+    border-inline-end-color: transparent;
+  }
+}
+
+@keyframes aparecer {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes girar {
+  to {
+    rotate: 1turn;
+  }
 }
 
 .primario {

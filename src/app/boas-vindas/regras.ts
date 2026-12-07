@@ -1,5 +1,11 @@
+import { ROTULOS_DOS_TIPOS, type TipoDeConta } from '@/dominio/contas';
 import { adicionarMeses, diasNoMes, montarData, separarData } from '@/dominio/datas';
 import { diaDaSerie, type RegraDeRecorrencia } from '@/dominio/recorrencia';
+
+/** O campo vem vazio, com o banco como exemplo; sem nome digitado, a conta leva o nome do tipo. */
+export function nomeDaContaPrincipal(nome: string | null, tipo: TipoDeConta): string {
+  return nome ?? ROTULOS_DOS_TIPOS[tipo];
+}
 
 /*
  * Primeira data das séries criadas nas boas-vindas. O saldo informado no passo 1 já

@@ -4,7 +4,6 @@ import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { z } from 'zod';
 import { CabecalhoDaPagina, LinkDeVolta, Secao } from '@/componentes/basicos';
-import { Botao } from '@/componentes/botao';
 import { textoDoValor, Valor } from '@/componentes/valor';
 import { formatarDataCurta, formatarMes, mesDaData } from '@/dominio/datas';
 import { listarCategorias } from '@/servidor/casos-de-uso/categorias';
@@ -79,9 +78,18 @@ export default async function PaginaDoLancamento({ params, searchParams }: Props
   const podeEstornar = l.tipo === 'despesa' && l.valor < 0 && aEstornar > 0 && l.efetivado && (l.parcelamentoId !== null || l.data <= hoje);
   const dasPernas = [l.contaId, pernas?.saida.contaId, pernas?.entrada.contaId];
 
+  // O LinkDeVolta diz o nome da tela de cima: a lista, ou a conta ou o cartão de onde a pessoa veio.
+  const contaDaVolta = voltar?.match(/^\/(?:contas|cartoes)\/([0-9a-f-]{36})/)?.[1];
+  const rotuloDaVolta =
+    !voltar || voltar.startsWith('/lancamentos')
+      ? 'Lançamentos'
+      : voltar.startsWith('/calendario')
+        ? 'Calendário'
+        : ((contaDaVolta && nome(contaDaVolta)) ?? 'Voltar');
+
   return (
     <>
-      <LinkDeVolta href={voltar ?? '/lancamentos'}>{voltar ? 'Voltar' : 'Lançamentos'}</LinkDeVolta>
+      <LinkDeVolta href={voltar ?? '/lancamentos'}>{rotuloDaVolta}</LinkDeVolta>
       <CabecalhoDaPagina titulo={titulo} descricao={descricao} />
       <Secao className={estilos.cartaoDoFormulario}>
         {devolucao ? (
@@ -129,11 +137,9 @@ export default async function PaginaDoLancamento({ params, searchParams }: Props
 
         <div className={estilos.acoesDoLancamento}>
           {(l.tipo === 'receita' || l.tipo === 'despesa') && !l.estornoDeId && (
-            <AcaoComErro acao={duplicar} campos={{ id: l.id }}>
-              <Botao type="submit" variante="secundario" pequeno>
-                <Copy aria-hidden />
-                Duplicar para hoje
-              </Botao>
+            <AcaoComErro acao={duplicar} campos={{ id: l.id }} botao={{ variante: 'secundario', pequeno: true }}>
+              <Copy aria-hidden />
+              Duplicar para hoje
             </AcaoComErro>
           )}
           {/* A chave remonta o diálogo, fechado e vazio, depois de cada estorno registrado. */}

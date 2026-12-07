@@ -23,7 +23,7 @@
 .exportacao > svg {
   width: 24px;
   height: 24px;
-  color: var(--marca);
+  color: var(--texto-terciario);
 }
 
 .exportacao > :not(svg) {
@@ -80,22 +80,32 @@
   }
 }
 
-input.arquivo {
-  padding: var(--espaco-1);
+/* O campo nativo fica invisível e focável; o rótulo com cara de botão abre a escolha do arquivo. */
+.escolhaDoArquivo {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-2) var(--espaco-3);
 }
 
-input.arquivo::file-selector-button {
-  min-height: 34px;
-  margin-right: var(--espaco-3);
-  padding: 0 var(--espaco-3);
-  border: 1px solid var(--borda-controle);
-  border-radius: var(--raio-pequeno);
-  background: var(--superficie-sutil);
-  color: var(--texto);
-  font: inherit;
+.arquivo {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  opacity: 0;
+}
+
+.arquivo:focus-visible + label {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+}
+
+.nomeDoArquivo {
+  min-width: 0;
   font-size: var(--tamanho-pequeno);
-  font-weight: 650;
-  cursor: pointer;
+  color: var(--texto-secundario);
+  overflow-wrap: anywhere;
 }
 
 .botoes {

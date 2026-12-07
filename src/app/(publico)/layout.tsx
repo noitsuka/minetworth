@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { SimboloDaMarca } from '@/componentes/marca';
+import { Marca } from '@/componentes/marca';
 import estilos from './privacidade/leitura.module.css';
 
 export default function LayoutPublico({ children }: { children: React.ReactNode }) {
@@ -7,13 +7,19 @@ export default function LayoutPublico({ children }: { children: React.ReactNode 
     <>
       <header className={estilos.topo}>
         <div className={estilos.coluna}>
-          <Link href="/" className={estilos.marca} aria-label="MiNetworth, página inicial">
-            <SimboloDaMarca tamanho={24} />
-            MiNetworth
-          </Link>
+          <Marca href="/" />
         </div>
       </header>
       <main className={estilos.coluna}>{children}</main>
+      {/* O documento termina com uma saída: o outro documento e as telas de acesso. */}
+      <footer className={estilos.rodape}>
+        <nav className={estilos.coluna} aria-label="Outras páginas">
+          <Link href="/termos">Termos de uso</Link>
+          <Link href="/privacidade">Política de privacidade</Link>
+          <Link href="/entrar">Entrar</Link>
+          <Link href="/criar-conta">Criar conta</Link>
+        </nav>
+      </footer>
     </>
   );
 }

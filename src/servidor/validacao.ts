@@ -54,8 +54,23 @@ export const zData = z.string('Informe a data.').refine(ehDataValida, 'Informe u
 
 export const zMes = z.string().refine(ehMesValido, 'Mês inválido.');
 
+/**
+ * Colado do app autenticador, o código vem como "123 456": sem os espaços, se sobrarem 6 números.
+ * O resto só perde os espaços das pontas; o hífen do código de recuperação fica.
+ */
+function juntarCodigo(texto: string): string {
+  const semEspacos = texto.replace(/\s/g, '');
+  return /^\d{6}$/.test(semEspacos) ? semEspacos : texto.trim();
+}
+
 /** Código de 6 números do app autenticador (TOTP). */
-export const zCodigoDoAutenticador = z.string().trim().regex(/^\d{6}$/);
+export const zCodigoDoAutenticador = z.string().transform(juntarCodigo).pipe(z.string().regex(/^\d{6}$/));
+
+/** Na entrada: os 6 números do app ou um código de recuperação. */
+export const zCodigoDeVerificacao = z
+  .string()
+  .transform(juntarCodigo)
+  .pipe(z.string().regex(/^(\d{6}|[\w-]{8,20})$/, 'Digite os 6 números do app autenticador ou um código de recuperação.'));
 
 export const zCor = z.enum(CORES, 'Escolha uma cor da lista.');
 

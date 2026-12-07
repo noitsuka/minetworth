@@ -23,16 +23,20 @@ colors:
   previsto: "light-dark(#5b6b8c, #9aaacb)"
   previsto-suave: "light-dark(#e9edf5, #222a3a)"
   foco: "light-dark(#1d5fd6, #7aa7ff)"
-  cat-jade: "light-dark(#1f8a5b, #1aa56e)"
-  cat-azul: "light-dark(#2d6cdf, #5d8bed)"
-  cat-ambar: "light-dark(#a8760a, #c89000)"
-  cat-coral: "light-dark(#e0583f, #e4725c)"
-  cat-violeta: "light-dark(#7b5cd6, #9f85f7)"
-  cat-oliva: "light-dark(#6e8b2a, #8da83f)"
-  cat-ciano: "light-dark(#018a9f, #1aa4b7)"
-  cat-rosa: "light-dark(#d14c8b, #da5c95)"
-  cat-terracota: "light-dark(#b4532a, #ba5b31)"
-  cat-ardosia: "light-dark(#5f6b7a, #8893a2)"
+  cat-jade: "light-dark(#216736, #0aa286)"
+  cat-azul: "light-dark(#2967e0, #4c7ede)"
+  cat-ambar: "light-dark(#986a11, #c68f01)"
+  cat-coral: "light-dark(#ed636d, #d65f64)"
+  cat-violeta: "light-dark(#8f76f3, #9f86f8)"
+  cat-oliva: "light-dark(#719445, #8aab5e)"
+  cat-ciano: "light-dark(#158eb1, #2ea6c4)"
+  cat-rosa: "light-dark(#d04c80, #ec679f)"
+  cat-terracota: "light-dark(#9d3b0d, #b55a25)"
+  cat-ardosia: "light-dark(#4a5767, #5f6d7d)"
+  ordinal-1: "light-dark(#27302c, #b8c7bf)"
+  ordinal-2: "light-dark(#545f5a, #8a9891)"
+  ordinal-3: "light-dark(#848f89, #5c6b64)"
+  grade: "light-dark(#e9edeb, #212a26)"
 typography:
   display:
     fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
@@ -86,6 +90,15 @@ typography:
     fontWeight: 700
     letterSpacing: "-0.01em"
     fontFeature: "tnum"
+  marca:
+    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.125rem"
+    fontWeight: 800
+    letterSpacing: "-0.02em"
+  botao:
+    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.9375rem"
+    fontWeight: 650
 rounded:
   pequeno: "8px"
   padrao: "12px"
@@ -108,7 +121,7 @@ components:
   botao-primario:
     backgroundColor: "{colors.marca}"
     textColor: "{colors.sobre-marca}"
-    typography: "{typography.body}"
+    typography: "{typography.botao}"
     rounded: "{rounded.pequeno}"
     padding: "0 1rem"
     height: "44px"
@@ -117,6 +130,7 @@ components:
   botao-secundario:
     backgroundColor: "{colors.superficie}"
     textColor: "{colors.texto}"
+    typography: "{typography.botao}"
     rounded: "{rounded.pequeno}"
     padding: "0 1rem"
     height: "44px"
@@ -125,6 +139,7 @@ components:
   botao-fantasma:
     backgroundColor: "transparent"
     textColor: "{colors.texto-secundario}"
+    typography: "{typography.botao}"
     rounded: "{rounded.pequeno}"
     padding: "0 1rem"
     height: "44px"
@@ -134,6 +149,7 @@ components:
   botao-perigo:
     backgroundColor: "{colors.superficie}"
     textColor: "{colors.alerta}"
+    typography: "{typography.botao}"
     rounded: "{rounded.pequeno}"
     padding: "0 1rem"
     height: "44px"
@@ -177,11 +193,11 @@ components:
     rounded: "{rounded.padrao}"
     padding: "0.75rem 1rem"
   etiqueta:
-    backgroundColor: "{colors.superficie-sutil}"
+    backgroundColor: "{colors.borda}"
     textColor: "{colors.texto-secundario}"
     typography: "{typography.legenda}"
     rounded: "{rounded.pilula}"
-    padding: "2px 0.5rem"
+    padding: "1px 0.5rem"
   etiqueta-alerta:
     backgroundColor: "{colors.alerta-suave}"
     textColor: "{colors.alerta}"
@@ -231,6 +247,23 @@ components:
     backgroundColor: "{colors.superficie-sutil}"
     rounded: "{rounded.pilula}"
     height: "8px"
+  menu-de-acoes:
+    backgroundColor: "{colors.superficie-elevada}"
+    textColor: "{colors.texto}"
+    rounded: "{rounded.padrao}"
+    padding: "0.25rem"
+    width: "200px"
+  aviso-da-acao:
+    backgroundColor: "{colors.texto}"
+    textColor: "{colors.superficie}"
+    rounded: "{rounded.padrao}"
+    padding: "0.75rem 1rem"
+  leitura-do-grafico:
+    backgroundColor: "{colors.superficie-elevada}"
+    textColor: "{colors.texto-secundario}"
+    typography: "{typography.legenda}"
+    rounded: "{rounded.pequeno}"
+    padding: "0.5rem 10px"
 ---
 
 # Design System: MiNetworth
@@ -243,7 +276,7 @@ A MiNetworth segue o padrão consolidado da categoria: painel claro, uma cor de 
 
 A densidade é média. Cada tela é uma coluna de seções brancas sobre um fundo cinza-esverdeado, com títulos curtos, valores alinhados à direita e ações pequenas junto do item a que pertencem. O valor principal de uma tela aparece grande e sozinho; o resto fica em tamanho de leitura. Os componentes são discretos e precisos: bordas finas, sombra de 1 px nas seções, cantos arredondados sem exagero, verde só onde há ação ou dinheiro entrando.
 
-Os temas claro e escuro seguem o sistema operacional (ou a escolha da pessoa) e saem do mesmo token, declarado com `light-dark()`. Movimento existe só para dar continuidade (diálogos que sobem, ícones que pulsam durante a navegação) e desaparece com `prefers-reduced-motion`.
+Os temas claro e escuro seguem o sistema operacional (ou a escolha da pessoa) e saem do mesmo token, declarado com `light-dark()`. Movimento existe só para dar continuidade: a página que chega sobe 8 px, o mês desliza no sentido da seta, diálogos e folhas sobem, o link tocado pulsa enquanto a próxima tela não chega. Com `prefers-reduced-motion` nada se desloca nem muda de escala; ficam os esmaecimentos, em até 150 ms.
 
 Key Characteristics:
 - Uma cor de marca (verde-folha) para ação principal, item atual e dinheiro que entra.
@@ -267,22 +300,23 @@ Neutros levemente esverdeados, um verde de marca e três cores de estado (vermel
 - Fundo cinza-esverdeado (`fundo`): fundo da página.
 - Branco de superfície (`superficie`): seções, campos, botão secundário, barra lateral e barra inferior.
 - Superfície elevada (`superficie-elevada`): diálogos, folhas, menus e o rótulo flutuante do gráfico. No claro é igual à superfície; no escuro fica um passo mais clara.
-- Cinza de apoio (`superficie-sutil`): hover de botões e itens, trilho da barra de progresso, Etiqueta neutra, bloco do usuário na barra lateral, esqueleto de carregamento.
-- Borda fina (`borda`): contorno das seções e diálogos, divisórias de lista, linhas de grade do gráfico.
-- Borda de controle (`borda-controle`): contorno de campos, botão secundário e escolhas; série "Despesas" nos relatórios.
-- Texto principal (`texto`), texto secundário (`texto-secundario`: rótulos, descrições, botão fantasma) e texto terciário (`texto-terciario`: ajuda, eixos, datas pequenas, placeholder).
+- Cinza de apoio (`superficie-sutil`): hover de botões e itens, trilho da barra de progresso, bloco do usuário na barra lateral, esqueleto de carregamento, pílula do "Hoje" nos gráficos, faixa atrás das colunas do mês lido nos gráficos (com as barras desse mês contornadas por 2 px da superfície, para manterem o contraste e o vão).
+- Borda fina (`borda`): contorno das seções, diálogos e menus, divisórias de lista e de tabela, fundo da Etiqueta neutra (visível tanto sobre a superfície quanto sobre um bloco em `superficie-sutil`).
+- Grade do gráfico (`grade`): linhas de grade de 1 px, um passo mais recessivas que a borda, para as marcas falarem mais alto.
+- Borda de controle (`borda-controle`): contorno de campos, botão secundário e escolhas; linha de base dos gráficos e linha do "Hoje" no gráfico de saldo; série "Despesas" nos relatórios.
+- Texto principal (`texto`), que também é o fundo do AvisoDaAcao (com texto em `superficie`), texto secundário (`texto-secundario`: rótulos, descrições, botão fantasma) e texto terciário (`texto-terciario`: ajuda, eixos, datas pequenas, placeholder).
 
 ### Estados
 - Verde de entrada (`entrada`): valores positivos com `colorir`, série "Receitas", queda de gasto no comparativo. No claro coincide com a marca; no escuro é um tom mais baixo, dentro da faixa das séries.
-- Vermelho de alerta (`alerta`) e fundo de alerta (`alerta-suave`): erro de campo, Aviso e Etiqueta de alerta, botão de apagar, saldo negativo, linha do zero no gráfico.
-- Âmbar de atenção (`atencao`) e fundo de atenção (`atencao-suave`): Aviso e Etiqueta de atenção, alta de gasto no comparativo.
-- Cinza-azulado do previsto (`previsto`) e fundo do previsto (`previsto-suave`): linha tracejada do saldo futuro, marcador do dia mais apertado, Etiqueta de previsto, Aviso informativo.
+- Vermelho de alerta (`alerta`) e fundo de alerta (`alerta-suave`): erro de campo, Aviso e Etiqueta de alerta, botão de apagar, saldo negativo, linha tracejada do zero e faixa abaixo de zero nos gráficos, trecho da barra de consumo que passou de 100%.
+- Âmbar de atenção (`atencao`) e fundo de atenção (`atencao-suave`): Aviso e Etiqueta de atenção, alta de gasto no comparativo, barra de consumo a partir de 80% do limite.
+- Cinza-azulado do previsto (`previsto`) e fundo do previsto (`previsto-suave`): linha tracejada do saldo futuro, marcador do dia mais apertado, segmento listrado do que ainda vai sair na barra de progresso, Etiqueta de previsto, Aviso informativo.
 - Azul de foco (`foco`): contorno de foco do teclado e anel dos campos. Não aparece em nenhum outro papel.
 
 ### Séries de gráfico
 - Dez cores de categoria (`cat-jade`, `cat-azul`, `cat-ambar`, `cat-coral`, `cat-violeta`, `cat-oliva`, `cat-ciano`, `cat-rosa`, `cat-terracota`, `cat-ardosia`), escolhidas pela pessoa para cada categoria. Aparecem como ponto de cor, barra de categoria e segmento de gráfico, sempre com o nome ao lado.
 - No escuro, as cores de série (`entrada` e `cat-*`) ficam entre L 0,57 e 0,69 em OKLCH para não brilharem sobre o fundo.
-- Nos relatórios, o que não é categoria usa neutros: Despesas em `borda-controle` ao lado de Receitas em `entrada`; contas fixas, parcelas e gastos avulsos na rampa de `texto-terciario` até `borda-controle`, validada como ordinal. O par Receitas e Despesas reprova de propósito no piso de croma do validador de paleta; legenda, total e tabela dão a identidade.
+- Nos relatórios, o que não é categoria usa neutros: Despesas em `borda-controle` ao lado de Receitas em `entrada`; contas fixas, parcelas e gastos avulsos na rampa `ordinal-1` a `ordinal-3` (um matiz neutro, do mais forte ao mais fraco), validada como ordinal nos dois temas, com a ponta fraca acima de 3:1 sobre a superfície; as faturas usam a mesma rampa quando ficam em neutros. O par Receitas e Despesas reprova de propósito no piso de croma do validador de paleta; legenda, total e tabela dão a identidade.
 
 ### Named Rules
 **Regra da cor única.** O verde é a única cor de marca. Vermelho e âmbar aparecem só em estados de alerta e atenção, nunca como decoração ou destaque de seção.
@@ -297,10 +331,10 @@ Display Font: Manrope (com ui-sans-serif, system-ui, sans-serif)
 Body Font: Manrope
 Label/Mono Font: Manrope com algarismos tabulares
 
-Character: Uma família só, geométrica e legível, com o peso fazendo a hierarquia. Títulos em 700, valor em destaque em 800 com espaçamento negativo, rótulos em 650.
+Character: Uma família só, geométrica e legível, com o peso fazendo a hierarquia. Títulos em 700, valor em destaque em 800 com espaçamento negativo, rótulos em 650. O nome da marca vai em 800, 1,125 rem (`tamanho-marca`), com -0,02em.
 
 ### Hierarchy
-- Display (800, clamp de 2,25 a 3,25 rem, 1,05): o valor principal da tela, como o "Livre para gastar" do painel. Um por tela.
+- Display (800, clamp de 2,25 a 3,25 rem, 1,05): o valor principal da tela, como o "Livre para gastar" do painel, com `Valor destaque`. Um por tela.
 - Headline (700, clamp de 1,375 a 1,75 rem, 1,2): título da página (CabecalhoDaPagina) e o mês do NavegadorDeMes quando é o título.
 - Title (700, 1,25 rem, 1,2): título de diálogo e valores dos indicadores.
 - Título de seção (700, 1,0625 rem, 1,2): `h2` da Secao e `h3` do Vazio.
@@ -312,13 +346,13 @@ Character: Uma família só, geométrica e legível, com o peso fazendo a hierar
 Campos de formulário usam 1 rem para o iOS não ampliar a página no foco.
 
 ### Named Rules
-**Regra do algarismo tabular.** Todo número de dinheiro, data e tabela usa `font-variant-numeric: tabular-nums` (classe `valor`, `time`, `table`). Colunas alinham e nada pula quando o valor muda.
+**Regra do algarismo tabular.** Todo número de dinheiro, data e tabela usa `font-variant-numeric: tabular-nums` (classe `valor`, `time`, `table`). Colunas alinham e nada pula quando o valor muda. A única exceção é o número em destaque da tela (`Valor destaque`), em algarismos proporcionais, porque o "1" tabular abre vãos em corpo grande.
 
 **Regra do formato pt-BR.** Datas curtas das listas são "3 de dez" no ano corrente e "3 de dez de 2027" fora dele (`formatarDataCurta`). Mês por extenso com inicial maiúscula no NavegadorDeMes ("Dezembro de 2026"). Dinheiro sempre por `Valor` ou `textoDoValor`, nunca formatado à mão.
 
 ## Layout
 
-A área logada tem uma coluna de conteúdo de até 1180 px (`largura-conteudo`), centralizada. A partir de 1024 px, uma barra lateral fixa de 248 px fica à esquerda, com a marca, o botão "Novo lançamento", oito seções, Configurações separada por uma linha e, no pé, o bloco da pessoa com "Ocultar valores" e "Sair". Abaixo de 1024 px a barra lateral some e entra uma barra inferior fixa com cinco itens: Painel, Lançamentos, o botão redondo de lançar no centro, Projeção e "Mais". "Mais" abre uma folha inferior com as outras seções, Configurações, "Ocultar valores" e "Sair"; quando a seção atual só existe na folha, "Mais" fica marcado como atual. A página reserva 96 px no pé para a barra e usa `scroll-padding-bottom` para o foco do teclado não ficar escondido atrás dela.
+A área logada tem uma coluna de conteúdo de até 1180 px (`largura-conteudo`), centralizada. A partir de 1024 px, uma barra lateral fixa de 248 px fica à esquerda, com a marca, o botão "Novo lançamento", oito seções, Configurações separada por uma linha e, no pé, o bloco da pessoa com "Ocultar valores" e "Sair". Abaixo de 1024 px a barra lateral some e entra uma barra inferior fixa com cinco itens: Painel, Lançamentos, o botão redondo de lançar no centro, Projeção e "Mais". "Mais" abre uma folha inferior com as outras seções, Configurações, "Ocultar valores" e "Sair"; quando a seção atual só existe na folha, "Mais" fica marcado como atual. A barra mede 65 px (`altura-da-barra-inferior`: itens de 56 px, 4 px de respiro em cima e embaixo e a borda), mais a área segura do aparelho. A página reserva essa altura e mais 32 px no pé, e usa `scroll-padding-bottom` para o foco do teclado não ficar escondido atrás da barra.
 
 Espaçamento em passos de 4 px (`espaco-1` a `espaco-12`). Conteúdo com respiro de 16 px no celular, 24 px a partir de 640 px e 32 px no desktop. Seções separadas por 16 px, 20 px no desktop largo. Formulários de uma coluna param em 40 rem (`largura-do-formulario`); acima de 640 px, pares de campos dividem a linha em duas colunas.
 
@@ -333,15 +367,15 @@ O sistema é quase plano. A profundidade vem do contraste entre o fundo cinza-es
 
 ### Shadow Vocabulary
 - Baixa (`box-shadow: 0 1px 2px var(--cor-sombra)`): toda Secao em repouso.
-- Média (`box-shadow: 0 4px 12px var(--cor-sombra), 0 1px 3px var(--cor-sombra)`): botão redondo de lançar, rótulo flutuante do gráfico, link de pular para o conteúdo.
-- Alta (`box-shadow: 0 16px 40px var(--cor-sombra-forte), 0 4px 12px var(--cor-sombra)`): diálogos, folhas e menus de ação, sobre um fundo `rgb(0 0 0 / 0.35)`.
+- Média (`box-shadow: 0 4px 12px var(--cor-sombra), 0 1px 3px var(--cor-sombra)`): botão redondo de lançar, rótulos diretos e rótulo flutuante dos gráficos, link de pular para o conteúdo.
+- Alta (`box-shadow: 0 16px 40px var(--cor-sombra-forte), 0 4px 12px var(--cor-sombra)`): diálogos, folhas, menus de ação e o AvisoDaAcao. Diálogos e folhas escurecem a página com `fundo-do-modal` (`rgb(0 0 0 / 0.35)`), que entra e sai em fade junto com eles.
 
 ### Named Rules
 **Regra das três alturas.** Só existem as três sombras dos tokens: baixa para o que está na página, média para o que flutua sobre um elemento, alta para o que cobre a página. Nada de sombra decorativa em hover.
 
 ## Shapes
 
-Cantos arredondados em quatro medidas: 8 px nos controles (botões, campos, itens de navegação e de menu), 12 px nos blocos internos (Aviso, menu de ações, bloco da pessoa), 16 px nos contêineres (Secao, diálogo, folha, esqueleto de carregamento) e pílula para Etiqueta, escolhas, barras de progresso e pontos de cor. No celular, diálogos e folhas encostam no pé da tela e só arredondam os cantos de cima. O símbolo da marca é um quadrado de raio 7 em 24 com um traço em degraus, o saldo subindo.
+Cantos arredondados em quatro medidas: 8 px nos controles (botões, campos, itens de navegação e de menu), 12 px nos blocos internos (Aviso, AvisoDaAcao, menu de ações, bloco da pessoa), 16 px nos contêineres (Secao, diálogo, folha, esqueleto de carregamento) e pílula para Etiqueta, escolhas, barras de progresso, pontos de cor e a marcação do item atual na barra inferior. Nos gráficos, a ponta das barras arredonda 4 px só do lado do valor; o lado da base fica reto. No celular, diálogos e folhas encostam no pé da tela e só arredondam os cantos de cima. O símbolo da marca é um quadrado de raio 7 em 24 com um traço em degraus, o saldo subindo.
 
 Bordas são sempre de 1 px: `borda` para separar, `borda-controle` para o que recebe clique ou digitação. Categorias aparecem como pontos de 10 px; "Outras" usa um anel vazio em texto terciário.
 
@@ -356,11 +390,12 @@ Discretos e precisos: cada componente faz uma coisa, com o mesmo visual em todas
 - Fantasma: sem fundo, texto secundário. Setas do NavegadorDeMes e ações de baixo peso.
 - Perigo: superfície branca, borda e texto vermelhos. Só para apagar ou desfazer algo sem volta.
 - Pequeno: 36 px de altura e texto de 0,8125 rem; 44 px em toque. Só ícone: quadrado, exige `aria-label`.
-- Hover / Focus: troca de fundo em 150 ms; ao pressionar, escala 0,97 em 100 ms; desabilitado a 55% de opacidade. Foco com contorno azul de 2 px afastado 2 px.
+- Hover / Focus: troca de fundo em 150 ms; ao pressionar, escala 0,97 (`escala-pressao`) em 100 ms; desabilitado a 55% de opacidade. Foco com contorno azul de 2 px afastado 2 px.
+- Pendente: botão de envio com `pendente` e `rotuloPendente` ("Salvando…"). Os dois rótulos ocupam a mesma célula, então a largura não muda. O botão ganha `aria-busy`, continua focável, com opacidade cheia e cursor de progresso, e um clique repetido não reenvia. Um anel aberto de 1em aparece depois de 120 ms (`atraso-pendente`) e gira em 800 ms; com movimento reduzido fica só o rótulo pendente; em cores forçadas o anel continua aberto. Nunca `disabled` junto com `pendente`.
 
 ### Chips
 - Etiqueta: pílula de legenda em 700 nos tons neutro, marca, atenção, alerta e previsto. Alerta e atenção sempre com ícone (CircleAlert e TriangleAlert quando nenhum é passado).
-- EscolhaPorLink e opções de rádio: pílulas de 44 px com borda de controle; a escolhida ganha borda verde, fundo verde-claro e, no EscolhaPorLink, um ícone de visto. Trocam a página por link e funcionam sem JavaScript.
+- EscolhaPorLink e opções de rádio: pílulas de 44 px com borda de controle, texto em 600; a escolhida ganha borda verde, fundo verde-claro e, no EscolhaPorLink, um ícone de visto. Trocam a página por link e funcionam sem JavaScript. O visto existe em todas as pílulas, fechado com largura 0, e abre em 150 ms na escolhida; a pílula tocada já aparece escolhida enquanto a página carrega, e a antiga deixa de aparecer. Abaixo de 640 px a fileira não quebra: rola de lado, com a borda direita esmaecida enquanto há mais. Em cores forçadas a escolhida fica em Highlight.
 
 ### Cards / Containers
 - Corner Style: 16 px.
@@ -371,31 +406,71 @@ Discretos e precisos: cada componente faz uma coisa, com o mesmo visual em todas
 
 ### Inputs / Fields
 - Style: 44 px de altura, borda de controle, cantos de 8 px, fundo branco, texto de 1 rem. Rótulo acima em label secundário; "(opcional)" em peso 500 e texto terciário; ajuda abaixo em texto terciário.
-- Focus: borda azul de foco e anel de 3 px com o azul a 25%.
-- Error / Disabled: borda vermelha com `aria-invalid`, mensagem em vermelho 600 com ícone. Depois de um envio recusado, o foco vai para o primeiro campo inválido ou para o aviso geral (`useFocoNoErro`).
+- Focus: borda azul de foco e anel de 3 px com o azul a 25%, com transição de 150 ms.
+- Error / Disabled: borda vermelha com `aria-invalid` (2 px em cores forçadas), mensagem em vermelho 600 com ícone, que entra só por opacidade, sem tremer. Depois de um envio recusado, o foco vai para o primeiro campo inválido ou para o aviso geral (`useFocoNoErro`).
 
 ### Navigation
-- Barra lateral: itens de 44 px com ícone e texto secundário em 600; hover em cinza de apoio; o atual ganha fundo verde-claro, texto principal e ícone verde.
-- Barra inferior: itens de 56 px com ícone de 22 px e legenda em texto terciário; o atual fica verde. Botão de lançar redondo de 52 px, verde, com sombra média.
-- Durante a navegação, o ícone do link pulsa (IconeDoLink); com movimento reduzido, só esmaece.
+- Marca: símbolo de 28 px e "MiNetworth" na tipografia da marca, sem quebrar e sem o símbolo encolher; com `href`, é um link de 44 px. Todo layout usa o componente `Marca`.
+- Barra lateral: itens de 44 px com ícone e texto secundário em 600; hover em cinza de apoio; o atual ganha fundo verde-claro, texto principal em 700 e ícone verde.
+- Barra inferior: itens de 56 px com ícone de 22 px e legenda em texto terciário; o atual fica verde, com o ícone numa pílula verde-clara; ao toque, a pílula fica em cinza de apoio. Botão de lançar redondo de 52 px, verde, com sombra média, que encolhe a 0,94 (`escala-pressao-forte`) ao toque.
+- O item tocado ganha a marcação de atual enquanto a página carrega, e o antigo a perde no mesmo quadro; `aria-current` continua na página que está na tela.
+- Durante a navegação, o conteúdo do link (IconeDoLink) pulsa em 900 ms, só depois de 120 ms, para a navegação rápida não piscar; com movimento reduzido, só esmaece a 45%.
+- NavegadorDeMes: setas de botão fantasma pequeno e o mês com a largura do mais longo, para as setas não mudarem de lugar entre um mês e outro; "Voltar para hoje" fica fora dessa largura.
 - LinkDeVolta: seta e nome da tela de cima, em label secundário, no topo de toda tela de detalhe.
+
+### Movimento
+Tokens em `tokens.css`; nenhuma duração, curva ou distância fora deles.
+- Durações: `duracao-rapida` 100 ms (pressão, troca de mês), `duracao-curta` 150 ms (hover, saídas, troca de filtro, entrada da página), `duracao-media` 250 ms (entradas de diálogo, `details`), `duracao-longa` 350 ms (folha que sobe a própria altura), `duracao-laco` 800 ms (anel do botão pendente) e `duracao-pulso` 900 ms (IconeDoLink).
+- Curvas: `curva` (`cubic-bezier(0.22, 1, 0.36, 1)`) para o que entra ou muda de estado; `curva-saida` (`cubic-bezier(0.5, 0, 0.75, 0)`) para o que sai; linear só no giro do anel pendente e `ease-in-out` só no pulso alternado do IconeDoLink, os dois laços. Abre mais devagar do que fecha.
+- Distâncias e escalas: `deslocamento-curto` 4 px, `deslocamento` 8 px, `deslocamento-longo` 16 px, `deslocamento-folha` 100%; `escala-pressao` 0,97, `escala-pressao-forte` 0,94 (só o botão de lançar), `escala-entrada` 0,98 (menu e a imagem da abertura da landing, que assenta ao carregar).
+- Atrasos: `atraso-pendente` 120 ms e `atraso-esqueleto` 450 ms. Atrasos não são movimento e valem também com movimento reduzido.
+- Movimento reduzido: deslocamentos vão a 0, escalas a 1, `duracao-media` e `duracao-longa` caem para 150 ms. Opacidade e cor continuam.
+- `details` abre com altura e opacidade em 250 ms e fecha em 150 ms; com movimento reduzido, só a opacidade.
+
+### Transições de página
+`<ViewTransition>` do React, com as classes em `base.css`. Só o conteúdo anima: a barra lateral e o fundo trocam de uma vez, e a barra inferior e o AvisoDaAcao ficam parados por cima.
+- Troca de página: a que sai some em 100 ms e a que chega aparece subindo 8 px em 150 ms, sem esperar a saída.
+- Troca de mês: o conteúdo sai para um lado e o novo entra do outro, 16 px, no sentido da seta, em 100 ms; as setas ficam paradas e só o nome do mês troca.
+- Troca de filtro (EscolhaPorLink): troca cruzada em 150 ms, no lugar. Nos gráficos, o plano antigo esmaece a 60% depois de 120 ms enquanto o período novo não chega.
+- Pela folha "Mais" nada anima: a folha desce por cima da troca. Voltar e avançar do navegador e atualizações sem tipo (salvar, ocultar valores) também não animam.
+- Com movimento reduzido os grupos não mudam de lugar nem de tamanho; ficam os fades.
 
 ### Dialogs
 - Dialogo, Folha e ConfirmarAcao usam `<dialog>` nativo com `showModal`: 480 px de largura no desktop, folha inferior abaixo de 640 px. Título em Title, botão de fechar de 44 px no canto, descrição em texto secundário lida junto com o título.
-- Abrem em 250 ms e fecham em 150 ms, subindo 8 px (ou a altura toda no celular).
-- Ações alinhadas à direita, Cancelar antes da ação. Cancelar é sempre um botão comum que chama `fechar`, nunca um submit com `formMethod="dialog"`. Vermelho (variante perigo) só na ação de apagar.
-- MenuDeAcoes: botão de reticências que abre um popover nativo com sombra alta e itens de 44 px; ações perigosas em vermelho. Os rótulos são "Editar" e "Excluir".
+- No desktop, abrem em 250 ms subindo 8 px com opacidade e fecham em 150 ms acelerando. No celular, sobem a própria altura sem esmaecer, em 350 ms, e descem em 250 ms; com movimento reduzido, só opacidade. O fundo `fundo-do-modal` entra e sai em fade junto.
+- A Folha marca a saída e só fecha (e desmonta) depois dela, com o foco ainda dentro. Fechar um Dialogo por qualquer caminho descarta o que foi digitado: reabrir mostra os valores salvos.
+- Ações alinhadas à direita, Cancelar antes da ação. Cancelar é sempre um botão comum que chama `fechar`, nunca um submit com `formMethod="dialog"`. Vermelho (variante perigo) só na ação de apagar. O botão que abre o Dialogo é secundário pequeno por padrão.
+- MenuDeAcoes: botão de reticências de 36 px (44 px em toque) que abre um popover nativo de 200 px de largura mínima, raio de 12 px e sombra alta, com itens de 44 px em 600; ações perigosas em vermelho. Abre do canto do gatilho, de 0,98 para 1 com opacidade, em 150 ms, e fecha em 100 ms. Os rótulos são "Editar" e "Excluir".
 
 ### Avisos, vazios e carregamento
 - Aviso: bloco de 12 px de raio em fundo suave (info, atenção, alerta, sucesso), texto principal e ícone na cor do tom. Erros que precisam ser anunciados usam `papel="alert"`.
-- Vazio: ícone de 28 px em texto terciário, título de seção, uma frase de até 44ch e, se houver, uma ação. Todo estado vazio usa este componente.
-- CarregandoPagina: o título já aparece, dois blocos cinza ocupam o lugar do conteúdo e só surgem depois de 350 ms, para telas rápidas não piscarem. A mensagem vai para leitores de tela em `role="status"`.
+- AvisoDaAcao: confirmação depois de uma ação ("Lançamento salvo"), fixa no pé da tela, acima da barra inferior, em texto principal invertido (fundo `texto`, texto `superficie`), peso 650, raio de 12 px e sombra alta, com ícone em verde-claro. Fica 4 s na tela; o tempo pausa com foco, com o ponteiro e com a aba oculta. Entra subindo 8 px em 250 ms e sai descendo 4 px em 150 ms. A região `role="status"` fica sempre montada.
+- Vazio: alinhado à esquerda, ícone de 28 px em texto terciário, título de seção, uma frase de até 44ch e no máximo uma ação, que vira botão secundário pequeno. Todo estado vazio usa este componente.
+- Carregamento: o `loading.tsx` mostra o cabeçalho da página que vai chegar (título, mês ou descrição reservados, no mesmo lugar e na mesma largura), e os blocos cinza de 16 px de raio só surgem depois de 450 ms (`atraso-esqueleto`), também com movimento reduzido, para telas rápidas não piscarem. O fallback é opaco e some em 100 ms por cima da página que chegou. A mensagem vai para leitores de tela em `role="status"`.
+
+### Listas e tabelas
+- Lista e Linha: linhas de no mínimo 44 px com início (ponto de cor ou ícone), título em 600, detalhes em legenda terciária, valor em 700 à direita e ações. O link do título cobre a linha inteira; hover e foco aparecem na linha (fundo cinza de apoio, contorno azul por dentro). As linhas avançam 8 px sobre o respiro da seção, e a divisória de 1 px fica recuada como o texto.
+- TabelaDeValores: onde o mesmo rótulo se repetiria em cada linha (faturas do cartão, contas fixas, planejamento, valores dos gráficos). Texto de 0,8125 rem, cabeçalho em legenda secundária 650, valores à direita, divisórias em `borda`, total opcional em 700 no rodapé. A primeira coluna fica parada e a tabela rola de lado, com a borda direita esmaecida enquanto há mais e uma divisa de 1 px que só aparece depois de rolar.
+
+### Barra de progresso
+Trilho de 8 px em pílula, `superficie-sutil`. Neutra por padrão (texto terciário); `tom="marca"` para dinheiro guardado (metas); `tom="consumo"` para orçamentos, limite do cartão e renda comprometida, que fica âmbar a partir de 80% e, acima de 100%, estende a escala até o valor, marca os 100% com um tique de 2 px em `texto`, mantém âmbar até o tique e pinta o excesso em alerta, sempre com ícone ao lado. O que ainda vai sair entra como segmento listrado em `previsto`; o planejado pode ter um tique. Os segmentos se separam por 2 px da superfície. Valor e total ficam escritos ao lado; `aria-valuenow` fica entre 0 e 100 e o texto acessível diz o percentual real. Sem `rotulo`, a barra é só desenho (categorias). Em cores forçadas: trilho contornado, preenchimento em CanvasText e excesso em Highlight.
 
 ### Valor
-Componente de todo número de dinheiro. Algarismos tabulares, sem quebra de linha, sinal de menos tipográfico. `colorir` pinta só entradas positivas em verde de entrada; saídas ficam na cor do texto com o sinal. `oculto` troca o número por "R$ ••••", mantém o sinal e avisa o leitor de tela ("valor oculto" ou "valor negativo oculto").
+Componente de todo número de dinheiro. Algarismos tabulares, sem quebra de linha, sinal de menos tipográfico. `colorir` pinta só entradas positivas em verde de entrada; saídas ficam na cor do texto com o sinal. `oculto` troca o número por "R$ ••••", mantém o sinal e avisa o leitor de tela ("valor oculto" ou "valor negativo oculto"). `destaque`, só no número principal da tela: algarismos proporcionais e "R$" a 0,55em, peso 650, em texto secundário; o sinal vem antes do símbolo ("−R$ 6.110,28", "−R$ ••••"). O tamanho e o peso 800 vêm da página.
+
+### Gráficos
+SVG próprio desenhado no servidor, com a leitura (`LeituraDoGrafico`) por cima, no cliente.
+- Plano de 180 px de altura (220 px a partir de 900 px), eixo de valores à esquerda com largura mínima de "R$ 10 mil", para os planos da mesma tela começarem na mesma vertical, e eixo do tempo embaixo, ambos em legenda terciária tabular. As trocas de forma dependem da largura do gráfico (container query), não da tela.
+- Grade de 1 px em `grade`; base das barras em `borda-controle`; zero como limiar, tracejado (2 3) em alerta, com a faixa abaixo dele em `alerta-suave` a 60%. Barras sempre partem do zero.
+- Marcas: colunas de até 32 px e no máximo 70% do mês, com 2 px entre as séries e ponta de 4 px; barras deitadas de 8 px; linhas de 2,5 px no realizado e 2 px no previsto, tracejado (4 3) só onde realizado e previsto dividem o plano; área chapada sob a linha, nunca gradiente.
+- Cores: categorias com as cores escolhidas; o que não é categoria em neutros (ver Colors). A legenda desenha a chave com borda (bloco, linha ou tracejado), para continuar visível em cores forçadas, e toda série tem nome.
+- Rótulos diretos: o valor do último ponto vai numa caixa de 8 px de raio (superfície elevada, sombra média, legenda 700 tabular) acima ou abaixo da linha, onde nenhuma marca passe por ele; sem lugar assim, o valor fica só na leitura e na tabela.
+- Leitura: o gráfico é focável (`role="group"`, com "Use as setas para ler cada dia" ou "cada mês" no nome). Ponteiro, arrasto no toque e teclado (setas, PageUp e PageDown, Home, End, Esc) movem um cursor de 1 px em texto terciário até o ponto mais próximo, com marcador de 10 px e uma caixa flutuante (superfície elevada, sombra média, 10 a 16 rem) com o título, o valor de cada série primeiro e os detalhes. Nas colunas, os outros meses esmaecem a 45%, e uma faixa em `superficie-sutil` fica atrás das barras do mês lido, que ganham um contorno de 2 px da superfície para manter o contraste e o vão. Abaixo de 480 px de largura, a caixa vira uma faixa acima do plano, onde o dedo não cobre o valor. O ponto lido é anunciado por uma região `aria-live` educada.
+- Todo gráfico tem legenda e "Ver os valores em tabela", que é a alternativa completa.
+- Cores forçadas: linhas, base e zero em CanvasText, grade em GrayText, áreas e faixas somem, séries alternam cheio e vazado na ordem da legenda, rótulos e caixa ganham contorno.
 
 ### Gráfico de saldo
-Linha do saldo dia a dia: realizado em verde da marca, sólido, 2,5 px; previsto em cinza-azulado, tracejado (5 4), 2 px; linha pontilhada e rótulo "Hoje"; dia mais apertado marcado com um círculo e rótulo flutuante; faixa vermelha suave abaixo de zero. Sempre acompanhado de legenda e de "Ver os valores em tabela".
+Linha do saldo dia a dia, em degraus: realizado em verde da marca, sólido, 2,5 px; previsto em cinza-azulado, tracejado (4 3), 2 px; pontas e junções arredondadas. Sob a linha, área chapada na cor da série, nunca gradiente: 12% no realizado e 8% no previsto; some com cores forçadas. "Hoje" é uma linha contínua de 1 px em `borda-controle`, com o rótulo numa pílula `superficie-sutil`. O dia mais apertado leva um círculo e um rótulo em pílula, embaixo do ponto ou em cima, onde nenhuma linha passe; o lugar é calculado para o celular e para o gráfico largo, e sem lugar livre fica só o círculo, com o valor no indicador, na leitura e no resumo. O saldo do fim do mês vai numa pílula (superfície elevada, sombra média), acima ou abaixo da linha, onde nenhum degrau passe por ele mesmo no plano mais estreito; sem lugar assim, fica só na leitura e na tabela. Faixa vermelha suave abaixo de zero. Sempre acompanhado de legenda e de "Ver os valores em tabela".
 
 ## Do's and Don'ts
 

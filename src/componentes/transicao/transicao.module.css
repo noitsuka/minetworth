@@ -1,0 +1,67 @@
+/* Opaco (a cor do fundo) e da altura da tela: na view transition da chegada da página, a imagem dele
+   some por cima do conteúdo inteiro, inclusive do que fica abaixo dos blocos de espera. */
+.carregamento {
+  min-block-size: 100dvh;
+  background: var(--fundo);
+}
+
+/* Mesmo arranjo do NavegadorDeMes (basicos.module.css): setas de botão pequeno, vão e largura do mês. */
+.mes {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-1);
+}
+
+@media (max-width: 359px) {
+  .mes {
+    gap: 0;
+  }
+}
+
+.mes .titulo {
+  inline-size: 9em;
+}
+
+.seta {
+  visibility: hidden;
+}
+
+/* Uma linha do título da página, na fonte do h1 do NavegadorDeMes, com uma barra da altura do texto
+   que aparece junto dos blocos. */
+.titulo {
+  display: block;
+  inline-size: 11ch;
+  block-size: 1lh;
+  padding-block: 0.2em;
+  font-size: var(--tamanho-titulo-pagina);
+  font-weight: 700;
+  line-height: 1.2;
+  border-radius: var(--raio-pequeno);
+  background: var(--superficie-sutil);
+  background-clip: content-box;
+  animation: surgir var(--duracao-media) var(--curva) var(--atraso-esqueleto) both;
+}
+
+/* Uma linha invisível da descrição; abaixo de 640 px, as linhas que o texto da página ocupa ali. */
+.linha {
+  display: inline-block;
+  vertical-align: top;
+  block-size: 1lh;
+  visibility: hidden;
+}
+
+@media (max-width: 639px) {
+  .linha {
+    block-size: calc(var(--linhas-no-celular) * 1lh);
+  }
+}
+
+.acao {
+  visibility: hidden;
+}
+
+@keyframes surgir {
+  from {
+    opacity: 0;
+  }
+}

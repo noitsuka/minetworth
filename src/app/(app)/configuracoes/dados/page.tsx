@@ -27,7 +27,7 @@ export default async function PaginaDeDados() {
         <Secao
           titulo="Exportar"
           rotuloId="exportar"
-          descricao="Os arquivos levam só os seus registros financeiros: nada de senha nem de dados de acesso."
+          descricao="Os arquivos levam só os seus registros financeiros, sem senha nem dados de acesso."
         >
           <div className={estilos.exportacoes}>
             <div className={estilos.exportacao}>

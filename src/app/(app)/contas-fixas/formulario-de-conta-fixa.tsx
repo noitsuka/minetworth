@@ -240,8 +240,8 @@ export function FormularioDeContaFixa({
       />
 
       <div className={estilos.enviar}>
-        <Botao type="submit" disabled={pendente}>
-          {pendente ? 'Salvando…' : edicao ? 'Salvar alterações' : 'Criar conta fixa'}
+        <Botao type="submit" pendente={pendente} rotuloPendente="Salvando…">
+          {edicao ? 'Salvar alterações' : 'Criar conta fixa'}
         </Botao>
       </div>
     </form>

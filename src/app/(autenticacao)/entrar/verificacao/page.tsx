@@ -19,7 +19,7 @@ export default async function PaginaDeVerificacao({ searchParams }: { searchPara
       </header>
       <FormularioDeVerificacao para={para} />
       <p className={estilos.rodape}>
-        <Link href="/entrar">Voltar para a entrada</Link>
+        <Link href="/entrar">Voltar para Entrar</Link>
       </p>
     </section>
   );

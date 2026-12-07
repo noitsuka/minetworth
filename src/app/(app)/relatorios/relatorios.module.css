@@ -1,3 +1,10 @@
+/* Logo abaixo das pílulas do período, cuja margem de baixo já separa do resto. */
+.inicioDosRegistros {
+  margin: calc(var(--espaco-2) * -1) 0 var(--espaco-4);
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-secundario);
+}
+
 .secoes {
   display: grid;
   gap: var(--espaco-4);
@@ -24,11 +31,6 @@
   max-width: 68ch;
   font-size: var(--tamanho-pequeno);
   color: var(--texto-secundario);
-}
-
-.pilha {
-  display: grid;
-  gap: var(--espaco-5);
 }
 
 .categorias {
@@ -88,6 +90,55 @@
   margin-bottom: var(--espaco-2);
 }
 
+.listaDeCategorias {
+  container-type: inline-size;
+}
+
+.abreviado {
+  display: none;
+}
+
+/* Estreito: a barra deixa a coluna do nome e ocupa a linha inteira, embaixo do nome e dos números,
+   e o cabeçalho da participação vira "%" (o nome por extenso fica para o leitor de tela). */
+@container (width < 480px) {
+  .categorias tbody tr {
+    position: relative;
+  }
+
+  .categorias tbody th,
+  .categorias td {
+    padding-bottom: calc(var(--espaco-3) + 8px + var(--espaco-2));
+  }
+
+  .categorias thead th + th,
+  .categorias td {
+    padding-left: var(--espaco-3);
+  }
+
+  .nomeDaCategoria {
+    margin-bottom: 0;
+  }
+
+  .nomeDaCategoria + * {
+    position: absolute;
+    inset-inline: 0;
+    bottom: var(--espaco-3);
+  }
+
+  .porExtenso {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .abreviado {
+    display: inline;
+  }
+}
+
 .renda {
   display: grid;
   gap: var(--espaco-3);
@@ -110,4 +161,32 @@
 .calculo {
   font-size: var(--tamanho-pequeno);
   color: var(--texto-secundario);
+}
+
+/* Troca de período ou de regime: o conteúdo antigo some enquanto o novo surge, sem barras crescendo (um
+   valor no meio do caminho seria falso). Sem esperar a saída, que usa --curva e é mais curta que a
+   entrada: os dois conjuntos de colunas dividem a tela por uns dois quadros, já esmaecidos, e o novo
+   fica legível uns 50 ms depois da troca. */
+::view-transition-group(.trocaDosRelatorios) {
+  animation: none;
+}
+
+::view-transition-old(.trocaDosRelatorios) {
+  animation: var(--duracao-rapida) var(--curva) both some;
+}
+
+::view-transition-new(.trocaDosRelatorios) {
+  animation: var(--duracao-curta) var(--curva) both surge;
+}
+
+@keyframes some {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes surge {
+  from {
+    opacity: 0;
+  }
 }

@@ -53,7 +53,7 @@ function Confirmacao({
   varianteDoConfirmar: VarianteDeBotao;
   aoCancelar: () => void;
 }) {
-  const [estado, despachar] = useActionState(acao, null);
+  const [estado, despachar, pendente] = useActionState(acao, null);
   const erro = estado && !estado.ok ? estado.erro : undefined;
   return (
     <>
@@ -71,8 +71,8 @@ function Confirmacao({
         <Botao variante="secundario" onClick={aoCancelar}>
           Cancelar
         </Botao>
-        {/* Sem desabilitar no envio: o foco fica no botão e o motivo da recusa é anunciado pelo alerta. */}
-        <Botao type="submit" variante={varianteDoConfirmar}>
+        {/* Pendente, e não desabilitado: o foco fica no botão e o motivo da recusa é anunciado pelo alerta. */}
+        <Botao type="submit" variante={varianteDoConfirmar} pendente={pendente}>
           {confirmar}
         </Botao>
       </form>

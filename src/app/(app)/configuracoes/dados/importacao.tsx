@@ -1,11 +1,11 @@
 'use client';
 
-import { Undo2 } from 'lucide-react';
+import { FileUp, Undo2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState, useTransition } from 'react';
 import { Aviso, Etiqueta } from '@/componentes/basicos';
-import { Botao, LinkDeBotao } from '@/componentes/botao';
-import { CaixaDeMarcacao, CampoSelecao, CampoTexto, GrupoDeOpcoes } from '@/componentes/campos';
+import { Botao, LinkDeBotao, classesDeBotao } from '@/componentes/botao';
+import { CaixaDeMarcacao, CampoSelecao, GrupoDeOpcoes } from '@/componentes/campos';
 import estilosDosCampos from '@/componentes/campos.module.css';
 import { Dialogo } from '@/componentes/dialogo';
 import estilosDoDialogo from '@/componentes/dialogo.module.css';
@@ -74,6 +74,8 @@ export function Importacao({
   const [etapa, setEtapa] = useState<Etapa>({ nome: 'escolha' });
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();
+  const [nomeDoArquivo, setNomeDoArquivo] = useState('');
+  const idDoArquivo = useId();
   const titulo = useRef<HTMLHeadingElement>(null);
   const etapaAnterior = useRef(etapa.nome);
   const conta = contas.find((c) => c.id === contaId);
@@ -86,6 +88,7 @@ export function Importacao({
 
   function recomecar() {
     setErro(null);
+    setNomeDoArquivo('');
     setEtapa({ nome: 'escolha' });
   }
 
@@ -193,18 +196,37 @@ export function Importacao({
                 </optgroup>
               )}
             </CampoSelecao>
-            <CampoTexto
-              rotulo="Arquivo do extrato"
-              name="arquivo"
-              type="file"
-              accept=".ofx,.qfx,.csv,.txt"
-              className={`${estilosDosCampos.controle} ${estilos.arquivo}`}
-              ajuda="OFX ou CSV exportado pelo banco, até 2 MB. O arquivo é lido aqui no navegador."
-            />
+            {/* O botão nativo do campo de arquivo segue o idioma do navegador ("Choose File"): fica invisível, e o rótulo faz o papel dele. */}
+            <div className={estilosDosCampos.campo}>
+              <label htmlFor={idDoArquivo} className={estilosDosCampos.rotulo}>
+                Arquivo do extrato
+              </label>
+              <div className={estilos.escolhaDoArquivo}>
+                <input
+                  id={idDoArquivo}
+                  name="arquivo"
+                  type="file"
+                  accept=".ofx,.qfx,.csv,.txt"
+                  className={estilos.arquivo}
+                  aria-describedby={`${idDoArquivo}-ajuda`}
+                  onChange={(e) => setNomeDoArquivo(e.target.files?.[0]?.name ?? '')}
+                />
+                <label htmlFor={idDoArquivo} className={classesDeBotao({ variante: 'secundario' })}>
+                  <FileUp aria-hidden />
+                  Escolher arquivo
+                </label>
+                <span className={estilos.nomeDoArquivo} aria-hidden>
+                  {nomeDoArquivo || 'Nenhum arquivo escolhido'}
+                </span>
+              </div>
+              <p id={`${idDoArquivo}-ajuda`} className={estilosDosCampos.ajuda}>
+                OFX ou CSV exportado pelo banco, até 2 MB. O arquivo é lido aqui no navegador.
+              </p>
+            </div>
           </div>
           <div className={estilos.botoes}>
-            <Botao type="submit" disabled={pendente}>
-              {pendente ? 'Lendo o arquivo…' : 'Ler arquivo'}
+            <Botao type="submit" pendente={pendente} rotuloPendente="Lendo o arquivo…">
+              Ler arquivo
             </Botao>
           </div>
         </form>
@@ -451,8 +473,13 @@ function Colunas({
         <Botao variante="secundario" onClick={aoVoltar} disabled={pendente}>
           Escolher outro arquivo
         </Botao>
-        <Botao onClick={() => aoConferir(leitura.transacoes, leitura.erros)} disabled={pendente || leitura.transacoes.length === 0}>
-          {pendente ? 'Conferindo…' : 'Conferir transações'}
+        <Botao
+          onClick={() => aoConferir(leitura.transacoes, leitura.erros)}
+          disabled={leitura.transacoes.length === 0}
+          pendente={pendente}
+          rotuloPendente="Conferindo…"
+        >
+          Conferir transações
         </Botao>
       </div>
     </div>
@@ -574,8 +601,8 @@ function Previa({
             Escolher outro arquivo
           </Botao>
           {selecionaveis.length > 0 && (
-            <Botao type="submit" disabled={pendente || selecionadas.length === 0}>
-              {pendente ? 'Importando…' : `Importar ${quantos(selecionadas.length, 'lançamento', 'lançamentos')}`}
+            <Botao type="submit" disabled={selecionadas.length === 0} pendente={pendente} rotuloPendente="Importando…">
+              Importar {quantos(selecionadas.length, 'lançamento', 'lançamentos')}
             </Botao>
           )}
         </div>

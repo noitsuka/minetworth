@@ -1,10 +1,4 @@
-.grafico {
-  display: grid;
-  gap: var(--espaco-4);
-  min-width: 0;
-}
-
-/* Totais do período: são a legenda, com a amostra no formato da marca (retângulo). */
+/* Totais do período: são a legenda, com a amostra no formato da marca. */
 .resumo {
   display: flex;
   flex-wrap: wrap;
@@ -30,155 +24,107 @@
   font-weight: 750;
 }
 
-.amostra {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  background: var(--cor);
-  flex: none;
+.poucos {
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-secundario);
 }
 
-.area {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-rows: 180px auto;
-  column-gap: var(--espaco-2);
-}
-
-@media (min-width: 900px) {
-  .area {
-    grid-template-rows: 220px auto;
-  }
-}
-
-/* Os rótulos são absolutos e não alargam a coluna: a largura cobre até "R$ 12,5 mil". */
-.eixoY {
-  position: relative;
-  grid-row: 1;
-  min-width: 8ch;
-  font-size: var(--tamanho-legenda);
-  color: var(--texto-terciario);
-  font-variant-numeric: tabular-nums;
-}
-
-.eixoY span {
-  position: absolute;
-  right: 0;
-  top: var(--y);
-  translate: 0 -50%;
-  white-space: nowrap;
-}
-
-.plano {
-  position: relative;
-  grid-row: 1;
-  grid-column: 2;
-}
-
-.grade {
+.colunas {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
+  display: grid;
+  grid-template-columns: repeat(var(--meses), minmax(0, 1fr));
 }
 
-.linhaDaGrade {
-  stroke: var(--borda);
-  stroke-width: 1;
-}
-
-/* Entre a grade e as séries (cerca de 2:1), para não se confundir com uma barra cinza encostada nela. */
-.base {
-  stroke: color-mix(in oklab, var(--borda), var(--borda-controle));
-  stroke-width: 1;
-}
-
-.zero {
-  stroke: var(--alerta);
-  stroke-width: 1;
-  stroke-dasharray: 2 3;
-}
-
-.faixaNegativa {
-  fill: var(--alerta-suave);
-  opacity: 0.6;
-}
-
-/* A linha da grade fica na altura do plano; sem isso, o SVG cresce pela proporção do viewBox no celular. */
-.colunas {
+/* Proporcional ao mês, até o teto desenhado (32 px por barra): no desktop as barras ganham corpo, no
+   celular afinam, e sempre sobra ar entre os meses. */
+.grupo {
   position: relative;
-  display: grid;
-  grid-template-columns: repeat(var(--meses), minmax(0, 1fr));
-  grid-template-rows: minmax(0, 1fr);
-  height: 100%;
-}
-
-/* No máximo a largura desenhada; com pouco espaço, sobra ar entre um mês e outro. */
-.colunas svg {
-  width: min(var(--largura), 80%);
-  height: 100%;
+  width: min(var(--largura), 70%);
   margin-inline: auto;
-  overflow: visible;
-}
-
-.colunas path {
+  /* Com um mês lido (--mes-ativo, posto na área pela leitura), os outros esmaecem; sem leitura, a diferença é 0. */
+  opacity: calc(1 - 0.55 * min(1, max(var(--mes) - var(--mes-ativo, var(--mes)), var(--mes-ativo, var(--mes)) - var(--mes))));
   transition: opacity var(--duracao-curta) var(--curva);
+  /* 1 no mês lido, 0 nos outros e sem leitura. */
+  --lido: calc(1 - min(1, max(var(--mes) - var(--mes-ativo, -2), var(--mes-ativo, -2) - var(--mes))));
 }
 
-.colunas svg:hover path {
-  opacity: 0.8;
+.barra {
+  position: absolute;
+  left: calc(var(--i) * ((100% - (var(--n) - 1) * 2px) / var(--n) + 2px));
+  width: calc((100% - (var(--n) - 1) * 2px) / var(--n));
+  background: var(--cor);
+  /* No mês lido, a faixa fica atrás das barras: 2 px da superfície nos lados e na ponta devolvem a elas a
+     vizinha de sempre (o contraste de 3:1 e o vão entre as marcas). Sobem 1 px para não cobrir a base. */
+  --contorno: calc(2px * var(--lido));
+  box-shadow:
+    calc(-1 * var(--contorno)) calc(-0.5 * var(--contorno)) var(--superficie),
+    var(--contorno) calc(-0.5 * var(--contorno)) var(--superficie),
+    0 calc(-1 * var(--contorno)) var(--superficie);
 }
 
-.eixoX {
-  grid-column: 2;
+/* Abaixo do zero, o espelho: a ponta e o vão ficam embaixo. */
+.barra[data-negativo] {
+  box-shadow:
+    calc(-1 * var(--contorno)) calc(0.5 * var(--contorno)) var(--superficie),
+    var(--contorno) calc(0.5 * var(--contorno)) var(--superficie),
+    0 var(--contorno) var(--superficie);
+}
+
+.barra[data-ponta='cima'] {
+  border-radius: 4px 4px 0 0;
+}
+
+.barra[data-ponta='baixo'] {
+  border-radius: 0 0 4px 4px;
+}
+
+.eixoDosMeses {
   display: grid;
   grid-template-columns: repeat(var(--meses), minmax(0, 1fr));
-  margin-top: var(--espaco-1);
-  font-size: var(--tamanho-legenda);
-  color: var(--texto-terciario);
+  line-height: 1.35;
   text-align: center;
   white-space: nowrap;
 }
 
-/* Com muitos meses no celular, um rótulo sim, outro não. */
-.eixoX[data-denso] span:nth-child(even) {
-  visibility: hidden;
+/* Segunda linha: só "até hoje", no mês que não terminou; o ano vai na primeira ("jan 27"). */
+.eixoDosMeses small,
+.nomeDoMes small {
+  display: block;
+  font-size: inherit;
 }
 
-@media (min-width: 640px) {
-  .eixoX[data-denso] span:nth-child(even) {
-    visibility: visible;
-  }
-}
-
+/* Fim de cada mês já passado: realizado, 2,5 px como no saldo do painel. */
 .linha {
   fill: none;
   stroke: var(--marca);
-  stroke-width: 2;
+  stroke-width: 2.5;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
 
-/* Área de 24 px para o título do ponto aparecer sem mirar no centro. */
+/* Área chapada sob a linha, na cor da série, como no saldo do painel. */
+.area {
+  fill: var(--marca);
+  fill-opacity: 0.12;
+}
+
 .ponto {
   position: absolute;
   left: var(--x);
   top: var(--y);
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  translate: -50% -50%;
-}
-
-.ponto::after {
-  content: '';
   width: 8px;
   height: 8px;
+  translate: -50% -50%;
   border-radius: 50%;
   background: var(--marca);
   box-shadow: 0 0 0 2px var(--superficie);
+}
+
+/* Mês atual: a posição de hoje, não um fim de mês fechado. */
+.ponto[data-parcial] {
+  background: var(--superficie);
+  border: 2px solid var(--marca);
 }
 
 .rotuloFinal {
@@ -204,70 +150,133 @@
   translate: calc(-100% - 12px) -50%;
 }
 
-.barraHorizontal {
-  width: 100%;
-  height: 8px;
-}
-
-/* Item da grade do gráfico: sem o mínimo zero, a tabela aberta estica o cartão no celular. */
-.detalhes {
-  min-width: 0;
-}
-
-.detalhes summary {
-  width: fit-content;
-  font-size: var(--tamanho-pequeno);
-  font-weight: 650;
+.notaDoRotulo {
+  font-weight: 600;
   color: var(--texto-secundario);
-  cursor: pointer;
 }
 
-@media (pointer: coarse) {
-  .detalhes summary {
-    line-height: var(--alvo-minimo);
+/* Forma estreita: uma linha por mês, com as barras deitadas e os valores escritos à direita. */
+.porMes {
+  display: none;
+  gap: var(--espaco-1);
+  padding: 0;
+  list-style: none;
+  font-size: var(--tamanho-legenda);
+}
+
+@container (width < 480px) {
+  .largo {
+    display: none;
+  }
+
+  .porMes {
+    display: grid;
   }
 }
 
-.detalhes[open] summary {
-  margin-bottom: var(--espaco-2);
+.porMes li {
+  display: grid;
+  grid-template-columns: 3.75rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--espaco-3);
+  min-height: 2.25rem;
 }
 
-.rolagem {
-  overflow-x: auto;
-  border-radius: var(--raio-pequeno);
+.porMes li + li {
+  border-top: 1px solid var(--borda);
 }
 
-.tabela {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--tamanho-pequeno);
-}
-
-.tabela th,
-.tabela td {
-  padding: var(--espaco-2);
-  border-bottom: 1px solid var(--borda);
-  text-align: right;
-  white-space: nowrap;
-}
-
-.tabela thead th {
-  color: var(--texto-secundario);
-  font-weight: 650;
-}
-
-/* O mês fica à vista quando a tabela rola para o lado. */
-.tabela th:first-child {
-  position: sticky;
-  left: 0;
-  background: var(--superficie);
-  text-align: left;
-}
-
-.tabela tbody th {
+.nomeDoMes {
   font-weight: 600;
+  color: var(--texto-secundario);
 }
 
-.tabela tbody tr:last-child > * {
-  border-bottom: 0;
+.nomeDoMes small {
+  font-weight: 500;
+  color: var(--texto-terciario);
+}
+
+.barrasDeitadas {
+  display: grid;
+  gap: 2px;
+}
+
+/* 8 px de espessura: a ponta de 4 px fica igual à das colunas. */
+.barrasDeitadas > span {
+  height: 8px;
+  border-radius: 0 4px 4px 0;
+  background: var(--cor);
+}
+
+.pilhaDeitada {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+}
+
+.pilhaDeitada > span {
+  flex-basis: 0;
+  min-width: 0;
+  background: var(--cor);
+}
+
+.pilhaDeitada > :last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+.valoresDoMes {
+  display: grid;
+  justify-items: end;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (forced-colors: active) {
+  /* Cores do sistema no lugar das séries: cheio, vazado e hachurado se repetem, na ordem da legenda. */
+  .barra,
+  .barra[data-negativo],
+  .barrasDeitadas > span,
+  .pilhaDeitada > span {
+    forced-color-adjust: none;
+    background: CanvasText;
+    /* A faixa do mês lido some aqui, e o contorno dela também. */
+    box-shadow: none;
+  }
+
+  .barra[data-serie='1'],
+  .barrasDeitadas > [data-serie='1'],
+  .pilhaDeitada > [data-serie='1'] {
+    background: Canvas;
+    box-shadow: inset 0 0 0 1px CanvasText;
+  }
+
+  .barra[data-serie='2'],
+  .barrasDeitadas > [data-serie='2'],
+  .pilhaDeitada > [data-serie='2'] {
+    background: repeating-linear-gradient(45deg, CanvasText 0 2px, Canvas 2px 5px);
+    box-shadow: inset 0 0 0 1px CanvasText;
+  }
+
+  .linha {
+    stroke: CanvasText;
+  }
+
+  .area {
+    display: none;
+  }
+
+  .ponto {
+    forced-color-adjust: none;
+    background: CanvasText;
+    box-shadow: 0 0 0 2px Canvas;
+  }
+
+  .ponto[data-parcial] {
+    background: Canvas;
+    border-color: CanvasText;
+  }
+
+  .rotuloFinal {
+    border: 1px solid CanvasText;
+  }
 }

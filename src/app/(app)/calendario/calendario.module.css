@@ -1,23 +1,37 @@
 /* Celular: lista dos dias com eventos. Desktop: grade do mês, sete colunas. */
 
+.totaisDoMes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--espaco-1) var(--espaco-4);
+  margin: calc(var(--espaco-2) * -1) 0 var(--espaco-4);
+  color: var(--texto-secundario);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Só o peso: a cor de entrada do valor continua valendo. */
+.totaisDoMes span > span {
+  font-weight: 700;
+}
+
+.criterio {
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-terciario);
+}
+
 .semana {
   display: none;
 }
 
 .dias {
   display: grid;
-  gap: var(--espaco-3);
   padding: 0;
   list-style: none;
 }
 
 .dia {
   min-width: 0;
-  padding: var(--espaco-3) var(--espaco-2) var(--espaco-2);
-  border: 1px solid var(--borda);
-  border-radius: var(--raio-grande);
-  background: var(--superficie);
-  box-shadow: var(--sombra-baixa);
 }
 
 .semEventos,
@@ -25,9 +39,24 @@
   display: none;
 }
 
-.hoje {
-  border-color: var(--marca);
-  box-shadow: 0 0 0 1px var(--marca);
+/* Celular: uma seção só, com os dias separados por linha, como "O que entra e o que sai" da projeção. */
+@media (max-width: 1099px) {
+  .dias {
+    padding: 0 var(--espaco-2);
+    border: 1px solid var(--borda);
+    border-radius: var(--raio-grande);
+    background: var(--superficie);
+    box-shadow: var(--sombra-baixa);
+  }
+
+  .dia {
+    padding: var(--espaco-4) 0 var(--espaco-2);
+  }
+
+  /* Os dias vazios ficam ocultos no meio da lista: a linha vai entre os dias que aparecem. */
+  .dia:not(.semEventos) ~ .dia:not(.semEventos) {
+    border-top: 1px solid var(--borda);
+  }
 }
 
 .data {
@@ -108,6 +137,15 @@ a.evento:hover {
   color: var(--texto-terciario);
 }
 
+/* Sem o "o que é" antes, a situação abre o texto e começa com maiúscula. */
+.situacao {
+  display: inline-block;
+}
+
+.situacao:first-child::first-letter {
+  text-transform: uppercase;
+}
+
 .totais {
   display: flex;
   flex-wrap: wrap;
@@ -160,17 +198,11 @@ a.evento:hover {
     display: block;
     min-height: 7.5rem;
     padding: var(--espaco-1);
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
+    background: var(--superficie);
   }
 
   .foraDoMes {
     background: var(--superficie-sutil);
-  }
-
-  .hoje {
-    box-shadow: inset 0 0 0 2px var(--marca);
   }
 
   .data {
@@ -195,8 +227,14 @@ a.evento:hover {
     color: var(--sobre-marca);
   }
 
-  /* A data por extenso continua para o leitor de tela; na grade, a coluna já diz o dia. */
-  .extenso {
+  .etiquetaDeHoje {
+    display: none;
+  }
+
+  /* A data por extenso e o "o que é" continuam para o leitor de tela; na grade, a coluna já diz o dia
+     e a situação fica à vista, para pago e pendente não se distinguirem só pela cor do nome. */
+  .extenso,
+  .oQueE {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -227,16 +265,20 @@ a.evento:hover {
     margin-top: 0.35em;
   }
 
-  /* Na grade estreita, até duas linhas; o resto fica no lançamento. */
+  /* Na grade estreita, nome e valor em uma linha cada: as semanas ficam com alturas parecidas. O nome
+     inteiro fica no title e no lançamento. */
   .descricao {
-    display: -webkit-box;
     overflow: hidden;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 
   .valorDoEvento {
     justify-self: start;
+  }
+
+  .situacao::first-letter {
+    text-transform: uppercase;
   }
 
   .totais {

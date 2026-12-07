@@ -1,5 +1,6 @@
 'use client';
 
+import { ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useActionState, useState } from 'react';
 import { Aviso } from '@/componentes/basicos';
@@ -49,19 +50,30 @@ function Erro({ estado }: { estado: EstadoDoFormulario }) {
   );
 }
 
-function Rodape({ pular, pendente, rotulo }: { pular?: string; pendente: boolean; rotulo: string }) {
+/** Volta ao passo anterior. O passo 1 não tem volta: a conta principal já foi criada nele. */
+export function Voltar({ passo }: { passo: number }) {
+  return (
+    <Link href={`/boas-vindas?passo=${passo}` as never} className={estilos.voltar}>
+      <ChevronLeft aria-hidden />
+      Voltar
+    </Link>
+  );
+}
+
+function Rodape({ voltar, pular, pendente, rotulo }: { voltar?: number; pular?: string; pendente: boolean; rotulo: string }) {
   return (
     <div className={estilos.rodape}>
-      {pular ? (
-        <Link href={pular as never} className={estilos.pular}>
-          Pular este passo
-        </Link>
-      ) : (
-        <span />
-      )}
-      <Botao type="submit" disabled={pendente}>
-        {pendente ? 'Salvando…' : rotulo}
-      </Botao>
+      {voltar && <Voltar passo={voltar} />}
+      <div className={estilos.avancar}>
+        {pular && (
+          <Link href={pular as never} className={estilos.pular}>
+            Pular este passo
+          </Link>
+        )}
+        <Botao type="submit" pendente={pendente} rotuloPendente="Salvando…">
+          {rotulo}
+        </Botao>
+      </div>
     </div>
   );
 }
@@ -71,7 +83,16 @@ export function PassoDaConta() {
   return (
     <form ref={ref} action={enviar} className={estilos.formulario} noValidate>
       <Erro estado={estado} />
-      <CampoTexto rotulo="Nome da conta" name="nome" defaultValue={valor('nome') ?? 'Conta corrente'} maxLength={40} erro={erro('nome')} />
+      <CampoTexto
+        rotulo="Nome da conta"
+        name="nome"
+        opcional
+        defaultValue={valor('nome')}
+        placeholder="Ex.: Nubank, Itaú"
+        maxLength={40}
+        erro={erro('nome')}
+        ajuda="Sem nome, a conta fica com o do tipo."
+      />
       <CampoSelecao key={chave('tipo')} rotulo="Tipo" name="tipo" defaultValue={valor('tipo') ?? 'corrente'} erro={erro('tipo')}>
         <option value="corrente">Conta corrente</option>
         <option value="carteira_digital">Carteira digital</option>
@@ -152,7 +173,7 @@ export function PassoDasContasFixas({ contas }: { contas: ContaSimples[] }) {
           </option>
         ))}
       </CampoSelecao>
-      <Rodape pular="/boas-vindas?passo=4" pendente={pendente} rotulo="Continuar" />
+      <Rodape voltar={2} pular="/boas-vindas?passo=4" pendente={pendente} rotulo="Continuar" />
     </form>
   );
 }
@@ -193,7 +214,7 @@ export function PassoDoCartao({ hoje }: { hoje: string }) {
         />
       </div>
       <CampoValor rotulo={valorInicial.rotulo} name="faturaAtual" opcional erro={erro('faturaAtual')} ajuda={valorInicial.ajuda} />
-      <Rodape pular="/boas-vindas?passo=5" pendente={pendente} rotulo="Adicionar cartão" />
+      <Rodape voltar={3} pular="/boas-vindas?passo=5" pendente={pendente} rotulo="Adicionar cartão" />
     </form>
   );
 }

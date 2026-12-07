@@ -9,9 +9,11 @@
   align-content: start;
 }
 
+/* Colunas iguais: a tabela de faturas (mês, situação e prazo, saldo, total e pago) cabe sem rolar de
+   1366 px em diante, também com valores de quatro dígitos e a etiqueta "Fechada" na primeira coluna. */
 @media (min-width: 1100px) {
   .grade {
-    grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: var(--espaco-5);
     align-items: start;
   }
@@ -118,16 +120,16 @@
   font-size: var(--tamanho-base);
 }
 
-/* A última coluna tem largura fixa para os valores ficarem alinhados com ou sem menu. */
-li.comMenu {
-  grid-template-columns: auto minmax(0, 1fr) auto var(--alvo-minimo);
+/* Sem menu na linha, o lugar dele fica reservado: os valores seguem alinhados. */
+.semMenu {
+  display: block;
+  width: 36px;
 }
 
-.menuDoItem {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  place-items: center;
+@media (pointer: coarse) {
+  .semMenu {
+    width: var(--alvo-minimo);
+  }
 }
 
 /* Limite */
@@ -144,82 +146,65 @@ li.comMenu {
   color: var(--texto-secundario);
 }
 
-/* Lista de faturas */
+/* Tabela de faturas: o mês em exibição fica na cor da marca, com o aria-current dizendo o mesmo. */
 
-.faturas {
-  list-style: none;
-  padding: 0;
-  display: grid;
-  gap: var(--espaco-1);
-}
-
-.itemDaLista {
-  position: relative;
-  display: grid;
-  gap: 2px;
-  padding: var(--espaco-3);
-  border: 1px solid transparent;
-  border-radius: var(--raio-pequeno);
-}
-
-.itemDaLista:hover {
-  background: var(--superficie-sutil);
-}
-
-/* A fatura em exibição ganha fundo e contorno; o aria-current diz o mesmo ao leitor de tela. */
-.escolhida,
-.escolhida:hover {
-  background: var(--marca-suave);
-  border-color: var(--marca);
-}
-
-.cabecaDoItem {
+.mesDaFatura {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--espaco-2);
 }
 
-.cabecaDoItem a {
-  display: inline-block;
+.linkDaFatura {
   color: var(--texto);
   font-weight: 650;
   text-decoration: none;
 }
 
-.cabecaDoItem a::first-letter {
-  text-transform: uppercase;
-}
-
-.cabecaDoItem a::after {
+/* O link cobre a célula do título (presa, posicionada), que tem mais de 44 px de altura. */
+.linkDaFatura::after {
   content: '';
   position: absolute;
   inset: 0;
 }
 
-.itemDaLista:hover .cabecaDoItem a {
+.linkDaFatura:hover {
   text-decoration: underline;
 }
 
-.datasDoItem {
+.linkDaFatura[aria-current='page'] {
+  color: var(--marca);
+  font-weight: 750;
+}
+
+.faturas tbody tr:has(.linkDaFatura:hover) > * {
+  background: var(--superficie-sutil);
+}
+
+/* O link encosta no começo da região que rola, que cortaria o lado esquerdo do anel: ele vai para
+   dentro da célula, como no bloco do cartão no painel. */
+.linkDaFatura:focus-visible {
+  outline: none;
+}
+
+.faturas tbody tr:has(.linkDaFatura:focus-visible) > th {
+  outline: 2px solid var(--foco);
+  outline-offset: -2px;
+}
+
+/* Sem recuo, o anel de dentro pintaria por cima do começo do mês e do prazo. O seletor com table
+   ganha de `.tabela tr > :first-child` qualquer que seja a ordem dos módulos; vale para todas as
+   linhas, para a coluna continuar alinhada. */
+.faturas table tr > :first-child {
+  padding-inline-start: var(--espaco-2);
+}
+
+.quandoDaFatura {
+  display: block;
   font-size: var(--tamanho-legenda);
+  font-weight: 500;
   color: var(--texto-terciario);
 }
 
-.valoresDoItem {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--espaco-3);
-  font-size: var(--tamanho-legenda);
-  color: var(--texto-secundario);
-}
-
-.valoresDoItem div {
-  display: flex;
-  gap: var(--espaco-1);
-}
-
-.valoresDoItem dd {
-  font-weight: 650;
-  color: var(--texto);
+.saldoDaFatura {
+  font-weight: 700;
 }

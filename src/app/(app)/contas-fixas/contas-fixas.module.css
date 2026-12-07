@@ -1,59 +1,65 @@
-/* Lista: resumo no topo */
+/* Lista: resumo no topo. O número e o que ele soma por ano à esquerda; à direita, quanto ele toma
+   das receitas fixas. As colunas seguem a largura do cartão, não a da janela. */
 
 .resumo {
   margin-bottom: var(--espaco-5);
-  /* As colunas seguem a largura do cartão, não a da janela: com a barra lateral, o cartão encolhe. */
   container-type: inline-size;
 }
 
-.indicadores {
+.colunasDoResumo {
   display: grid;
   gap: var(--espaco-5) var(--espaco-8);
-  align-items: start;
+  align-items: end;
 }
 
-@container (min-width: 32rem) {
-  .indicadores {
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  }
-
-  .indicadores > :last-child {
-    grid-column: 1 / -1;
+@container (min-width: 40rem) {
+  .colunasDoResumo {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
 
-/* O número em destaque cresce com a janela; abaixo disto ele invade a coluna vizinha. */
-@container (min-width: 56rem) {
-  .indicadores {
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.3fr);
-  }
-
-  .indicadores > :last-child {
-    grid-column: auto;
-  }
-}
-
-.indicadores > div {
-  display: grid;
-  gap: var(--espaco-1);
-  align-content: start;
-  min-width: 0;
-}
-
-.indicadores dt {
-  font-size: var(--tamanho-pequeno);
+.rotuloDoNumero {
+  font-size: var(--tamanho-base);
   font-weight: 650;
+  line-height: 1.5;
   color: var(--texto-secundario);
 }
 
 .numero {
+  margin-top: var(--espaco-1);
   font-size: var(--tamanho-destaque);
   font-weight: 800;
   line-height: 1.05;
   letter-spacing: -0.03em;
 }
 
-.numeroMenor {
+.porAno {
+  margin-top: var(--espaco-2);
+  color: var(--texto-secundario);
+}
+
+.porAno > :first-child {
+  color: var(--texto);
+  font-weight: 700;
+}
+
+.comparacao {
+  display: grid;
+  gap: var(--espaco-2);
+  justify-items: start;
+  max-width: 28rem;
+}
+
+.comparacao > div {
+  justify-self: stretch;
+}
+
+.proporcao {
+  color: var(--texto-secundario);
+}
+
+.proporcao strong {
+  color: var(--texto);
   font-size: var(--tamanho-titulo);
   font-weight: 750;
 }
@@ -63,15 +69,8 @@
   color: var(--texto-terciario);
 }
 
-.acaoDoIndicador {
-  margin-top: var(--espaco-2);
-}
-
 .nota {
-  max-width: 72ch;
-  margin-top: var(--espaco-5);
-  padding-top: var(--espaco-4);
-  border-top: 1px solid var(--borda);
+  margin-top: var(--espaco-4);
   font-size: var(--tamanho-pequeno);
   color: var(--texto-terciario);
 }
@@ -97,142 +96,89 @@
   }
 }
 
-.lista {
-  list-style: none;
-  padding: 0;
-  display: grid;
+/* Tabela com cabeçalho a partir da largura de tablet (abaixo de 48rem ela rola de lado, com o nome
+   preso); no celular, lista. */
+.series {
+  container-type: inline-size;
 }
 
-.serie {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--espaco-3) var(--espaco-4);
-  padding: var(--espaco-4) 0;
+.comoTabela {
+  display: none;
 }
 
-.serie:first-child {
-  padding-top: 0;
+@container (min-width: 36rem) {
+  .comoTabela {
+    display: block;
+  }
+
+  .comoLista {
+    display: none;
+  }
 }
 
-.serie:last-child {
-  padding-bottom: 0;
+/* Larguras fixas nas colunas de valor: as tabelas de despesas e de receitas, uma em cada seção,
+   alinham coluna com coluna, e o nome fica com o resto, nunca menos de 11rem. */
+.comoTabela table {
+  table-layout: fixed;
+  min-width: 48rem;
 }
 
-.serie + .serie {
-  border-top: 1px solid var(--borda);
+.comoTabela th:nth-child(2),
+.comoTabela th:nth-child(4) {
+  width: 8.5rem;
 }
 
-.identidade {
+.comoTabela th:nth-child(3),
+.comoTabela th:nth-child(5) {
+  width: 10rem;
+}
+
+.nomeNaTabela {
   display: flex;
+  align-items: baseline;
   gap: var(--espaco-3);
-  min-width: 0;
+  white-space: normal;
 }
 
-.identidade > :first-child {
-  margin-top: 0.4em;
-}
-
-.nome {
-  font-size: var(--tamanho-base);
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-
-.nome a {
+.linkDaSerie {
   color: var(--texto);
+  font-size: var(--tamanho-base);
+  font-weight: 650;
   text-decoration: none;
 }
 
-/* O link cobre a linha inteira: todo o item é o alvo de toque que leva à edição. */
-.nome a::after {
+/* O link cobre a célula do nome (presa, posicionada), que tem mais de 44 px de altura. */
+.linkDaSerie::after {
   content: '';
   position: absolute;
   inset: 0;
 }
 
-.nome a:focus-visible {
-  outline: none;
-}
-
-.serie:has(a:focus-visible) {
-  outline: 2px solid var(--foco);
-  outline-offset: 4px;
-  border-radius: var(--raio-pequeno);
-}
-
-.serie:hover .nome a {
+.linkDaSerie:hover {
   text-decoration: underline;
 }
 
-.categoria {
-  font-size: var(--tamanho-pequeno);
-  color: var(--texto-secundario);
+.comoTabela tbody tr:has(.linkDaSerie:hover) > * {
+  background: var(--superficie-sutil);
 }
 
-.valorDaSerie {
-  display: grid;
-  justify-items: end;
-  gap: 2px;
-  text-align: right;
-  font-size: var(--tamanho-pequeno);
-  font-weight: 600;
-  color: var(--texto-secundario);
+.valorNaTabela > :first-child {
+  font-size: var(--tamanho-base);
+  font-weight: 700;
 }
 
-.valorDaSerie > :first-child {
-  font-size: var(--tamanho-medio);
-  font-weight: 750;
-}
-
-.detalhes {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--espaco-3) var(--espaco-4);
-}
-
-@media (min-width: 720px) {
-  .detalhes {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    /* Alinha com o nome, depois do ponto da categoria (10 px). */
-    padding-left: calc(10px + var(--espaco-3));
-  }
-}
-
-@media (min-width: 1100px) {
-  .detalhes {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-}
-
-.detalhes > div {
-  min-width: 0;
-}
-
-@media (min-width: 1100px) {
-  .detalhes > .numerico {
-    padding-right: var(--espaco-4);
-    text-align: right;
-  }
-}
-
-@media (max-width: 719px) {
-  .redundante {
-    display: none;
-  }
-}
-
-.detalhes dt {
+/* Linha de apoio sob o valor ou o nome: categoria e conta, frequência, data final. */
+.apoio {
+  display: block;
   font-size: var(--tamanho-legenda);
-  font-weight: 650;
+  font-weight: 500;
   color: var(--texto-terciario);
 }
 
-.detalhes dd {
-  font-size: var(--tamanho-pequeno);
-  font-weight: 600;
-  overflow-wrap: anywhere;
+/* Frequência e valor por mês quebram em linhas na coluna estreita (a célula da tabela não quebra). */
+.porMes {
+  max-inline-size: 9.5rem;
+  white-space: normal;
 }
 
 .cerca {
@@ -295,9 +241,15 @@
 .proximas {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--espaco-1) var(--espaco-3);
+  gap: var(--espaco-1) var(--espaco-2);
   padding: 0;
   list-style: none;
+}
+
+/* O ponto fica no fim de cada data, não no começo da seguinte: a linha que quebra não começa com ele. */
+.proximas li:not(:last-child)::after {
+  content: ' ·';
+  color: var(--texto-terciario);
 }
 
 .linkDosLancamentos {

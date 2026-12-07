@@ -5,6 +5,8 @@ import type { Cor } from '@/dominio/categorias';
 import { adicionarMesesAoMes, formatarMes } from '@/dominio/datas';
 import estilos from './basicos.module.css';
 import { classesDeBotao } from './botao';
+import { ListaQueMostraOFoco } from './lista-que-mostra-o-foco';
+import { type EntradaDaBarra, medirBarra } from './medidas-da-barra';
 import { IconeDoLink } from './pendente';
 
 export function CabecalhoDaPagina({ titulo, descricao, acoes }: { titulo: ReactNode; descricao?: ReactNode; acoes?: ReactNode }) {
@@ -88,13 +90,45 @@ export function Aviso({
   );
 }
 
-export function Vazio({ icone: Icone, titulo, children, acao }: { icone: LucideIcon; titulo: string; children?: ReactNode; acao?: ReactNode }) {
+/**
+ * Estado vazio dentro de uma seção: ícone, título, uma frase e uma ação só. A ação por `link` sai
+ * como botão secundário; `acao` fica para o que não é link (um botão que abre um diálogo).
+ */
+export function Vazio({
+  icone: Icone,
+  titulo,
+  children,
+  link,
+  acao,
+  nivel = 3,
+}: {
+  icone: LucideIcon;
+  titulo: string;
+  children?: ReactNode;
+  link?: { href: string; rotulo: string };
+  acao?: ReactNode;
+  /** 2 quando a seção não tem título, para os títulos não pularem de h1 para h3. */
+  nivel?: 2 | 3;
+}) {
+  const Titulo = nivel === 2 ? 'h2' : 'h3';
   return (
     <div className={estilos.vazio}>
       <Icone aria-hidden />
-      <h3>{titulo}</h3>
-      {children && <p>{children}</p>}
-      {acao}
+      <div>
+        <Titulo>{titulo}</Titulo>
+        {children && <p>{children}</p>}
+        {(link || acao) && (
+          <div className={estilos.acaoDoVazio}>
+            {link ? (
+              <Link href={link.href as never} className={classesDeBotao({ variante: 'secundario', pequeno: true })}>
+                {link.rotulo}
+              </Link>
+            ) : (
+              acao
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -132,35 +166,70 @@ export function PontoDeCor({ cor }: { cor: Cor | string }) {
   return <span className={estilos.ponto} style={{ '--cor-do-ponto': `var(--cat-${cor})` } as CSSProperties} aria-hidden />;
 }
 
-export function BarraDeProgresso({ proporcao, rotulo, cor }: { proporcao: number; rotulo: string; cor?: string }) {
-  const limitada = Math.min(Math.max(proporcao, 0), 1);
+/**
+ * Barra de orçamentos, metas, limite do cartão, renda comprometida e categorias. Neutra por padrão;
+ * `tom="marca"` para dinheiro guardado; `tom="consumo"` fica âmbar a partir do limiar e mostra o
+ * que passou de 100% além de um tique, com ícone além da cor. O valor e o total ficam escritos ao
+ * lado, na tela: o trilho é claro demais para carregar o fim da escala sozinho.
+ */
+export function BarraDeProgresso({
+  rotulo,
+  texto,
+  cor,
+  ...entrada
+}: EntradaDaBarra & {
+  /** Nome para o leitor de tela. Sem ele a barra é só desenho, como nas categorias. */
+  rotulo?: string;
+  /** aria-valuetext, como "R$ 1.064,00 de R$ 2.500,00". Sem ele, o percentual. */
+  texto?: string;
+  /** Cor fixa do preenchimento. */
+  cor?: string | undefined;
+}) {
+  const m = medirBarra(entrada);
+  const Icone = m.nivel === 'alerta' ? CircleAlert : m.nivel === 'atencao' ? TriangleAlert : undefined;
+  const papel = rotulo
+    ? {
+        role: 'progressbar',
+        'aria-label': rotulo,
+        'aria-valuemin': 0,
+        'aria-valuemax': 100,
+        'aria-valuenow': m.valorAtual,
+        'aria-valuetext': texto ?? m.textoPadrao,
+      }
+    : { 'aria-hidden': true };
   return (
-    <div
-      className={estilos.progresso}
-      role="progressbar"
-      aria-label={rotulo}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(proporcao * 100)}
-      style={{ '--progresso': `${limitada * 100}%`, ...(cor && { '--cor-do-progresso': cor }) } as CSSProperties}
-    >
-      <span />
+    <div className={estilos.progresso} data-nivel={m.nivel} style={cor ? ({ '--cor-do-progresso': cor } as CSSProperties) : undefined} {...papel}>
+      <span className={estilos.medida}>
+        <span className={estilos.trilho}>
+          <span className={estilos.usado} style={{ inlineSize: `${m.usado}%` }} />
+          {m.excesso > 0 && <span className={estilos.excesso} style={{ inlineSize: `${m.excesso}%` }} />}
+          {m.pendente > 0 && <span className={estilos.aSair} style={{ inlineSize: `${m.pendente}%` }} />}
+        </span>
+        {m.tique !== null && <span className={estilos.tique} style={{ insetInlineStart: `${m.tique}%` }} />}
+      </span>
+      {Icone && <Icone aria-hidden />}
     </div>
   );
 }
 
-/** Troca de mês por link (funciona sem JavaScript e fica no histórico do navegador). */
+/**
+ * Troca de mês por link (funciona sem JavaScript e fica no histórico do navegador). Os links levam
+ * o tipo de transição "mes-anterior" ou "mes-seguinte", para a página animar no sentido da seta.
+ */
 export function NavegadorDeMes({
   mes,
   mesAtual,
   caminho,
   titulo = false,
+  secao,
 }: {
   mes: string;
   mesAtual: string;
   caminho: string;
   /** Usa o mês como título da página (h1). */
   titulo?: boolean;
+  /** Com o mês como título, o nome da seção para o leitor de tela: "Lançamentos, dezembro de 2026". */
+  secao?: string;
 }) {
   const href = (m: string) => (m === mesAtual ? caminho : `${caminho}?mes=${m}`) as never;
   const anterior = adicionarMesesAoMes(mes, -1);
@@ -168,20 +237,33 @@ export function NavegadorDeMes({
   const Rotulo = titulo ? 'h1' : 'p';
   return (
     <nav className={estilos.navegadorDeMes} aria-label="Escolher mês">
-      <Link href={href(anterior)} className={classesDeBotao({ variante: 'fantasma', icone: true, pequeno: true })} aria-label={`Mês anterior: ${formatarMes(anterior)}`}>
+      <Link
+        href={href(anterior)}
+        transitionTypes={['mes-anterior']}
+        className={classesDeBotao({ variante: 'fantasma', icone: true, pequeno: true })}
+        aria-label={`Mês anterior: ${formatarMes(anterior)}`}
+      >
         <IconeDoLink>
           <ChevronLeft aria-hidden />
         </IconeDoLink>
       </Link>
-      <Rotulo aria-live="polite">{formatarMes(mes)}</Rotulo>
-      <Link href={href(proximo)} className={classesDeBotao({ variante: 'fantasma', icone: true, pequeno: true })} aria-label={`Próximo mês: ${formatarMes(proximo)}`}>
+      <Rotulo aria-live="polite">
+        {secao && <span className="so-leitor">{secao}, </span>}
+        {formatarMes(mes)}
+      </Rotulo>
+      <Link
+        href={href(proximo)}
+        transitionTypes={['mes-seguinte']}
+        className={classesDeBotao({ variante: 'fantasma', icone: true, pequeno: true })}
+        aria-label={`Próximo mês: ${formatarMes(proximo)}`}
+      >
         <IconeDoLink>
           <ChevronRight aria-hidden />
         </IconeDoLink>
       </Link>
       {mes !== mesAtual && (
-        <Link href={href(mesAtual)} className={estilos.hoje}>
-          Voltar para hoje
+        <Link href={href(mesAtual)} transitionTypes={[mesAtual > mes ? 'mes-seguinte' : 'mes-anterior']} className={estilos.hoje}>
+          <IconeDoLink>Voltar para hoje</IconeDoLink>
         </Link>
       )}
     </nav>
@@ -190,21 +272,32 @@ export function NavegadorDeMes({
 
 /**
  * Escolha entre poucas opções que mudam a página (período, situação), por link: funciona sem
- * JavaScript, fica no histórico e é a mesma em todas as telas.
+ * JavaScript, fica no histórico e é a mesma em todas as telas. Enquanto a página nova não chega, a
+ * opção tocada já aparece como escolhida. O visto vai em todas e só aparece na escolhida.
  */
-export function EscolhaPorLink({ rotulo, opcoes }: { rotulo: string; opcoes: { href: string; rotulo: ReactNode; atual: boolean }[] }) {
+export function EscolhaPorLink({
+  rotulo,
+  opcoes,
+  transitionTypes = ['troca-de-filtro'],
+}: {
+  rotulo: string;
+  opcoes: { href: string; rotulo: ReactNode; atual: boolean }[];
+  transitionTypes?: string[];
+}) {
   return (
     <nav aria-label={rotulo} className={estilos.escolhaPorLink}>
-      <ul>
+      <ListaQueMostraOFoco className="rolagem-lateral">
         {opcoes.map((o) => (
           <li key={o.href}>
-            <Link href={o.href as never} aria-current={o.atual ? 'page' : undefined}>
-              {o.atual && <Check aria-hidden />}
-              {o.rotulo}
+            <Link href={o.href as never} transitionTypes={transitionTypes} aria-current={o.atual ? 'page' : undefined}>
+              <IconeDoLink>
+                <Check aria-hidden />
+                {o.rotulo}
+              </IconeDoLink>
             </Link>
           </li>
         ))}
-      </ul>
+      </ListaQueMostraOFoco>
     </nav>
   );
 }

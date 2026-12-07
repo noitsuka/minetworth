@@ -9,7 +9,7 @@ import { CampoSelecao, CampoTexto, CampoValor } from '@/componentes/campos';
 import { Dialogo } from '@/componentes/dialogo';
 import { useFocoNoErro } from '@/componentes/foco-no-erro';
 import estilos from '../../contas/contas.module.css';
-import { BotoesDoFormulario, lerRetorno } from '../../contas/formulario-de-conta';
+import { BotoesDoFormulario, lerRetorno } from '../../retorno-do-formulario';
 import type { EstadoDoFormulario } from '../../resultado';
 import { devolver } from '../acoes';
 
@@ -100,8 +100,8 @@ function FormularioDeDevolucao({
       />
       <CampoTexto rotulo="Data da devolução" name="data" type="date" max={hoje} defaultValue={anterior('data') ?? hoje} erro={erro('data')} />
       <BotoesDoFormulario aoCancelar={aoCancelar}>
-        <Botao type="submit" disabled={pendente}>
-          {pendente ? 'Registrando…' : 'Registrar devolução'}
+        <Botao type="submit" pendente={pendente} rotuloPendente="Registrando…">
+          Registrar devolução
         </Botao>
       </BotoesDoFormulario>
     </form>

@@ -1,9 +1,9 @@
-import { ChevronRight } from 'lucide-react';
+import { Check, ChevronRight } from 'lucide-react';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
-import Link from 'next/link';
 import { CabecalhoDaPagina, Etiqueta, Secao } from '@/componentes/basicos';
-import { Botao } from '@/componentes/botao';
+import estilosDosCampos from '@/componentes/campos.module.css';
+import { Linha, Lista } from '@/componentes/lista';
 import { formatarData } from '@/dominio/datas';
 import { obterContexto, obterSessao } from '@/servidor/sessao';
 import { listarSessoes } from '@/servidor/sessoes-abertas';
@@ -41,8 +41,10 @@ const ehIpv4 = (ip: string | null): ip is string => Boolean(ip && /^\d{1,3}(\.\d
 export default async function PaginaDeConfiguracoes() {
   const contexto = await obterContexto();
   const sessao = await obterSessao();
-  const sessoes = await listarSessoes(contexto.usuarioId);
-  const tema = (await cookies()).get('tema')?.value ?? 'sistema';
+  // A sessão deste aparelho no topo: com várias abertas, ela ficava perdida no meio da lista.
+  const sessoes = (await listarSessoes(contexto.usuarioId)).sort((a, b) => Number(b.id === sessao?.session.id) - Number(a.id === sessao?.session.id));
+  // `||`: logo depois de escolher "Igual ao sistema", o cookie apagado volta nesta resposta com valor vazio.
+  const tema = (await cookies()).get('tema')?.value || 'sistema';
   const doisFatoresAtivo = Boolean((sessao?.user as { twoFactorEnabled?: boolean } | undefined)?.twoFactorEnabled);
 
   return (
@@ -55,16 +57,17 @@ export default async function PaginaDeConfiguracoes() {
 
         <Secao titulo="Aparência e região" rotuloId="preferencias">
           <div className={estilos.formulario}>
-            <form action={escolherTema} className={estilos.linha}>
-              <p>
-                <strong>Tema</strong>
-                Claro, escuro ou o mesmo do aparelho.
-              </p>
-              <div className={estilos.temas} role="group" aria-label="Tema">
+            {/* Pílulas como as do período: a escolha vale na hora, pelo formulário, também sem JavaScript. */}
+            <form action={escolherTema} className={estilosDosCampos.campo}>
+              <span id="rotulo-do-tema" className={estilosDosCampos.rotulo}>
+                Tema
+              </span>
+              <div className={estilos.temas} role="group" aria-labelledby="rotulo-do-tema">
                 {TEMAS.map((t) => (
-                  <Botao key={t.valor} type="submit" name="tema" value={t.valor} variante="secundario" pequeno aria-pressed={tema === t.valor}>
+                  <button key={t.valor} type="submit" name="tema" value={t.valor} aria-pressed={tema === t.valor}>
+                    {tema === t.valor && <Check aria-hidden />}
                     {t.rotulo}
-                  </Botao>
+                  </button>
                 ))}
               </div>
             </form>
@@ -74,26 +77,20 @@ export default async function PaginaDeConfiguracoes() {
         </Secao>
 
         <Secao titulo="Organização" rotuloId="organizacao">
-          <ul className={estilos.links}>
-            <li>
-              <Link href={'/configuracoes/categorias' as never}>
-                <div>
-                  Categorias
-                  <span>Criar, renomear, mudar a cor e arquivar.</span>
-                </div>
-                <ChevronRight aria-hidden />
-              </Link>
-            </li>
-            <li>
-              <Link href={'/configuracoes/dados' as never}>
-                <div>
-                  Importar e exportar dados
-                  <span>Extratos OFX e CSV do banco, cópia completa em JSON, planilha em CSV.</span>
-                </div>
-                <ChevronRight aria-hidden />
-              </Link>
-            </li>
-          </ul>
+          <Lista>
+            <Linha
+              href="/configuracoes/categorias"
+              titulo="Categorias"
+              detalhes="Criar, renomear, mudar a cor e arquivar."
+              valor={<ChevronRight aria-hidden className={estilos.seta} />}
+            />
+            <Linha
+              href="/configuracoes/dados"
+              titulo="Importar e exportar dados"
+              detalhes="Extratos OFX e CSV do banco, cópia completa em JSON, planilha em CSV."
+              valor={<ChevronRight aria-hidden className={estilos.seta} />}
+            />
+          </Lista>
         </Secao>
 
         <Secao titulo="Segurança" rotuloId="seguranca">
@@ -115,32 +112,34 @@ export default async function PaginaDeConfiguracoes() {
               </p>
               {sessoes.length > 1 && <EncerrarSessao>Encerrar as outras</EncerrarSessao>}
             </div>
-            <ul className={estilos.sessoes}>
+            <Lista rotulo="Sessões abertas">
               {sessoes.map((s) => {
                 const dispositivo = descreverDispositivo(s.navegador);
                 const entrada = quando(s.criadaEm, contexto.fuso, contexto.hoje);
                 return (
-                  <li key={s.id}>
-                    <div>
-                      {dispositivo} {s.id === sessao?.session.id && <Etiqueta tom="marca">Esta sessão</Etiqueta>}
-                      <small>
-                        Entrou em {entrada}
-                        {ehIpv4(s.ip) ? `, IP ${s.ip}` : ''}
-                      </small>
-                    </div>
-                    {s.id !== sessao?.session.id && (
-                      <EncerrarSessao id={s.id}>
-                        Encerrar
-                        <span className="so-leitor">
-                          {' '}
-                          a sessão {dispositivo} de {entrada}
-                        </span>
-                      </EncerrarSessao>
-                    )}
-                  </li>
+                  <Linha
+                    key={s.id}
+                    titulo={
+                      <>
+                        {dispositivo} {s.id === sessao?.session.id && <Etiqueta tom="marca">Esta sessão</Etiqueta>}
+                      </>
+                    }
+                    detalhes={`Entrou em ${entrada}${ehIpv4(s.ip) ? `, IP ${s.ip}` : ''}`}
+                    acoes={
+                      s.id !== sessao?.session.id && (
+                        <EncerrarSessao id={s.id}>
+                          Encerrar
+                          <span className="so-leitor">
+                            {' '}
+                            a sessão {dispositivo} de {entrada}
+                          </span>
+                        </EncerrarSessao>
+                      )
+                    }
+                  />
                 );
               })}
-            </ul>
+            </Lista>
           </div>
         </Secao>
 

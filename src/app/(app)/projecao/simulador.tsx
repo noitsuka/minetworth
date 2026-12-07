@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight, Plus, X } from 'lucide-react';
+import { ArrowRight, X } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Aviso, Etiqueta, Secao } from '@/componentes/basicos';
 import { Botao, LinkDeBotao } from '@/componentes/botao';
@@ -45,11 +45,26 @@ const ORDEM: TipoDeHipotese[] = ['gasto', 'receita', 'compra-parcelada', 'cancel
 
 const dia = (data: string, hoje: string) => (data === hoje ? 'hoje' : formatarDataCurta(data, hoje));
 
+/**
+ * Troca de valor sem contar: o número novo entra com um fade curto, subindo 4 px, e nenhum valor
+ * intermediário aparece. Os algarismos tabulares mantêm a largura.
+ */
+function Trocando({ chave, children }: { chave: string | number; children: ReactNode }) {
+  return (
+    <span key={chave} className={estilos.troca}>
+      {children}
+    </span>
+  );
+}
+
 function Diferenca({ diferenca, oculto }: { diferenca: number; oculto: boolean }) {
   if (diferenca === 0) return 'Igual à projeção';
   return (
     <>
-      <Valor centavos={Math.abs(diferenca)} oculto={oculto} /> {diferenca > 0 ? 'a mais' : 'a menos'} que na projeção
+      <Trocando chave={diferenca}>
+        <Valor centavos={Math.abs(diferenca)} oculto={oculto} />
+      </Trocando>{' '}
+      {diferenca > 0 ? 'a mais' : 'a menos'} que na projeção
     </>
   );
 }
@@ -128,12 +143,12 @@ export function Simulador({
           <h3 id={idDeAdicionar} ref={tituloDeAdicionar} tabIndex={-1} className={estilos.subtitulo}>
             Adicionar hipótese
           </h3>
+          {/* Sem "+": "Cancelar conta fixa" e "Atrasar recebimento" também são hipóteses, e o título já diz que é para adicionar. */}
           <div role="group" aria-labelledby={idDeAdicionar} className={estilos.adicionar}>
             {ORDEM.filter((tipo) => !indisponivel(tipo)).map((tipo) => (
-              <Botao key={tipo} variante="secundario" onClick={() => adicionar(tipo)}>
-                <Plus aria-hidden />
+              <button key={tipo} type="button" onClick={() => adicionar(tipo)}>
                 {TITULOS[tipo]}
-              </Botao>
+              </button>
             ))}
           </div>
           {faltas.length > 0 && (
@@ -151,7 +166,9 @@ export function Simulador({
                   <p>
                     Saldo em {fim}:{' '}
                     <strong className={resultado.cenario.saldoFinal < 0 ? estilos.negativo : undefined}>
-                      <Valor centavos={resultado.cenario.saldoFinal} oculto={oculto} />
+                      <Trocando chave={resultado.cenario.saldoFinal}>
+                        <Valor centavos={resultado.cenario.saldoFinal} oculto={oculto} />
+                      </Trocando>
                     </strong>{' '}
                     · <Diferenca diferenca={resultado.diferenca} oculto={oculto} />
                   </p>
@@ -492,16 +509,20 @@ export function Resultado({ resultado: { base, cenario, diferenca }, oculto }: {
         <div>
           <dt>Saldo em {fim}</dt>
           <dd className={cenario.saldoFinal < 0 ? estilos.negativo : undefined}>
-            <Valor centavos={cenario.saldoFinal} oculto={oculto} />
+            <Trocando chave={cenario.saldoFinal}>
+              <Valor centavos={cenario.saldoFinal} oculto={oculto} />
+            </Trocando>
           </dd>
           <dd>
             <Diferenca diferenca={diferenca} oculto={oculto} />
           </dd>
         </div>
         <div>
-          <dt>Menor saldo</dt>
+          <dt>Dia mais apertado</dt>
           <dd className={cenario.menorSaldo.saldo < 0 ? estilos.negativo : undefined}>
-            <Valor centavos={cenario.menorSaldo.saldo} oculto={oculto} />
+            <Trocando chave={cenario.menorSaldo.saldo}>
+              <Valor centavos={cenario.menorSaldo.saldo} oculto={oculto} />
+            </Trocando>
           </dd>
           <dd>{emQuando(cenario.menorSaldo.data, hoje)}</dd>
           <dd>
@@ -524,8 +545,9 @@ export function Resultado({ resultado: { base, cenario, diferenca }, oculto }: {
             { nome: 'Projeção', pontos: base.fimDoDia, estilo: 'previsto' },
             { nome: 'Com as hipóteses', pontos: cenario.fimDoDia, estilo: 'cenario' },
           ]}
+          destaque={oculto ? null : { ...cenario.menorSaldo, rotulo: `Dia mais apertado: ${textoDoValor(cenario.menorSaldo.saldo)}` }}
           oculto={oculto}
-          descricao="Saldo dia a dia na projeção (linha tracejada) e com as hipóteses (linha pontilhada). O fim de cada mês está na tabela a seguir."
+          descricao="Saldo dia a dia na projeção (linha tracejada) e com as hipóteses (linha contínua). O fim de cada mês está na tabela a seguir."
         />
       </div>
       <details className={estilos.tabela}>

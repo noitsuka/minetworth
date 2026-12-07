@@ -1,8 +1,9 @@
 import { Eye, EyeOff, LogOut, Plus } from 'lucide-react';
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Botao, LinkDeBotao } from '@/componentes/botao';
-import { SimboloDaMarca } from '@/componentes/marca';
+import { Marca } from '@/componentes/marca';
+import { IconeDoLink } from '@/componentes/pendente';
+import { TransicaoDaPagina } from '@/componentes/transicao/transicao-da-pagina';
 import { obterContexto } from '@/servidor/sessao';
 import { alternarValoresOcultos, sair } from './acoes-da-sessao';
 import { AvisoDaAcao } from './aviso-da-acao';
@@ -19,12 +20,12 @@ export default async function LayoutDaAreaLogada({ children }: { children: React
         Pular para o conteúdo
       </a>
       <aside className={estilos.lateral}>
-        <Link href="/painel" className={estilos.marca}>
-          <SimboloDaMarca />
-          MiNetworth
-        </Link>
-        <LinkDeBotao href="/lancamentos/novo" largo>
-          <Plus aria-hidden />
+        <Marca href="/painel" className={estilos.marca} />
+        {/* Secundário: o verde cheio fica para a ação principal de cada tela. */}
+        <LinkDeBotao href="/lancamentos/novo" variante="secundario" largo className={estilos.novo}>
+          <IconeDoLink>
+            <Plus aria-hidden />
+          </IconeDoLink>
           Novo lançamento
         </LinkDeBotao>
         <nav aria-label="Seções">
@@ -53,7 +54,7 @@ export default async function LayoutDaAreaLogada({ children }: { children: React
         </div>
       </aside>
       <main id="conteudo" className={estilos.conteudo}>
-        {children}
+        <TransicaoDaPagina>{children}</TransicaoDaPagina>
       </main>
       <NavegacaoInferior oculto={contexto.ocultarValores} />
       <AvisoDaAcao />

@@ -1,6 +1,7 @@
 import { Tags } from 'lucide-react';
 import type { Metadata } from 'next';
 import { CabecalhoDaPagina, Etiqueta, LinkDeVolta, PontoDeCor, Secao, Vazio } from '@/componentes/basicos';
+import { Linha, Lista } from '@/componentes/lista';
 import type { Cor } from '@/dominio/categorias';
 import { type Categoria, categoriasEmUso, listarCategorias } from '@/servidor/casos-de-uso/categorias';
 import { noEscopoDoUsuario } from '@/servidor/sessao';
@@ -9,7 +10,7 @@ import { AcoesDaCategoria, NovaCategoria } from './formularios';
 
 export const metadata: Metadata = { title: 'Categorias' };
 
-function Lista({ categorias, emUso, tipo }: { categorias: Categoria[]; emUso: Set<string>; tipo: 'despesa' | 'receita' }) {
+function ListaDoTipo({ categorias, emUso, tipo }: { categorias: Categoria[]; emUso: Set<string>; tipo: 'despesa' | 'receita' }) {
   const doTipo = categorias.filter((c) => c.tipo === tipo);
   if (doTipo.length === 0) {
     return (
@@ -19,18 +20,20 @@ function Lista({ categorias, emUso, tipo }: { categorias: Categoria[]; emUso: Se
     );
   }
   return (
-    <ul className={estilos.sessoes}>
+    <Lista>
       {doTipo.map((c) => (
-        <li key={c.id}>
-          <div className={estilos.categoria}>
-            <PontoDeCor cor={c.cor} />
-            <span>{c.nome}</span>
-            {c.arquivada && <Etiqueta>Arquivada</Etiqueta>}
-          </div>
-          <AcoesDaCategoria categoria={{ id: c.id, nome: c.nome, cor: c.cor as Cor, arquivada: c.arquivada }} emUso={emUso.has(c.id)} />
-        </li>
+        <Linha
+          key={c.id}
+          inicio={<PontoDeCor cor={c.cor} />}
+          titulo={
+            <>
+              {c.nome} {c.arquivada && <Etiqueta>Arquivada</Etiqueta>}
+            </>
+          }
+          acoes={<AcoesDaCategoria categoria={{ id: c.id, nome: c.nome, cor: c.cor as Cor, arquivada: c.arquivada }} emUso={emUso.has(c.id)} />}
+        />
       ))}
-    </ul>
+    </Lista>
   );
 }
 
@@ -48,10 +51,10 @@ export default async function PaginaDeCategorias() {
           <NovaCategoria />
         </Secao>
         <Secao titulo="Despesas" rotuloId="despesas">
-          <Lista categorias={categorias} emUso={emUso} tipo="despesa" />
+          <ListaDoTipo categorias={categorias} emUso={emUso} tipo="despesa" />
         </Secao>
         <Secao titulo="Receitas" rotuloId="receitas">
-          <Lista categorias={categorias} emUso={emUso} tipo="receita" />
+          <ListaDoTipo categorias={categorias} emUso={emUso} tipo="receita" />
         </Secao>
       </div>
     </>

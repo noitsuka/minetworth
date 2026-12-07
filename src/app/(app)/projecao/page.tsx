@@ -1,7 +1,7 @@
 import { CalendarClock, ChevronDown, CreditCard, Wallet } from 'lucide-react';
 import type { Metadata } from 'next';
 import { Aviso, CabecalhoDaPagina, EscolhaPorLink, Etiqueta, Secao, Vazio } from '@/componentes/basicos';
-import { LinkDeBotao } from '@/componentes/botao';
+import plano from '@/componentes/graficos/plano.module.css';
 import { textoDoValor, Valor } from '@/componentes/valor';
 import { faturaAtual } from '@/dominio/cartao';
 import { ehContaDoDiaADia } from '@/dominio/contas';
@@ -46,7 +46,7 @@ export default async function PaginaDaProjecao({ searchParams }: { searchParams:
       <>
         {cabecalho}
         <Secao>
-          <Vazio icone={Wallet} titulo="Nenhuma conta cadastrada" acao={<LinkDeBotao href={'/contas/nova' as never}>Adicionar conta</LinkDeBotao>}>
+          <Vazio icone={Wallet} titulo="Nenhuma conta cadastrada" nivel={2} link={{ href: '/contas/nova', rotulo: 'Adicionar conta' }}>
             Cadastre a conta onde seu dinheiro fica, com o saldo de hoje. A projeção parte dela.
           </Vazio>
         </Secao>
@@ -73,7 +73,8 @@ export default async function PaginaDaProjecao({ searchParams }: { searchParams:
   const comTabela = meses.length > 1;
 
   return (
-    <>
+    // Na troca de período, os gráficos esmaecem enquanto a projeção nova não chega.
+    <div className={plano.trocaDePeriodo}>
       {cabecalho}
       <EscolhaPorLink rotulo="Período da projeção" opcoes={HORIZONTES.map((h) => ({ href: h.href, rotulo: h.rotulo, atual: h === horizonte }))} />
 
@@ -81,7 +82,7 @@ export default async function PaginaDaProjecao({ searchParams }: { searchParams:
         <Secao className={`${estilos.principal} ${comTabela ? '' : estilos.sozinho}`}>
           <h2 className={estilos.rotuloDoNumero}>Saldo previsto em {formatarData(ate, 'extensa')}</h2>
           <p className={`${estilos.numero} ${projecao.saldoFinal < 0 ? estilos.negativo : ''}`}>
-            <Valor centavos={projecao.saldoFinal} oculto={oculto} />
+            <Valor centavos={projecao.saldoFinal} oculto={oculto} destaque />
           </p>
           <p className={estilos.explicacao}>
             {oculto ? 'Começa com o saldo de hoje' : `Começa com ${textoDoValor(entrada.saldoAtual)}, o saldo de hoje,`} nas contas do dia a dia (sem
@@ -95,7 +96,7 @@ export default async function PaginaDaProjecao({ searchParams }: { searchParams:
             <div>
               <dt>Entra</dt>
               <dd>
-                <Valor centavos={projecao.entradas} sinal="sempre" oculto={oculto} />
+                <Valor centavos={projecao.entradas} sinal="sempre" colorir oculto={oculto} />
               </dd>
             </div>
             <div>
@@ -105,7 +106,7 @@ export default async function PaginaDaProjecao({ searchParams }: { searchParams:
               </dd>
             </div>
             <div>
-              <dt>Menor saldo</dt>
+              <dt>Dia mais apertado</dt>
               <dd className={menor.saldo < 0 ? estilos.negativo : undefined}>
                 <Valor centavos={menor.saldo} oculto={oculto} />
               </dd>
@@ -120,19 +121,25 @@ export default async function PaginaDaProjecao({ searchParams }: { searchParams:
               </p>
             </Aviso>
           )}
-          <div className={estilos.grafico}>
-            <GraficoDaProjecao
-              hoje={hoje}
-              ate={ate}
-              series={[{ nome: 'Previsto', pontos: projecao.fimDoDia, estilo: 'previsto' }]}
-              fimDosMeses={meses.map((m) => ({ data: fimDoMes(primeiroDiaDoMes(m.mes)), saldo: m.saldoFinal }))}
-              destaque={oculto ? null : { ...menor, rotulo: `Menor saldo: ${textoDoValor(menor.saldo)}` }}
-              oculto={oculto}
-              descricao={`Saldo previsto no fim de cada dia, de hoje até ${ultimoDia}, com um ponto no fim de cada mês. ${
-                comTabela ? 'Os valores estão na tabela "Saldo no fim de cada mês".' : 'O saldo depois de cada movimento está na lista "O que entra e o que sai".'
-              }`}
-            />
-          </div>
+          {/* Sem nada previsto, o gráfico seria uma linha reta no saldo de hoje; a lista abaixo diz o porquê. */}
+          {projecao.passos.length > 0 && (
+            <div className={estilos.grafico}>
+              <GraficoDaProjecao
+                hoje={hoje}
+                ate={ate}
+                series={[{ nome: 'Previsto', pontos: projecao.fimDoDia, estilo: 'previsto' }]}
+                fimDosMeses={meses.map((m) => ({ data: fimDoMes(primeiroDiaDoMes(m.mes)), saldo: m.saldoFinal }))}
+                // Quando o dia mais apertado é hoje, o indicador logo acima já diz o valor e o gráfico marca "Hoje".
+                destaque={oculto || menor.data === hoje ? null : { ...menor, rotulo: `Dia mais apertado: ${textoDoValor(menor.saldo)}` }}
+                movimentos={projecao.passos}
+                oculto={oculto}
+                // O gráfico só marca o fim dos meses até 100 dias (DIAS_COM_FIM_DO_MES), ou seja, até 3 meses.
+                descricao={`Saldo previsto no fim de cada dia, de hoje até ${ultimoDia}${horizonte.meses <= 3 ? ', com um ponto no fim de cada mês' : ''}. ${
+                  comTabela ? 'Os valores estão na tabela "Saldo no fim de cada mês".' : 'O saldo depois de cada movimento está na lista "O que entra e o que sai".'
+                }`}
+              />
+            </div>
+          )}
         </Secao>
 
         {comTabela && (
@@ -176,7 +183,7 @@ export default async function PaginaDaProjecao({ searchParams }: { searchParams:
             <Vazio
               icone={CalendarClock}
               titulo={`Nada previsto até ${ultimoDia}`}
-              acao={<LinkDeBotao href={`/lancamentos/novo?voltar=${encodeURIComponent(horizonte.href)}` as never}>Novo lançamento</LinkDeBotao>}
+              link={{ href: `/lancamentos/novo?voltar=${encodeURIComponent(horizonte.href)}`, rotulo: 'Novo lançamento' }}
             >
               Lançamentos com data futura e contas fixas entram aqui.
             </Vazio>
@@ -227,6 +234,6 @@ export default async function PaginaDaProjecao({ searchParams }: { searchParams:
           )}
         </Secao>
       </div>
-    </>
+    </div>
   );
 }

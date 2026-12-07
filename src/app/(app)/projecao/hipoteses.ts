@@ -169,7 +169,7 @@ export function resumoDoResultado({ base, cenario, diferenca }: ResultadoDaSimul
         `Com as hipóteses, o saldo em ${fim} fica em ${textoDoValor(cenario.saldoFinal)}, ${
           diferenca === 0 ? 'igual à projeção' : `${textoDoValor(Math.abs(diferenca))} ${diferenca > 0 ? 'a mais' : 'a menos'}`
         }.`,
-        `Menor saldo: ${textoDoValor(cenario.menorSaldo.saldo)} ${emQuando(cenario.menorSaldo.data, hoje)}.`,
+        `Dia mais apertado: ${textoDoValor(cenario.menorSaldo.saldo)} ${emQuando(cenario.menorSaldo.data, hoje)}.`,
         `Na projeção, ${textoDoValor(base.menorSaldo.saldo)} ${emQuando(base.menorSaldo.data, hoje)}.`,
       ];
   if (incompletas > 0) frases.unshift(`${textoDasIncompletas(incompletas)}.`);

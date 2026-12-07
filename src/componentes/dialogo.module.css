@@ -8,48 +8,99 @@
   background: var(--superficie-elevada);
   color: var(--texto);
   box-shadow: var(--sombra-alta);
+  /* Fechado: estado de saída, mais rápido e acelerando. Aberto: entrada, desacelerando. A Folha
+     marca data-saindo e faz a saída antes de fechar, porque é desmontada no close. */
   opacity: 0;
-  transform: translateY(8px);
+  translate: 0 var(--deslocamento);
   transition:
-    opacity var(--duracao-curta) var(--curva),
-    transform var(--duracao-curta) var(--curva),
+    opacity var(--duracao-curta) var(--curva-saida),
+    translate var(--duracao-curta) var(--curva-saida),
     overlay var(--duracao-curta) allow-discrete,
     display var(--duracao-curta) allow-discrete;
 }
 
-.dialogo[open] {
+.dialogo[open]:not([data-saindo]) {
   opacity: 1;
-  transform: translateY(0);
+  translate: 0 0;
   transition-duration: var(--duracao-media);
+  transition-timing-function: var(--curva);
 }
 
+/* Mesma especificidade da regra de aberto, senão ela ganha também no estado inicial. */
 @starting-style {
-  .dialogo[open] {
+  .dialogo[open]:not([data-saindo]) {
     opacity: 0;
-    transform: translateY(8px);
+    translate: 0 var(--deslocamento);
   }
 }
 
+/* O fundo escurece e clareia junto com o diálogo, em vez de aparecer e sumir de uma vez. */
 .dialogo::backdrop {
-  background: rgb(0 0 0 / 0.35);
+  background-color: transparent;
+  transition:
+    background-color var(--duracao-curta) var(--curva-saida),
+    overlay var(--duracao-curta) allow-discrete,
+    display var(--duracao-curta) allow-discrete;
 }
 
+.dialogo[open]:not([data-saindo])::backdrop {
+  background-color: var(--fundo-do-modal);
+  transition-duration: var(--duracao-media);
+  transition-timing-function: var(--curva);
+}
+
+@starting-style {
+  .dialogo[open]:not([data-saindo])::backdrop {
+    background-color: transparent;
+  }
+}
+
+/* No celular é uma folha: sobe do pé da tela, sem esmaecer, porque a subida já diz de onde vem.
+   Percorre a própria altura, então abre em --duracao-longa e fecha em --duracao-media. */
 @media (max-width: 639px) {
   .dialogo {
     width: 100%;
     max-width: 100%;
     margin: auto 0 0;
     border-radius: var(--raio-grande) var(--raio-grande) 0 0;
-    transform: translateY(100%);
+    opacity: 1;
+    translate: 0 var(--deslocamento-folha);
+    transition-duration: var(--duracao-media);
   }
 
-  .dialogo[open] {
-    transform: translateY(0);
+  .dialogo[open]:not([data-saindo]) {
+    transition-duration: var(--duracao-longa);
   }
 
   @starting-style {
-    .dialogo[open] {
-      transform: translateY(100%);
+    .dialogo[open]:not([data-saindo]) {
+      opacity: 1;
+      translate: 0 var(--deslocamento-folha);
+    }
+  }
+
+  .dialogo::backdrop {
+    transition-duration: var(--duracao-media);
+  }
+
+  .dialogo[open]:not([data-saindo])::backdrop {
+    transition-duration: var(--duracao-longa);
+  }
+}
+
+/* Com movimento reduzido a folha não sobe: aparece e some por opacidade. */
+@media (max-width: 639px) and (prefers-reduced-motion: reduce) {
+  .dialogo {
+    opacity: 0;
+  }
+
+  .dialogo[open]:not([data-saindo]) {
+    opacity: 1;
+  }
+
+  @starting-style {
+    .dialogo[open]:not([data-saindo]) {
+      opacity: 0;
     }
   }
 }
@@ -81,10 +132,14 @@
   border-radius: var(--raio-pequeno);
   background: none;
   color: var(--texto-secundario);
+  transition:
+    background-color var(--duracao-curta) var(--curva),
+    color var(--duracao-curta) var(--curva);
 }
 
 .fechar:hover {
   background: var(--superficie-sutil);
+  color: var(--texto);
 }
 
 .descricao {
@@ -107,6 +162,9 @@
   border-radius: var(--raio-pequeno);
   background: none;
   color: var(--texto-secundario);
+  transition:
+    background-color var(--duracao-curta) var(--curva),
+    color var(--duracao-curta) var(--curva);
 }
 
 @media (pointer: coarse) {
@@ -134,10 +192,30 @@
   position-try-fallbacks: flip-block, flip-inline;
   inset: auto;
   margin-top: var(--espaco-1);
+  /* Abre do canto do gatilho (o menu fica abaixo dele, alinhado pela direita) e fecha mais rápido. */
+  transform-origin: top right;
+  opacity: 0;
+  scale: var(--escala-entrada);
+  transition:
+    opacity var(--duracao-rapida) var(--curva-saida),
+    scale var(--duracao-rapida) var(--curva-saida),
+    overlay var(--duracao-rapida) allow-discrete,
+    display var(--duracao-rapida) allow-discrete;
 }
 
 .menu:popover-open {
   display: grid;
+  opacity: 1;
+  scale: 1;
+  transition-duration: var(--duracao-curta);
+  transition-timing-function: var(--curva);
+}
+
+@starting-style {
+  .menu:popover-open {
+    opacity: 0;
+    scale: var(--escala-entrada);
+  }
 }
 
 /* Só os itens do próprio menu: um diálogo aberto de dentro dele tem botões e formulários
@@ -159,6 +237,7 @@
   text-align: left;
   text-decoration: none;
   width: 100%;
+  transition: background-color var(--duracao-curta) var(--curva);
 }
 
 .menu > a:hover,

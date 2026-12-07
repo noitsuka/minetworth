@@ -7,6 +7,7 @@
 | Domínio | Vitest + fast-check | centavos, datas, faturas, parcelas, séries, projeção, simulador, orçamento, metas, dívidas, importação OFX/CSV, exportação | `src/dominio/**/*.test.ts` |
 | Integração | Vitest + PGlite | casos de uso contra Postgres real com as migrações de produção: RLS, chaves compostas, gatilho de transferência, fluxos de cartão, séries, planejamento, relatórios, calendário, importação | `src/servidor/**/*.test.ts` |
 | Ponta a ponta | Playwright | cadastro com confirmação por e-mail, entrada, recuperação de senha, enumeração, POST recusado nas rotas do Better Auth, bloqueio por outro IP, configurações com sessão antiga, boas-vindas, lançamentos, parcelas, edição, Cancelar que não exclui, exclusão, isolamento entre duas contas, exclusão da conta, navegação no celular | `testes/e2e/*.spec.ts` |
+| Desenho dos gráficos | Vitest (renderização estática) | eixos e posições dentro do plano em casos extremos (um dia, tudo zero, negativo, centavos, valores altos, 12 meses, duas séries), rótulos diretos que não cruzam nenhuma linha nem outro rótulo nas larguras e alturas do plano, barras negativas abaixo do zero, valores ocultos fora do HTML e da leitura | `src/componentes/graficos/*.test.ts`, `src/app/(app)/relatorios/geometria.test.ts`, `src/app/(app)/projecao/escala-do-tempo.test.ts` |
 | Acessibilidade | axe-core no Playwright | regras WCAG 2.2 A e AA nas páginas públicas e da área logada, vazias e com dados de exemplo, nos temas claro e escuro; falha com violação séria ou crítica | `testes/e2e/acessibilidade.spec.ts` |
 
 ## Testes de propriedade
@@ -42,6 +43,7 @@ Testes que guardam regressões já corrigidas:
 - `/configuracoes` abre com uma sessão criada há uma hora (a lista de sessões já dependeu de uma API que exige sessão de menos de 15 minutos);
 - Cancelar no diálogo de exclusão fecha o diálogo e não exclui o lançamento;
 - uma pessoa não abre o lançamento de outra pelo endereço (404) nem o encontra pela busca;
+- no celular, a pílula de escolha focada pelo teclado aparece inteira, com o anel de foco, e a pílula meio escondida troca o período quando tocada na borda (`escolha-por-link.spec.ts`);
 - acessibilidade com três meses de dados de exemplo (`scripts/dados-de-exemplo.ts`) em 18 telas, inclusive uma página de detalhe de cada lista, nos temas claro e escuro.
 
 ## Rodando
@@ -55,17 +57,18 @@ npm run test:e2e       # ponta a ponta (instale antes: npx playwright install ch
 
 Atualizados a cada rodada; veja a última entrada em `docs/CONTINUIDADE.md`.
 
-Em 04/12/2026, depois da última rodada de correções (commit 22bae64): `npx vitest run` passou com 38 arquivos e 335 testes; `npx tsc --noEmit` e `npx eslint .` sem erros nem avisos; `npm run test:e2e` passou com 34 execuções em 4 arquivos (21 testes, parte deles repetida nos projetos desktop-escuro, celular e celular-escuro), com o build de produção. Nenhum arquivo servido ao navegador (`.next/static`) contém `DATABASE_URL`, `BETTER_AUTH_SECRET`, `RESEND_API_KEY`, endereço `postgres://` ou o valor do segredo local.
+Em 07/12/2026, depois da etapa visual e das correções da revisão final: `npx vitest run` passou com 42 arquivos e 509 testes; `npx tsc --noEmit` e `npx eslint .` sem erros nem avisos; `npm run test:e2e` passou com 35 execuções no build de produção, e o teste de toque de `escolha-por-link.spec.ts`, ajustado depois para esperar a página ficar interativa, passou à parte 6 vezes contra o mesmo build. Nenhum arquivo servido ao navegador (`.next/static`) contém `DATABASE_URL`, `BETTER_AUTH_SECRET`, `RESEND_API_KEY`, endereço `postgres://` ou `npg_`.
 
 ### Desempenho
 
-Medição de laboratório, sem dados de campo, em 04/12/2026: build de produção servido por `next start` na própria máquina (HTTP/1.1, sem CDN), cache desligado, rede 4G lenta do Chrome e CPU 4x mais lenta. O painel foi medido com a conta de exemplo.
+Medição de laboratório, sem dados de campo: build de produção servido por `next start` na própria máquina (HTTP/1.1, sem CDN), cache desligado, rede 4G lenta do Chrome e CPU 4x mais lenta, celular de 412 px com densidade 1,75. O painel e os relatórios foram medidos com a conta de exemplo. A medição de 04/12 usou o rastro do DevTools; a de 07/12, Playwright com CDP (`.dados/visual/medir-lcp.mjs`), então a comparação é aproximada.
 
-| Métrica | Celular 412 px, densidade 1,75 (o do Lighthouse) | Celular 390 px, densidade 3 |
+| Métrica | 04/12/2026 | 07/12/2026 |
 | --- | --- | --- |
-| LCP da landing | 2,16 s | 2,30 s |
-| LCP do painel | 2,15 s | não medido |
-| CLS (landing e painel) | 0 | 0 |
-| INP do simulador com 12 meses | cerca de 95 ms (medição anterior) | não medido |
+| LCP da landing | 2,16 s | 1,96 s |
+| LCP do painel | 2,15 s | 2,22 s |
+| LCP dos relatórios | não medido | 2,20 s |
+| CLS (landing e telas logadas medidas) | 0 | 0 |
+| JS comprimido por tela | 160 a 172 KB | 173 a 195 KB |
 
-Na tela de densidade 3, a landing baixava a captura de 1.200 px e o LCP ficava em 2,7 s; até 480 px de largura ela agora usa a de 800 px. Parte do tempo é fila de conexão do HTTP/1.1 local (até 600 ms antes de a imagem começar a baixar); em produção, com HTTP/2 e CDN, a medição precisa ser refeita.
+O JS cresceu com a troca de página animada, os estados de carregamento e a leitura interativa dos gráficos (detalhes em `.dados/visual/desempenho-depois.md`). Numa carga completa de uma tela com `loading.tsx`, a página só aceita toque cerca de 435 ms depois do `load`: o React revela o conteúdo em lotes de até 300 ms, e o esqueleto sai numa transição de cerca de 100 ms. Parte do tempo é fila de conexão do HTTP/1.1 local; em produção, com HTTP/2 e CDN, a medição precisa ser refeita.

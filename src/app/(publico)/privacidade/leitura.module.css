@@ -13,17 +13,8 @@
   border-bottom: 1px solid var(--borda);
 }
 
-.marca {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--espaco-2);
-  min-height: var(--alvo-minimo);
-  margin-block: var(--espaco-2);
-  font-size: var(--tamanho-medio);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: var(--texto);
-  text-decoration: none;
+.topo > div {
+  padding-block: var(--espaco-2);
 }
 
 .documento {
@@ -33,8 +24,11 @@
   overflow-wrap: break-word;
 }
 
+/* No celular o título da página encolhe até perto do corpo de 17 px; aqui ele para em 28 px. */
 .documento h1 {
-  font-size: var(--tamanho-titulo-pagina);
+  font-size: max(1.75rem, var(--tamanho-titulo-pagina));
+  line-height: 1.15;
+  text-wrap: balance;
 }
 
 .vigencia {
@@ -46,6 +40,16 @@
 .documento h2 {
   margin-top: var(--espaco-10);
   font-size: var(--tamanho-titulo);
+  line-height: 1.3;
+  text-wrap: balance;
+  scroll-margin-top: var(--espaco-6);
+}
+
+/* Abaixo de 480 px o corpo desce para 16 px: a distância até os títulos volta a marcar a hierarquia. */
+@media (max-width: 480px) {
+  .documento {
+    font-size: 1rem;
+  }
 }
 
 .documento :is(p, ul),
@@ -57,8 +61,44 @@
   padding-inline-start: 1.25em;
 }
 
+.documento li {
+  text-wrap: pretty;
+}
+
 .documento li + li {
   margin-top: var(--espaco-2);
+}
+
+/* Sumário: uma lista de links que leva a cada seção. */
+.documento .sumario {
+  margin-top: var(--espaco-8);
+}
+
+.documento .sumario h2 {
+  margin-top: 0;
+  font-size: var(--tamanho-base);
+  color: var(--texto-secundario);
+}
+
+.documento .sumario ol {
+  margin-top: var(--espaco-2);
+  padding-inline-start: 1.5em;
+  font-size: var(--tamanho-base);
+}
+
+/* Links empilhados: cada um com 44 px de altura, sem vão entre eles, para o toque não cair no vizinho. */
+.documento .sumario li + li {
+  margin-top: 0;
+}
+
+.documento .sumario a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-minimo);
+}
+
+.documento .sumario li::marker {
+  font-variant-numeric: tabular-nums;
 }
 
 .documento li::marker {
@@ -94,4 +134,24 @@
 .pendente {
   color: var(--atencao);
   font-weight: 700;
+}
+
+/* Fim do documento: o outro documento e as telas de acesso. */
+.rodape {
+  border-top: 1px solid var(--borda);
+  background: var(--superficie);
+}
+
+.rodape nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--espaco-5);
+  padding-block: var(--espaco-4);
+  font-size: var(--tamanho-pequeno);
+}
+
+.rodape a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-minimo);
 }

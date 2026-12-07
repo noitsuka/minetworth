@@ -9,7 +9,8 @@ import { useFocoNoErro } from '@/componentes/foco-no-erro';
 import { cicloEhValido, datasDaFatura, faturaAtual, faturaDoSaldoInicial } from '@/dominio/cartao';
 import { formatarDataCurta, formatarMes, mesDaData } from '@/dominio/datas';
 import estilos from '../contas/contas.module.css';
-import { BotoesDoFormulario, CampoDeCor, lerRetorno } from '../contas/formulario-de-conta';
+import { CampoDeCor } from '../contas/formulario-de-conta';
+import { BotoesDoFormulario, lerRetorno } from '../retorno-do-formulario';
 import type { EstadoDoFormulario } from '../resultado';
 import { salvarCartao } from './acoes';
 
@@ -64,32 +65,34 @@ export function FormularioDeCartao({ cartao, hoje, aoCancelar }: { cartao?: Cart
         erro={erro('nome')}
       />
       <CampoValor rotulo="Limite total" name="limite" valorInicial={cartao?.limite} erro={erro('limite')} />
-      <CampoTexto
-        rotulo="Melhor dia de compra"
-        name="diaFechamento"
-        {...DIA}
-        defaultValue={anterior('diaFechamento') ?? cartao?.diaFechamento}
-        onChange={(e) => setDiaFechamento(e.target.value)}
-        erro={erro('diaFechamento')}
-        ajuda={`É o dia que o app do banco mostra como melhor dia de compra. Compras feitas nesse dia ou depois entram na fatura seguinte.${
-          cartao ? ' Mudar o dia vale para compras novas; as já lançadas continuam na fatura em que estão.' : ''
-        }`}
-      />
-      <CampoTexto
-        rotulo="Dia do vencimento"
-        name="diaVencimento"
-        {...DIA}
-        defaultValue={anterior('diaVencimento') ?? cartao?.diaVencimento}
-        onChange={(e) => setDiaVencimento(e.target.value)}
-        erro={erro('diaVencimento')}
-      />
+      <div className={estilos.dias}>
+        <CampoTexto
+          rotulo="Melhor dia de compra"
+          name="diaFechamento"
+          {...DIA}
+          defaultValue={anterior('diaFechamento') ?? cartao?.diaFechamento}
+          onChange={(e) => setDiaFechamento(e.target.value)}
+          erro={erro('diaFechamento')}
+          ajuda={`É o dia que o app do banco mostra como melhor dia de compra. Compras feitas nesse dia ou depois entram na fatura seguinte.${
+            cartao ? ' Mudar o dia vale para compras novas; as já lançadas continuam na fatura em que estão.' : ''
+          }`}
+        />
+        <CampoTexto
+          rotulo="Dia do vencimento"
+          name="diaVencimento"
+          {...DIA}
+          defaultValue={anterior('diaVencimento') ?? cartao?.diaVencimento}
+          onChange={(e) => setDiaVencimento(e.target.value)}
+          erro={erro('diaVencimento')}
+        />
+      </div>
       {!cartao && (
         <CampoValor rotulo={valorInicial.rotulo} name="faturaAtual" opcional erro={erro('faturaAtual')} ajuda={valorInicial.ajuda} />
       )}
       <CampoDeCor valor={anterior('cor') ?? cartao?.cor ?? 'violeta'} />
       <BotoesDoFormulario aoCancelar={aoCancelar}>
-        <Botao type="submit" disabled={pendente}>
-          {pendente ? 'Salvando…' : cartao ? 'Salvar alterações' : 'Adicionar cartão'}
+        <Botao type="submit" pendente={pendente} rotuloPendente="Salvando…">
+          {cartao ? 'Salvar alterações' : 'Adicionar cartão'}
         </Botao>
       </BotoesDoFormulario>
     </form>

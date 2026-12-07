@@ -8,8 +8,8 @@
  * não brilharem sobre o fundo. As 10 cores de categoria são escolhidas pela pessoa e sempre
  * aparecem com o nome ao lado. Nos relatórios, o que não é categoria usa neutros: despesas
  * em --borda-controle ao lado de receitas em --entrada (o cinza reprova de propósito no piso
- * de croma do validador; legenda, total e tabela dão a identidade), e a rampa de texto
- * terciário até borda de controle para fixas, parcelas e avulsos, aprovada como ordinal.
+ * de croma do validador; legenda, total e tabela dão a identidade), e a rampa --ordinal-*
+ * para fixas, parcelas e avulsos, aprovada como ordinal.
  */
 
 :root {
@@ -40,16 +40,32 @@
   --previsto-suave: light-dark(#e9edf5, #222a3a);
   --foco: light-dark(#1d5fd6, #7aa7ff);
 
-  --cat-jade: light-dark(#1f8a5b, #1aa56e);
-  --cat-azul: light-dark(#2d6cdf, #5d8bed);
-  --cat-ambar: light-dark(#a8760a, #c89000);
-  --cat-coral: light-dark(#e0583f, #e4725c);
-  --cat-violeta: light-dark(#7b5cd6, #9f85f7);
-  --cat-oliva: light-dark(#6e8b2a, #8da83f);
-  --cat-ciano: light-dark(#018a9f, #1aa4b7);
-  --cat-rosa: light-dark(#d14c8b, #da5c95);
-  --cat-terracota: light-dark(#b4532a, #ba5b31);
-  --cat-ardosia: light-dark(#5f6b7a, #8893a2);
+  /* Validador de paleta (dataviz), nesta ordem: as nove cores passam nos dois temas com pares vizinhos
+     (CVD ≥ 8,7, visão normal ≥ 15,7, croma ≥ 0,10, contraste ≥ 3:1). Ardósia reprova o piso de croma
+     de propósito: é o neutro de reserva (sem categoria, sem cor); a luminosidade dela foi escolhida
+     para ficar a CVD ≥ 7,4 (claro) e ≥ 6,1 (escuro) das outras nove. Com todos os pares a paleta
+     reprova (pior CVD 6,4 no claro e 5,9 no escuro): dez cores não se separam duas a duas, por isso o
+     nome vai sempre ao lado e as faturas passam a neutros com cor repetida ou mais de três cartões. */
+  --cat-jade: light-dark(#216736, #0aa286);
+  --cat-azul: light-dark(#2967e0, #4c7ede);
+  --cat-ambar: light-dark(#986a11, #c68f01);
+  --cat-coral: light-dark(#ed636d, #d65f64);
+  --cat-violeta: light-dark(#8f76f3, #9f86f8);
+  --cat-oliva: light-dark(#719445, #8aab5e);
+  --cat-ciano: light-dark(#158eb1, #2ea6c4);
+  --cat-rosa: light-dark(#d04c80, #ec679f);
+  --cat-terracota: light-dark(#9d3b0d, #b55a25);
+  --cat-ardosia: light-dark(#4a5767, #5f6d7d);
+
+  /* Rampa ordinal dos relatórios (contas fixas, parcelas e avulsos; faturas em neutros), do mais forte
+     ao mais fraco: um matiz neutro (h 165), ΔE ≥ 15 e ΔL ≥ 0,15 entre vizinhos. Passa no validador em
+     modo ordinal nos dois temas, e até a ponta fraca fica acima de 3:1 sobre a superfície (3,35:1 no
+     claro, 3,11:1 no escuro). */
+  --ordinal-1: light-dark(#27302c, #b8c7bf);
+  --ordinal-2: light-dark(#545f5a, #8a9891);
+  --ordinal-3: light-dark(#848f89, #5c6b64);
+  /* Linhas de grade: um passo mais recessivas que --borda, para as marcas falarem mais alto. */
+  --grade: light-dark(#e9edeb, #212a26);
 
   --cor-sombra: light-dark(rgb(16 24 20 / 0.08), rgb(0 0 0 / 0.45));
   --cor-sombra-forte: light-dark(rgb(16 24 20 / 0.16), rgb(0 0 0 / 0.6));
@@ -58,6 +74,7 @@
   --sombra-alta: 0 16px 40px var(--cor-sombra-forte), 0 4px 12px var(--cor-sombra);
 
   --fonte-base: var(--fonte-manrope), ui-sans-serif, system-ui, sans-serif;
+  --fonte-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --tamanho-legenda: 0.75rem;
   --tamanho-pequeno: 0.8125rem;
@@ -86,13 +103,37 @@
   /* Formulários de uma coluna: o cartão para aqui, em vez de sobrar espaço vazio dentro dele. */
   --largura-do-formulario: 40rem;
   --largura-conteudo: 1180px;
+  /* Barra inferior do celular (casca.module.css): itens de 56 px, respiro de 4 px em cima e embaixo e a
+     borda de 1 px. Sem a área segura do aparelho, que cada uso soma com env(safe-area-inset-bottom). */
+  --altura-da-barra-inferior: calc(56px + 2 * var(--espaco-1) + 1px);
 
-  /* Abre mais devagar do que fecha: quem pediu algo espera o conteúdo; quem fechou já seguiu. */
+  /* Abre mais devagar do que fecha: quem pediu algo espera o conteúdo; quem fechou já seguiu.
+     O que entra ou muda de estado usa --curva; o que sai usa --curva-saida; linear só em laço. */
   --curva: cubic-bezier(0.22, 1, 0.36, 1);
+  --curva-saida: cubic-bezier(0.5, 0, 0.75, 0);
   --duracao-rapida: 100ms;
   --duracao-curta: 150ms;
   --duracao-media: 250ms;
   --duracao-longa: 350ms;
+  --duracao-laco: 800ms;
+  --duracao-pulso: 900ms;
+
+  /* Atrasos não são movimento: valem também com movimento reduzido. O do esqueleto passa dos
+     300 ms com que o React segura o fallback do Suspense, para telas rápidas não piscarem. */
+  --atraso-pendente: 120ms;
+  --atraso-esqueleto: 450ms;
+
+  --deslocamento-curto: 4px;
+  --deslocamento: 8px;
+  --deslocamento-longo: 16px;
+  --deslocamento-folha: 100%;
+  --escala-pressao: 0.97;
+  /* Só o botão redondo de lançar, de 52 px, sob o polegar. */
+  --escala-pressao-forte: 0.94;
+  --escala-entrada: 0.98;
+
+  --fundo-do-modal: rgb(0 0 0 / 0.35);
+  --tamanho-marca: 1.125rem;
 }
 
 :root[data-tema='claro'] {
@@ -103,11 +144,17 @@
   color-scheme: dark;
 }
 
+/* Movimento reduzido: nada se desloca nem muda de escala; opacidade e cor ficam, em até 150 ms. */
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --duracao-rapida: 0ms;
-    --duracao-curta: 0ms;
-    --duracao-media: 0ms;
-    --duracao-longa: 0ms;
+    --duracao-media: 150ms;
+    --duracao-longa: 150ms;
+    --deslocamento-curto: 0px;
+    --deslocamento: 0px;
+    --deslocamento-longo: 0px;
+    --deslocamento-folha: 0px;
+    --escala-pressao: 1;
+    --escala-pressao-forte: 1;
+    --escala-entrada: 1;
   }
 }

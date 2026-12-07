@@ -24,10 +24,9 @@ function situacao({ tipo, valor, efetivado }: Evento): string {
   return efetivado ? 'pago' : 'a pagar';
 }
 
-/** O que é e em que pé está, como "Parcela 2/3 · a pagar". O atraso fica de fora: ganha etiqueta própria. */
-export function detalheDoEvento(evento: Evento, hoje: string): string {
-  const texto = [oQueE(evento), estaAtrasado(evento, hoje) ? '' : situacao(evento)].filter(Boolean).join(' · ');
-  return texto.charAt(0).toUpperCase() + texto.slice(1);
+/** O que é e em que pé está, como "Parcela 2/3" e "a pagar", separados porque a grade do mês só mostra a situação. O atraso fica de fora: ganha etiqueta própria. */
+export function detalheDoEvento(evento: Evento, hoje: string): { oQueE: string; situacao: string } {
+  return { oQueE: oQueE(evento), situacao: estaAtrasado(evento, hoje) ? '' : situacao(evento) };
 }
 
 /** Transferência entre contas do dia a dia fica de fora: não entra nem sai dinheiro. */

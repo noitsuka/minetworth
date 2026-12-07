@@ -83,8 +83,8 @@ function Formulario({
         <Botao variante="secundario" onClick={aoCancelar}>
           Cancelar
         </Botao>
-        <Botao type="submit" disabled={pendente}>
-          {pendente ? 'Registrando…' : 'Registrar estorno'}
+        <Botao type="submit" pendente={pendente} rotuloPendente="Registrando…">
+          Registrar estorno
         </Botao>
       </div>
     </form>

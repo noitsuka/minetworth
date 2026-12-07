@@ -16,13 +16,12 @@ export function lerResponsavel(): { pronto: boolean; nome: ReactNode; contato: R
   };
 }
 
-/** Só aparece antes de o responsável configurar o ambiente. */
+/** Só aparece até quem publica definir RESPONSAVEL_PELOS_DADOS e EMAIL_DE_PRIVACIDADE no ambiente. */
 export function AvisoDePendencia({ titulo }: { titulo: string }) {
   return (
     <div className={estilos.bloco}>
       <Aviso tom="atencao" titulo={titulo}>
-        Faltam o responsável pelos dados e o e-mail de privacidade. Quem publica a MiNetworth precisa definir as variáveis de
-        ambiente <code>RESPONSAVEL_PELOS_DADOS</code> e <code>EMAIL_DE_PRIVACIDADE</code> antes de abrir o cadastro.
+        Faltam o nome de quem responde pelos dados e o e-mail de privacidade. Não crie conta antes de eles aparecerem aqui.
       </Aviso>
     </div>
   );

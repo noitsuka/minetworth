@@ -40,4 +40,11 @@ describe('marcasDoTempo', () => {
     expect(rotulos('2026-12-07', '2026-12-31')).toEqual(['hoje', '15', '22', '31']);
     expect(rotulos('2026-12-31', '2026-12-31')).toEqual(['hoje']);
   });
+
+  it('marca o rótulo a menos de 20% do "hoje", que sai no gráfico estreito', () => {
+    // Seis meses a partir de 4/12: janeiro fica a 15% do começo, longe dos 12% mas perto demais em 260 px.
+    const marcas = marcasDoTempo('2026-12-04', '2027-06-03');
+    expect(marcas.find((m) => m.rotulo === 'jan')?.vizinhoDoHoje).toBe(true);
+    expect(marcas.filter((m) => m.vizinhoDoHoje).map((m) => m.rotulo)).toEqual(['jan']);
+  });
 });

@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { BarraDeProgresso, CabecalhoDaPagina, EscolhaPorLink, Etiqueta, PontoDeCor, Secao, Vazio } from '@/componentes/basicos';
 import { LinkDeBotao } from '@/componentes/botao';
+import { Linha, Lista, TabelaDeValores } from '@/componentes/lista';
 import { Valor } from '@/componentes/valor';
 import { formatarDataCurta } from '@/dominio/datas';
 import { formatarPercentual } from '@/dominio/dinheiro';
@@ -23,76 +24,118 @@ const FILTROS = [
 
 type Filtro = (typeof FILTROS)[number]['valor'];
 
-function LinhaDaSerie({ serie: s, hoje, oculto }: { serie: ResumoDaRecorrencia; hoje: string; oculto: boolean }) {
+/** O que cada série mostra na tabela (desktop) e na lista (celular), escrito uma vez. */
+function partesDaSerie(s: ResumoDaRecorrencia, hoje: string, oculto: boolean) {
   const situacao = situacaoEfetiva(s, hoje);
   const receita = s.tipo === 'receita';
   const quando = (data: string) => <time dateTime={data}>{formatarDataCurta(data, hoje)}</time>;
-  const cerca = ehAproximada(s.frequencia) && <span className={estilos.cerca}>cerca de </span>;
+  const aproximada = ehAproximada(s.frequencia);
+  const cerca = aproximada && <span className={estilos.cerca}>cerca de </span>;
+  const ate = s.fim && situacao === 'ativa' ? `até ${formatarDataCurta(s.fim, hoje)}` : null;
+  // Fora das mensais, o equivalente por mês é a parcela que entra em "Despesas fixas por mês".
+  const frequencia =
+    s.frequencia === 'mensal' ? null : (
+      <span className={`${estilos.apoio} ${estilos.porMes}`}>
+        {FREQUENCIAS[s.frequencia].rotulo} · {aproximada && 'cerca de '}
+        <Valor centavos={s.custoMensal} oculto={oculto} /> por mês
+      </span>
+    );
+  return {
+    valor: <Valor centavos={receita ? s.valor : -s.valor} sinal="sempre" colorir oculto={oculto} />,
+    frequencia,
+    // Ativa é o normal: só pausada e encerrada ganham etiqueta.
+    situacao:
+      situacao === 'ativa' ? null : (
+        <>
+          <Etiqueta tom={SITUACOES[situacao].tom}>{SITUACOES[situacao].rotulo}</Etiqueta>
+          {situacao === 'encerrada' && s.fim && <> em {quando(s.fim)}</>}
+        </>
+      ),
+    proxima: s.proximaData ? (
+      <>
+        {quando(s.proximaData)}
+        {ate && <span className={estilos.apoio}>{ate}</span>}
+      </>
+    ) : null,
+    ate,
+    porAno: (
+      <>
+        {cerca}
+        <Valor centavos={s.custoAnual} oculto={oculto} />
+      </>
+    ),
+    ultimo: s.ultimoPagamento ? (
+      <>
+        {quando(s.ultimoPagamento.data)}
+        <span className={estilos.apoio}>
+          <Valor centavos={s.ultimoPagamento.valor} oculto={oculto} />
+        </span>
+      </>
+    ) : (
+      'Nenhum'
+    ),
+    detalhes: `${s.categoria.nome} · ${s.conta.nome}`,
+  };
+}
+
+function SeriesDoTipo({ series, tipo, hoje, oculto }: { series: ResumoDaRecorrencia[]; tipo: 'receita' | 'despesa'; hoje: string; oculto: boolean }) {
+  const receita = tipo === 'receita';
+  const linhas = series.map((s) => ({ s, ...partesDaSerie(s, hoje, oculto) }));
   return (
-    <li className={estilos.serie}>
-      <div className={estilos.identidade}>
-        <PontoDeCor cor={s.categoria.cor} />
-        <div>
-          <h3 className={estilos.nome}>
-            <Link href={`/contas-fixas/${s.id}` as never}>{s.descricao}</Link>
-          </h3>
-          <p className={estilos.categoria}>{s.categoria.nome}</p>
-        </div>
+    // A tabela pede largura; abaixo dela, a mesma informação vira lista, com o essencial de cada conta fixa.
+    <div className={estilos.series}>
+      <div className={estilos.comoTabela}>
+        <TabelaDeValores
+          // Diferente do título da seção: a região da tabela leva este nome, e dois marcos iguais confundem o leitor de tela.
+          legenda={receita ? 'Receitas fixas: valor, recebimentos e total por ano' : 'Despesas fixas: valor, vencimentos e total por ano'}
+          colunas={['Conta fixa', 'Valor', receita ? 'Próximo recebimento' : 'Próximo vencimento', 'Por ano', receita ? 'Último recebimento' : 'Último pagamento']}
+          linhas={linhas.map(({ s, valor, frequencia, situacao, proxima, porAno, ultimo, detalhes }) => ({
+            chave: s.id,
+            titulo: (
+              <span className={estilos.nomeNaTabela}>
+                <PontoDeCor cor={s.categoria.cor} />
+                <span>
+                  <Link href={`/contas-fixas/${s.id}` as never} className={estilos.linkDaSerie}>
+                    {s.descricao}
+                  </Link>
+                  <span className={estilos.apoio}>{detalhes}</span>
+                </span>
+              </span>
+            ),
+            valores: [
+              <span key="valor" className={estilos.valorNaTabela}>
+                {valor}
+                {frequencia}
+              </span>,
+              <span key="proxima">{proxima ?? situacao ?? 'Sem previsão'}</span>,
+              <span key="ano">{porAno}</span>,
+              <span key="ultimo">{ultimo}</span>,
+            ],
+          }))}
+        />
       </div>
-      <p className={estilos.valorDaSerie}>
-        <Valor centavos={receita ? s.valor : -s.valor} sinal="sempre" colorir oculto={oculto} />
-        <span>{FREQUENCIAS[s.frequencia].rotulo}</span>
-      </p>
-      <dl className={estilos.detalhes}>
-        <div>
-          <dt>{s.conta.ehCartao ? 'Cartão' : 'Conta'}</dt>
-          <dd>{s.conta.nome}</dd>
-        </div>
-        <div>
-          <dt>{receita ? 'Próximo recebimento' : 'Próximo vencimento'}</dt>
-          <dd>{s.proximaData ? quando(s.proximaData) : 'Sem previsão'}</dd>
-        </div>
-        {/* No celular, em duas colunas, sai o que repete o valor da série ou diz só "Ativa". */}
-        <div className={`${estilos.numerico} ${s.frequencia === 'mensal' ? estilos.redundante : ''}`}>
-          <dt>Por mês</dt>
-          <dd>
-            {cerca}
-            <Valor centavos={s.custoMensal} oculto={oculto} />
-          </dd>
-        </div>
-        <div className={estilos.numerico}>
-          <dt>Por ano</dt>
-          <dd>
-            {cerca}
-            <Valor centavos={s.custoAnual} oculto={oculto} />
-          </dd>
-        </div>
-        <div>
-          <dt>{receita ? 'Último recebimento' : 'Último pagamento'}</dt>
-          <dd>
-            {s.ultimoPagamento ? (
-              <>
-                {quando(s.ultimoPagamento.data)}, <Valor centavos={s.ultimoPagamento.valor} oculto={oculto} />
-              </>
-            ) : (
-              'Nenhum'
-            )}
-          </dd>
-        </div>
-        <div className={situacao === 'ativa' && !s.fim ? estilos.redundante : undefined}>
-          <dt>Situação</dt>
-          <dd>
-            <Etiqueta tom={SITUACOES[situacao].tom}>{SITUACOES[situacao].rotulo}</Etiqueta>
-            {s.fim && situacao !== 'pausada' && (
-              <>
-                {situacao === 'ativa' ? ' até ' : ' em '}
-                {quando(s.fim)}
-              </>
-            )}
-          </dd>
-        </div>
-      </dl>
-    </li>
+      <div className={estilos.comoLista}>
+        <Lista rotulo={receita ? 'Receitas fixas' : 'Despesas fixas'}>
+          {linhas.map(({ s, valor, frequencia, situacao, ate }) => (
+            <Linha
+              key={s.id}
+              href={`/contas-fixas/${s.id}`}
+              inicio={<PontoDeCor cor={s.categoria.cor} />}
+              titulo={s.descricao}
+              detalhes={[s.proximaData && `${receita ? 'entra' : 'vence'} ${formatarDataCurta(s.proximaData, hoje)}`, ate, s.conta.nome]
+                .filter(Boolean)
+                .join(' · ')}
+              valor={
+                <>
+                  {valor}
+                  {situacao ?? frequencia}
+                </>
+              }
+            />
+          ))}
+        </Lista>
+      </div>
+    </div>
   );
 }
 
@@ -111,7 +154,7 @@ export default async function PaginaDeContasFixas({ searchParams }: { searchPara
   const cabecalho = (
     <CabecalhoDaPagina
       titulo="Contas fixas"
-      descricao="Aluguel, contas da casa, assinaturas e salário: o que se repete entra sozinho na projeção do saldo."
+      descricao="O que se repete, como aluguel, contas da casa, assinaturas e salário, entra sozinho na projeção do saldo."
       acoes={series.length > 0 && nova}
     />
   );
@@ -121,9 +164,8 @@ export default async function PaginaDeContasFixas({ searchParams }: { searchPara
       <>
         {cabecalho}
         <Secao>
-          <Vazio icone={Repeat} titulo="Nenhuma conta fixa ainda" acao={nova}>
-            Cadastre o que se repete, como aluguel, energia, assinaturas e salário. Cada vencimento entra na projeção do saldo e aparece no
-            painel antes de vencer, sem lançar de novo todo mês.
+          <Vazio icone={Repeat} titulo="Nenhuma conta fixa ainda" nivel={2} acao={nova}>
+            Cada uma aparece no painel antes de vencer, sem lançar de novo todo mês.
           </Vazio>
         </Secao>
       </>
@@ -139,42 +181,37 @@ export default async function PaginaDeContasFixas({ searchParams }: { searchPara
       {cabecalho}
 
       <Secao className={estilos.resumo}>
-        <dl className={estilos.indicadores}>
+        <div className={estilos.colunasDoResumo}>
           <div>
-            <dt>Despesas fixas por mês</dt>
-            <dd className={estilos.numero}>
-              <Valor centavos={resumo.despesaMensal} oculto={oculto} />
-            </dd>
+            <h2 className={estilos.rotuloDoNumero}>Despesas fixas por mês</h2>
+            <p className={estilos.numero}>
+              <Valor centavos={resumo.despesaMensal} oculto={oculto} destaque />
+            </p>
+            <p className={estilos.porAno}>
+              <Valor centavos={resumo.despesaAnual} oculto={oculto} /> por ano
+            </p>
           </div>
-          <div>
-            <dt>Por ano</dt>
-            <dd className={estilos.numeroMenor}>
-              <Valor centavos={resumo.despesaAnual} oculto={oculto} />
-            </dd>
-          </div>
-          <div>
-            <dt>Das receitas fixas</dt>
+          <div className={estilos.comparacao}>
             {resumo.proporcao === null ? (
               <>
-                <dd className={estilos.detalhe}>Nenhuma receita fixa ativa para comparar.</dd>
-                <dd className={estilos.acaoDoIndicador}>
-                  <LinkDeBotao href="/contas-fixas/nova?tipo=receita" variante="secundario" pequeno>
-                    <Plus aria-hidden />
-                    Adicionar receita fixa
-                  </LinkDeBotao>
-                </dd>
+                <p className={estilos.detalhe}>Nenhuma receita fixa ativa para comparar.</p>
+                <LinkDeBotao href="/contas-fixas/nova?tipo=receita" variante="secundario" pequeno>
+                  <Plus aria-hidden />
+                  Adicionar receita fixa
+                </LinkDeBotao>
               </>
             ) : (
               <>
-                <dd className={estilos.numeroMenor}>{formatarPercentual(resumo.proporcao)}</dd>
-                <dd>
-                  <BarraDeProgresso
-                    proporcao={resumo.proporcao}
-                    rotulo="Parte das receitas fixas tomada pelas despesas fixas"
-                    cor={resumo.proporcao > 1 ? 'var(--alerta)' : undefined}
-                  />
-                </dd>
-                <dd className={estilos.detalhe}>
+                <p className={estilos.proporcao}>
+                  <strong>{formatarPercentual(resumo.proporcao)}</strong> das receitas fixas
+                </p>
+                <BarraDeProgresso
+                  tom="consumo"
+                  proporcao={resumo.proporcao}
+                  rotulo="Parte das receitas fixas tomada pelas despesas fixas"
+                  texto={`${formatarPercentual(resumo.proporcao)} das receitas fixas`}
+                />
+                <p className={estilos.detalhe}>
                   {resumo.despesaMensal > resumo.receitaMensal ? (
                     <>
                       As despesas fixas passam das receitas fixas em <Valor centavos={resumo.despesaMensal - resumo.receitaMensal} oculto={oculto} /> por
@@ -185,20 +222,18 @@ export default async function PaginaDeContasFixas({ searchParams }: { searchPara
                       Receitas fixas: <Valor centavos={resumo.receitaMensal} oculto={oculto} /> por mês.
                     </>
                   )}
-                </dd>
+                </p>
               </>
             )}
           </div>
-        </dl>
-        <p className={estilos.nota}>
-          Soma das despesas fixas ativas, convertida para o mês e para o ano, comparada com as receitas fixas ativas.
-          {resumo.temAproximadas && ' As semanais e as a cada 15 dias entram pela média de um ano de 365 dias.'}
-        </p>
+        </div>
+        {resumo.temAproximadas && <p className={estilos.nota}>As semanais e as a cada 15 dias entram pela média de um ano de 365 dias.</p>}
       </Secao>
 
       <EscolhaPorLink
         rotulo="Filtrar por situação"
-        opcoes={FILTROS.map((f) => ({
+        // Escolha sem nenhuma conta fixa não filtra nada: só fica a que está escolhida.
+        opcoes={FILTROS.filter((f) => f.valor === 'todas' || f.valor === filtro || naSituacao(f.valor).length > 0).map((f) => ({
           href: f.href,
           rotulo: (
             <>
@@ -216,21 +251,12 @@ export default async function PaginaDeContasFixas({ searchParams }: { searchPara
           return (
             <Secao key={tipo} titulo={tipo === 'despesa' ? 'Despesas fixas' : 'Receitas fixas'} rotuloId={`${tipo}s-fixas`}>
               {itens.length > 0 ? (
-                <ul className={estilos.lista}>
-                  {itens.map((s) => (
-                    <LinhaDaSerie key={s.id} serie={s} hoje={hoje} oculto={oculto} />
-                  ))}
-                </ul>
+                <SeriesDoTipo series={itens} tipo={tipo} hoje={hoje} oculto={oculto} />
               ) : filtro === 'todas' ? (
                 <Vazio
                   icone={Repeat}
                   titulo={`Nenhuma ${tipo} fixa cadastrada`}
-                  acao={
-                    <LinkDeBotao href={tipo === 'despesa' ? '/contas-fixas/nova' : '/contas-fixas/nova?tipo=receita'} variante="secundario">
-                      <Plus aria-hidden />
-                      Adicionar {tipo} fixa
-                    </LinkDeBotao>
-                  }
+                  link={{ href: tipo === 'despesa' ? '/contas-fixas/nova' : '/contas-fixas/nova?tipo=receita', rotulo: `Adicionar ${tipo} fixa` }}
                 >
                   {tipo === 'despesa'
                     ? 'Aluguel, energia e assinaturas entram na projeção do saldo antes de vencer.'

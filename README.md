@@ -2,7 +2,7 @@
 
 Controle financeiro pessoal para quem paga contas todo mês, usa cartão de crédito e parcela compras. A tela inicial mostra quanto dá para gastar até o fim do mês sem o saldo ficar negativo em nenhum dia.
 
-![Painel da MiNetworth com dados de exemplo](public/capturas/painel-claro.webp)
+![Painel da MiNetworth com dados de exemplo](public/capturas/painel-desktop-claro.webp)
 
 *Captura do app com dados fictícios.*
 

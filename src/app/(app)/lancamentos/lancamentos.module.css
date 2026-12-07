@@ -17,6 +17,11 @@
   .duplo {
     grid-template-columns: 1fr 1fr;
   }
+
+  /* A caixa de marcação, sem rótulo acima, desce até a altura do campo vizinho. */
+  .duplo > :has(> label > input[type='checkbox']):not(:only-child) {
+    align-self: end;
+  }
 }
 
 .campoComAtalhos {
@@ -30,7 +35,7 @@
 }
 
 .atalhos button {
-  min-height: 32px;
+  min-height: 36px;
   padding: 0 var(--espaco-3);
   border: 1px solid var(--borda-controle);
   border-radius: var(--raio-pilula);
@@ -38,6 +43,15 @@
   font-size: var(--tamanho-pequeno);
   font-weight: 600;
   color: var(--texto-secundario);
+  transition:
+    background-color var(--duracao-curta) var(--curva),
+    border-color var(--duracao-curta) var(--curva),
+    color var(--duracao-curta) var(--curva);
+}
+
+.atalhos button:hover {
+  background: var(--superficie-sutil);
+  color: var(--texto);
 }
 
 @media (pointer: coarse) {
@@ -52,24 +66,55 @@
   color: var(--texto);
 }
 
+/* O opcional fica entre dois fios, sem virar um cartão dentro do formulário. */
 .maisOpcoes {
-  padding: 0 var(--espaco-4);
-  border: 1px solid var(--borda);
-  border-radius: var(--raio);
+  border-block: 1px solid var(--borda);
 }
 
 .maisOpcoes[open] {
   padding-bottom: var(--espaco-5);
 }
 
-/* O respiro fica dentro do resumo, que assim passa dos 44 px de alvo de toque. */
-.maisOpcoes summary {
-  padding: var(--espaco-3) 0;
+.maisOpcoes > summary,
+.maisFiltros > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  min-height: var(--alvo-minimo);
   font-weight: 650;
+  list-style: none;
   cursor: pointer;
 }
 
-.maisOpcoes[open] summary {
+.maisOpcoes > summary {
+  justify-content: space-between;
+  padding-block: var(--espaco-2);
+}
+
+.maisOpcoes > summary::-webkit-details-marker,
+.maisFiltros > summary::-webkit-details-marker {
+  display: none;
+}
+
+.maisOpcoes > summary :global(.lucide),
+.maisFiltros > summary :global(.lucide) {
+  color: var(--texto-secundario);
+}
+
+/* Girar é movimento: com movimento reduzido a seta só troca de lado. */
+@media (prefers-reduced-motion: no-preference) {
+  .maisOpcoes > summary :global(.lucide),
+  .maisFiltros > summary :global(.lucide) {
+    transition: rotate var(--duracao-media) var(--curva);
+  }
+}
+
+.maisOpcoes[open] > summary :global(.lucide),
+.maisFiltros[open] > summary :global(.lucide) {
+  rotate: 180deg;
+}
+
+.maisOpcoes[open] > summary {
   margin-bottom: var(--espaco-1);
 }
 
@@ -90,9 +135,26 @@
   padding-top: var(--espaco-2);
 }
 
+/* No celular o envio fica preso ao pé da tela, logo acima da barra inferior: registrar não pede rolagem. */
 @media (max-width: 639px) {
+  .enviar {
+    position: sticky;
+    bottom: calc(var(--altura-da-barra-inferior) + env(safe-area-inset-bottom));
+    z-index: 2;
+    margin: 0 calc(var(--espaco-5) * -1) calc(var(--espaco-5) * -1);
+    padding: var(--espaco-3) var(--espaco-5);
+    border-top: 1px solid var(--borda);
+    border-radius: 0 0 var(--raio-grande) var(--raio-grande);
+    background: var(--superficie);
+  }
+
   .enviar > * {
     width: 100%;
+  }
+
+  /* O campo que recebe foco para acima do envio preso, e não atrás dele (soma-se ao scroll-padding da página). */
+  .formulario :is(input, select, textarea, summary, .atalhos button) {
+    scroll-margin-bottom: calc(var(--alvo-minimo) + 2 * var(--espaco-3) + 1px);
   }
 }
 
@@ -104,154 +166,233 @@
   margin-bottom: var(--espaco-5);
 }
 
-/* No celular, busca e botões em linha inteira e os selects dois a dois: a lista começa na primeira tela. */
-@media (max-width: 899px) {
-  .filtros {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+/* No celular, os seletores ficam atrás de "Filtros", com a aparência de um botão secundário. */
+.maisFiltros > summary {
+  padding-inline: var(--espaco-4) var(--espaco-3);
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--raio-pequeno);
+  background: var(--superficie);
+  transition: background-color var(--duracao-curta) var(--curva);
+}
 
-  .busca,
-  .botoesDoFiltro {
-    grid-column: 1 / -1;
+.maisFiltros > summary:hover {
+  background: var(--superficie-sutil);
+}
+
+.maisFiltros > summary :global(.lucide) {
+  margin-left: auto;
+}
+
+.contagem {
+  font-size: var(--tamanho-pequeno);
+  font-weight: 600;
+  color: var(--texto-secundario);
+}
+
+.contagem::before {
+  content: '· ';
+}
+
+.selecoes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espaco-3);
+  padding-top: var(--espaco-3);
+}
+
+.botoesDoFiltro {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: var(--espaco-2);
+}
+
+/* Do tablet em diante, os seletores ficam sempre à vista e o resumo some. Sem ::details-content
+   (Firefox), o resumo continua e os seletores abrem por ele. */
+@supports selector(::details-content) {
+  @media (min-width: 640px) {
+    .maisFiltros > summary {
+      display: none;
+    }
+
+    .maisFiltros::details-content {
+      content-visibility: visible;
+      block-size: auto;
+      opacity: 1;
+      overflow: visible;
+    }
+
+    .selecoes {
+      padding-top: 0;
+    }
   }
 }
 
 @media (min-width: 900px) {
   .filtros {
-    grid-template-columns: minmax(0, 1.25fr) repeat(4, minmax(0, 1fr)) auto;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 4.6fr);
     align-items: end;
+  }
+
+  .selecoes {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+    align-items: end;
+  }
+
+  .botoesDoFiltro {
+    grid-column: auto;
   }
 }
 
-.botoesDoFiltro {
+.resumo {
   display: flex;
-  gap: var(--espaco-2);
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espaco-1) var(--espaco-6);
+  margin-bottom: var(--espaco-4);
 }
 
 .totais {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--espaco-2) var(--espaco-6);
-  margin-bottom: var(--espaco-4);
+  gap: var(--espaco-1) var(--espaco-6);
+}
+
+.totais div {
+  display: flex;
+  align-items: baseline;
+  gap: var(--espaco-2);
+}
+
+.totais dt {
   font-size: var(--tamanho-pequeno);
+  font-weight: 650;
   color: var(--texto-secundario);
 }
 
-.totais strong {
-  color: var(--texto);
-  font-size: var(--tamanho-base);
+.totais dd {
+  font-size: var(--tamanho-titulo);
+  font-weight: 750;
+}
+
+/* No celular os dois totais cabem numa linha. */
+@media (max-width: 639px) {
+  .totais dd {
+    font-size: var(--tamanho-medio);
+  }
+}
+
+.notaDosTotais {
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-terciario);
+}
+
+.mes + .mes {
+  margin-top: var(--espaco-8);
+}
+
+.tituloDoMes {
+  margin-bottom: var(--espaco-2);
+  font-size: var(--tamanho-medio);
 }
 
 .dias {
-  display: grid;
-  gap: var(--espaco-5);
   list-style: none;
   padding: 0;
 }
 
-/* À direita, a largura do botão de ações das linhas: o total do dia fica na coluna dos valores. */
+.dias > li + li {
+  margin-top: var(--espaco-3);
+}
+
+/* O dia é uma divisória leve dentro da seção do mês, presa ao topo enquanto as linhas dele passam.
+   À direita, a largura do botão de ações das linhas: o total do dia fica na coluna dos valores. */
 .cabecalhoDoDia {
+  --largura-do-menu: 36px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--espaco-3);
-  padding: 0 calc(var(--espaco-2) + 36px + var(--espaco-3)) var(--espaco-2) var(--espaco-1);
+  margin-inline: calc(var(--espaco-2) * -1);
+  padding: var(--espaco-2) calc(var(--espaco-2) + var(--largura-do-menu) + var(--espaco-3)) var(--espaco-2) var(--espaco-2);
+  background: var(--superficie);
   font-size: var(--tamanho-pequeno);
   font-weight: 700;
   color: var(--texto-secundario);
+}
+
+/* O fio fica recuado como as divisórias das linhas, alinhado ao texto. */
+.cabecalhoDoDia::after {
+  content: '';
+  position: absolute;
+  inset-inline: var(--espaco-2);
+  bottom: 0;
+  border-top: 1px solid var(--borda);
 }
 
 @media (pointer: coarse) {
   .cabecalhoDoDia {
-    padding-right: calc(var(--espaco-2) + var(--alvo-minimo) + var(--espaco-3));
+    --largura-do-menu: var(--alvo-minimo);
   }
 }
 
-.cabecalhoDoDia h2 {
+/* O foco que sobe pelo teclado para abaixo do cabeçalho preso (até duas linhas) com o respiro da linha, e não atrás dele. */
+.dias :is(a, button) {
+  scroll-margin-top: 4.5rem;
+}
+
+.cabecalhoDoDia h2,
+.cabecalhoDoDia h3 {
   font-size: inherit;
 }
 
-.cabecalhoDoDia h2::first-letter {
+.cabecalhoDoDia h2::first-letter,
+.cabecalhoDoDia h3::first-letter {
   text-transform: uppercase;
 }
 
-.linhas {
-  list-style: none;
-  padding: 0;
-  background: var(--superficie);
-  border: 1px solid var(--borda);
-  border-radius: var(--raio-grande);
-  box-shadow: var(--sombra-baixa);
+/* Hoje separa o agendado do que já aconteceu: é o item atual, na cor da marca. */
+.dataDeHoje {
+  color: var(--marca);
 }
 
-.linha {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+.hoje {
+  display: flex;
   align-items: center;
   gap: var(--espaco-3);
-  padding: var(--espaco-3) var(--espaco-2) var(--espaco-3) var(--espaco-4);
-  border-bottom: 1px solid var(--borda);
-}
-
-/* O botão de ações fica por cima do link, que cobre a linha toda. */
-.linha > button {
-  position: relative;
-  z-index: 1;
-}
-
-.linha:last-child {
-  border-bottom: 0;
-}
-
-.descricao {
-  min-width: 0;
-}
-
-.descricao a {
-  display: block;
-  color: var(--texto);
-  font-weight: 650;
-  text-decoration: none;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.descricao a:hover {
-  text-decoration: underline;
-}
-
-/* A linha inteira abre o lançamento, não só o texto da descrição. */
-.descricao a::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-
-.detalhes {
+  padding-block: var(--espaco-2);
   font-size: var(--tamanho-legenda);
-  color: var(--texto-terciario);
+  font-weight: 750;
+  color: var(--marca);
 }
 
-/* Cada parte quebra como um bloco: "Conta corrente" não se divide e o "·" fica no fim da linha. */
-.detalhes span {
-  display: inline-block;
-  max-width: 100%;
+.hoje::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--marca);
 }
 
-.detalhes span:not(:last-child)::after {
-  content: ' ·';
+/* Até duas linhas de descrição; no celular, os detalhes numa linha só, e o resto fica no lançamento. */
+.descricao {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 
-/* A etiqueta de pendente fica sob o valor, e os valores seguem alinhados à direita. */
-.valorDaLinha {
-  display: grid;
-  justify-items: end;
-  gap: 2px;
-  font-weight: 700;
-  text-align: right;
+@media (max-width: 639px) {
+  .detalhes {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
+/* Valor mais leve só junto da etiqueta que diz o estado (Pendente, Prevista, Atrasado). */
 .pendente {
   color: var(--texto-secundario);
   font-weight: 600;

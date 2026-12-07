@@ -1,9 +1,8 @@
-import { CalendarDays, Plus } from 'lucide-react';
+import { CalendarDays } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { Aviso, CabecalhoDaPagina, Etiqueta, LinkDeVolta, NavegadorDeMes, PontoDeCor, Secao, Vazio } from '@/componentes/basicos';
-import { LinkDeBotao } from '@/componentes/botao';
+import { Linha, Lista } from '@/componentes/lista';
 import { Valor } from '@/componentes/valor';
 import { ROTULOS_DOS_TIPOS } from '@/dominio/contas';
 import { ehMesValido, fimDoMes, formatarDataCurta, formatarMes, mesDaData, primeiroDiaDoMes } from '@/dominio/datas';
@@ -60,6 +59,7 @@ export default async function PaginaDaConta({
 
   const caminho = `/contas/${id}`;
   const voltar = encodeURIComponent(mes === mesAtual ? caminho : `${caminho}?mes=${mes}`);
+  const tipo = ROTULOS_DOS_TIPOS[conta.tipo];
 
   return (
     <>
@@ -71,7 +71,8 @@ export default async function PaginaDaConta({
             {conta.nome}
           </h1>
         }
-        descricao={ROTULOS_DOS_TIPOS[conta.tipo]}
+        // O tipo só aparece quando diz algo além do nome ("Carteira digital").
+        descricao={tipo.toLowerCase() === conta.nome.toLowerCase() ? undefined : tipo}
         acoes={<EditarConta conta={{ id: conta.id, nome: conta.nome, tipo: conta.tipo, cor: conta.cor }} />}
       />
       {conta.arquivada && (
@@ -84,7 +85,7 @@ export default async function PaginaDaConta({
         <Secao>
           <p className={estilos.rotuloDoNumero}>Saldo hoje</p>
           <p className={`${estilos.numero} ${conta.saldo < 0 ? estilos.negativo : ''}`}>
-            <Valor centavos={conta.saldo} oculto={oculto} />
+            <Valor centavos={conta.saldo} oculto={oculto} destaque />
           </p>
           <p className={estilos.explicacao}>Soma do que entrou e saiu até hoje. Lançamentos pendentes e com data futura ficam de fora.</p>
           {/* Ocultar valores só revalida a página: a chave remonta o campo, que guarda o valor inicial. */}
@@ -97,35 +98,26 @@ export default async function PaginaDaConta({
             <Vazio
               icone={CalendarDays}
               titulo={`Nenhum lançamento em ${formatarMes(mes)}`}
-              acao={
-                !conta.arquivada && (
-                  <LinkDeBotao href={`/lancamentos/novo?contaId=${id}&voltar=${voltar}` as never} variante="secundario" pequeno>
-                    <Plus aria-hidden />
-                    Novo lançamento
-                  </LinkDeBotao>
-                )
-              }
+              link={conta.arquivada ? undefined : { href: `/lancamentos/novo?contaId=${id}&voltar=${voltar}`, rotulo: 'Novo lançamento' }}
             />
           ) : (
-            <ul className={estilos.linhas}>
+            <Lista rotulo={`Lançamentos de ${formatarMes(mes)}`}>
               {lancamentos.map((l) => (
-                <li key={l.id} className={estilos.linha}>
-                  <PontoDeCor cor={l.categoria?.cor ?? 'ardosia'} />
-                  <div className={estilos.descricao}>
-                    <Link href={`/lancamentos/${l.id}?voltar=${voltar}` as never}>{l.descricao}</Link>
-                    <div className={estilos.detalhes}>
-                      {detalhesDoLancamento(l, hoje).map((d) => (
-                        <span key={d}>{d}</span>
-                      ))}
-                    </div>
-                  </div>
-                  <div className={`${estilos.valorDaLinha} ${l.efetivado ? '' : estilos.previsto}`}>
-                    <Valor centavos={l.valor} sinal="sempre" colorir oculto={oculto} />
-                    {!l.efetivado && <Etiqueta tom={l.data < hoje ? 'alerta' : 'previsto'}>{l.data < hoje ? 'Atrasado' : 'Pendente'}</Etiqueta>}
-                  </div>
-                </li>
+                <Linha
+                  key={l.id}
+                  href={`/lancamentos/${l.id}?voltar=${voltar}`}
+                  inicio={<PontoDeCor cor={l.categoria?.cor ?? 'ardosia'} />}
+                  titulo={l.descricao}
+                  detalhes={detalhesDoLancamento(l, hoje).join(' · ')}
+                  valor={
+                    <>
+                      <Valor centavos={l.valor} sinal="sempre" colorir oculto={oculto} className={l.efetivado ? undefined : estilos.previsto} />
+                      {!l.efetivado && <Etiqueta tom={l.data < hoje ? 'alerta' : 'previsto'}>{l.data < hoje ? 'Atrasado' : 'Pendente'}</Etiqueta>}
+                    </>
+                  }
+                />
               ))}
-            </ul>
+            </Lista>
           )}
         </Secao>
       </div>

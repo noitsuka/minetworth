@@ -1,18 +1,21 @@
+/* Pelo topo, com respiro fixo: a marca e o topo do cartão ficam no mesmo pixel em Entrar, Criar conta
+   e Recuperar, e não sobem quando aparece um erro. */
 .pagina {
   min-height: 100dvh;
   display: grid;
-  align-content: center;
+  align-content: start;
   justify-items: center;
   gap: var(--espaco-6);
-  padding: var(--espaco-8) var(--espaco-4);
+  padding: clamp(var(--espaco-8), 12vh, 7rem) var(--espaco-4) var(--espaco-8);
 }
 
+/* A marca do 404 e da tela de erro, que montam o símbolo e o nome à mão. */
 .marca {
   display: flex;
   align-items: center;
   gap: var(--espaco-2);
   min-height: var(--alvo-minimo);
-  font-size: 1.25rem;
+  font-size: var(--tamanho-marca);
   font-weight: 800;
   letter-spacing: -0.02em;
   color: var(--texto);
@@ -31,10 +34,15 @@
   background: var(--superficie);
   border: 1px solid var(--borda);
   border-radius: var(--raio-grande);
-  box-shadow: var(--sombra-media);
+  box-shadow: var(--sombra-baixa);
 }
 
 @media (max-width: 480px) {
+  /* No celular, 12vh empurrava o formulário para perto do teclado; o respiro continua igual em todas as telas. */
+  .pagina {
+    padding-top: var(--espaco-8);
+  }
+
   .cartao {
     padding: var(--espaco-6) var(--espaco-4);
   }
@@ -68,7 +76,9 @@
   font-size: var(--tamanho-pequeno);
 }
 
-.linha a {
+.linha a,
+.rodape a,
+.legal a {
   display: inline-flex;
   align-items: center;
   min-height: var(--alvo-minimo);

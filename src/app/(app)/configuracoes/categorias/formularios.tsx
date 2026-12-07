@@ -2,28 +2,18 @@
 
 import { Archive, ArchiveRestore, Pencil, Trash2 } from 'lucide-react';
 import { useActionState, useRef, useState } from 'react';
-import { PontoDeCor } from '@/componentes/basicos';
 import { Botao } from '@/componentes/botao';
-import { CampoSelecao, CampoTexto, GrupoDeOpcoes } from '@/componentes/campos';
+import { CampoSelecao, CampoTexto } from '@/componentes/campos';
 import { Folha, MenuDeAcoes } from '@/componentes/dialogo';
 import estilosDoDialogo from '@/componentes/dialogo.module.css';
 import { useFocoNoErro } from '@/componentes/foco-no-erro';
-import { CORES, type Cor, ROTULOS_DAS_CORES } from '@/dominio/categorias';
-import { lerRetorno } from '../../contas/formulario-de-conta';
+import type { Cor } from '@/dominio/categorias';
+import { CampoDeCor } from '../../contas/formulario-de-conta';
+import { lerRetorno } from '../../retorno-do-formulario';
 import type { CodigoDeAviso } from '../../aviso-da-acao';
 import type { EstadoDoFormulario } from '../../resultado';
 import estilos from '../configuracoes.module.css';
 import { alternarArquivamento, criar, excluir, salvar } from './acoes';
-
-const OPCOES_DE_COR = CORES.map((cor) => ({
-  valor: cor,
-  rotulo: (
-    <>
-      <PontoDeCor cor={cor} />
-      {ROTULOS_DAS_CORES[cor]}
-    </>
-  ),
-}));
 
 const recusado = (estado: EstadoDoFormulario) => Boolean(estado && !estado.ok);
 
@@ -44,10 +34,10 @@ export function NovaCategoria() {
           <option value="receita">Receita</option>
         </CampoSelecao>
       </div>
-      <GrupoDeOpcoes<Cor> key={`cor:${cor}`} legenda="Cor" name="cor" valor={cor} opcoes={OPCOES_DE_COR} />
+      <CampoDeCor key={`cor:${cor}`} valor={cor} />
       <div className={estilos.acoes}>
-        <Botao type="submit" disabled={pendente}>
-          {pendente ? 'Criando…' : 'Criar categoria'}
+        <Botao type="submit" pendente={pendente} rotuloPendente="Criando…">
+          Criar categoria
         </Botao>
       </div>
     </form>
@@ -143,13 +133,13 @@ function EdicaoDaCategoria({ id, nome, cor, fechar }: { id: string; nome: string
       {erroGeral}
       <input type="hidden" name="id" value={id} />
       <CampoTexto rotulo="Nome" name="nome" defaultValue={anterior('nome') ?? nome} maxLength={40} erro={erro('nome')} />
-      <GrupoDeOpcoes<Cor> key={`cor:${corEscolhida}`} legenda="Cor" name="cor" valor={corEscolhida} opcoes={OPCOES_DE_COR} />
+      <CampoDeCor key={`cor:${corEscolhida}`} valor={corEscolhida} />
       <div className={estilosDoDialogo.acoes}>
         <Botao variante="secundario" onClick={fechar}>
           Cancelar
         </Botao>
-        <Botao type="submit" disabled={salvando}>
-          {salvando ? 'Salvando…' : 'Salvar'}
+        <Botao type="submit" pendente={salvando} rotuloPendente="Salvando…">
+          Salvar
         </Botao>
       </div>
     </form>
@@ -167,8 +157,8 @@ function ExclusaoDaCategoria({ id, fechar }: { id: string; fechar: () => void })
         <Botao variante="secundario" onClick={fechar}>
           Cancelar
         </Botao>
-        <Botao type="submit" variante="perigo" disabled={excluindo}>
-          {excluindo ? 'Excluindo…' : 'Excluir'}
+        <Botao type="submit" variante="perigo" pendente={excluindo} rotuloPendente="Excluindo…">
+          Excluir
         </Botao>
       </div>
     </form>

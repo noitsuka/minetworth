@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { autenticacao } from '@/servidor/autenticacao';
 import { consumirTentativa, ipDaRequisicao } from '@/servidor/limite-de-taxa';
 import { registrarFalha } from '@/servidor/registro';
-import { errosPorCampo, lerFormulario } from '@/servidor/validacao';
+import { errosPorCampo, lerFormulario, zCodigoDeVerificacao } from '@/servidor/validacao';
 
 /** `email`, `nome`, `termos` e `lembrar` voltam ao formulário depois de uma recusa; senhas não voltam. */
 export type EstadoDaAutenticacao = {
@@ -176,9 +176,7 @@ export async function redefinirSenha(_: EstadoDaAutenticacao, dados: FormData): 
 
 export async function verificarCodigo(_: EstadoDaAutenticacao, dados: FormData): Promise<EstadoDaAutenticacao> {
   const campos = lerFormulario(dados);
-  const resultado = z
-    .object({ codigo: z.string().trim().regex(/^(\d{6}|[\w-]{8,20})$/, 'Digite os 6 números do app autenticador ou um código de recuperação.') })
-    .safeParse(campos);
+  const resultado = z.object({ codigo: zCodigoDeVerificacao }).safeParse(campos);
   if (!resultado.success) return { campos: errosPorCampo(resultado.error) };
   const { codigo } = resultado.data;
 

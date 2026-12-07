@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { inicioDaContaFixa, inicioDaRenda, mudaOInicio, serieRepetida } from './regras';
+import { inicioDaContaFixa, inicioDaRenda, mudaOInicio, nomeDaContaPrincipal, serieRepetida } from './regras';
+
+describe('nomeDaContaPrincipal', () => {
+  it('usa o nome digitado; sem ele, o nome do tipo', () => {
+    expect(nomeDaContaPrincipal('Nubank', 'carteira_digital')).toBe('Nubank');
+    expect(nomeDaContaPrincipal(null, 'corrente')).toBe('Conta corrente');
+    expect(nomeDaContaPrincipal(null, 'poupanca')).toBe('Poupança');
+  });
+});
 
 describe('inicioDaRenda', () => {
   it('sem a caixa marcada, começa neste mês, mesmo com o dia já passado (fica pendente)', () => {

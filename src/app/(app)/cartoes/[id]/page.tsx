@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { Aviso, BarraDeProgresso, CabecalhoDaPagina, Etiqueta, LinkDeVolta, PontoDeCor, Secao, Vazio } from '@/componentes/basicos';
 import { classesDeBotao } from '@/componentes/botao';
+import { IconeDoLink } from '@/componentes/pendente';
+import { Linha, Lista, TabelaDeValores } from '@/componentes/lista';
 import { textoDoValor, Valor } from '@/componentes/valor';
 import { faturaAtual } from '@/dominio/cartao';
 import { adicionarMeses, formatarDataCurta, formatarMes, mesDaData } from '@/dominio/datas';
@@ -23,7 +25,7 @@ import { contasDoUsuario, tituloDaConta } from '../../contas/contas-do-usuario';
 import c from '../../contas/contas.module.css';
 import { levarSaldo } from '../acoes';
 import estilos from '../cartoes.module.css';
-import { contasParaPagar, EtiquetaDaFatura, nomeDaFatura } from '../fatura';
+import { contasParaPagar, EtiquetaDaFatura, nomeDaFatura, quandoDaFatura } from '../fatura';
 import { EditarCartao } from '../formulario-de-cartao';
 import { AcoesDaCompra } from './acoes-da-compra';
 import { DevolverCredito } from './devolver-credito';
@@ -88,14 +90,18 @@ export default async function PaginaDoCartao({
   const ultimaDaLista = adicionarMeses(faturaAtual(cartao, hoje), FATURAS_FUTURAS_NA_LISTA);
   const faturasDaLista = faturas.filter((f) => f.fatura <= ultimaDaLista || f === escolhida).toReversed();
 
-  const seta = (f: ResumoDeFatura | undefined, rotulo: string, Icone: LucideIcon) =>
+  // Trocar de fatura anima como trocar de mês, no sentido da seta.
+  const seta = (f: ResumoDeFatura | undefined, rotulo: string, Icone: LucideIcon, tipo: 'mes-anterior' | 'mes-seguinte') =>
     f ? (
       <Link
         href={`/cartoes/${id}?fatura=${f.fatura}` as never}
+        transitionTypes={[tipo]}
         className={classesDeBotao({ variante: 'fantasma', icone: true, pequeno: true })}
         aria-label={`${rotulo}: ${formatarMes(mesDaData(f.fatura))}`}
       >
-        <Icone aria-hidden />
+        <IconeDoLink>
+          <Icone aria-hidden />
+        </IconeDoLink>
       </Link>
     ) : (
       <span className={estilos.semSeta} />
@@ -141,9 +147,9 @@ export default async function PaginaDoCartao({
         <Secao>
           <div className={estilos.topoDaFatura}>
             <nav className={estilos.navegacao} aria-label="Escolher fatura">
-              {seta(faturas[posicao - 1], 'Fatura anterior', ChevronLeft)}
+              {seta(faturas[posicao - 1], 'Fatura anterior', ChevronLeft, 'mes-anterior')}
               <h2>{nomeDaFatura(escolhida.fatura)}</h2>
-              {seta(faturas[posicao + 1], 'Próxima fatura', ChevronRight)}
+              {seta(faturas[posicao + 1], 'Próxima fatura', ChevronRight, 'mes-seguinte')}
             </nav>
             <EtiquetaDaFatura situacao={escolhida.situacao} />
           </div>
@@ -157,7 +163,7 @@ export default async function PaginaDoCartao({
             <div className={estilos.principal}>
               <dt>{escolhida.saldo < 0 ? 'Pago a mais' : 'Saldo a pagar'}</dt>
               <dd>
-                <Valor centavos={Math.abs(escolhida.saldo)} oculto={oculto} />
+                <Valor centavos={Math.abs(escolhida.saldo)} oculto={oculto} destaque />
               </dd>
             </div>
             <div>
@@ -240,30 +246,29 @@ export default async function PaginaDoCartao({
               As compras feitas antes de {formatarDataCurta(escolhida.fechamento, hoje)} entram nela.
             </Vazio>
           ) : (
-            <ul className={c.linhas}>
+            <Lista rotulo="Lançamentos da fatura">
               {itens.map((item) => {
                 const editar = `/lancamentos/${item.id}?voltar=${voltar}`;
                 // Fora do parcelamento, a compra com data futura ainda não aconteceu: não há o que estornar.
                 const aEstornar = item.parcelamentoId !== null || item.data <= hoje ? -item.valor - (estornado.get(item.id) ?? 0) : 0;
                 return (
-                  <li key={item.id} className={`${c.linha} ${estilos.comMenu}`}>
-                    <PontoDeCor cor={item.categoria?.cor ?? 'ardosia'} />
-                    <div className={c.descricao}>
-                      <Link href={editar as never}>{item.descricao}</Link>
-                      <div className={c.detalhes}>
-                        {detalhesDoItem(item, hoje).map((d) => (
-                          <span key={d}>{d}</span>
-                        ))}
-                      </div>
-                    </div>
-                    <div className={`${c.valorDaLinha} ${item.efetivado ? '' : c.previsto}`}>
-                      <Valor centavos={item.valor} sinal="sempre" colorir oculto={oculto} />
-                      {item.estornoDeId && <Etiqueta tom="marca">Estorno</Etiqueta>}
-                      {!item.efetivado && <Etiqueta tom="previsto">{item.tipo === 'transferencia' ? 'Agendado' : 'Prevista'}</Etiqueta>}
-                    </div>
-                    {ativo && item.tipo === 'despesa' && item.valor < 0 && item.efetivado && (
-                      <div className={estilos.menuDoItem}>
-                        {/* A chave remonta o menu, com a folha fechada, depois de cada estorno registrado. */}
+                  <Linha
+                    key={item.id}
+                    href={editar}
+                    inicio={<PontoDeCor cor={item.categoria?.cor ?? 'ardosia'} />}
+                    titulo={item.descricao}
+                    detalhes={detalhesDoItem(item, hoje).join(' · ')}
+                    valor={
+                      <>
+                        <Valor centavos={item.valor} sinal="sempre" colorir oculto={oculto} className={item.efetivado ? undefined : c.previsto} />
+                        {item.estornoDeId && <Etiqueta tom="marca">Estorno</Etiqueta>}
+                        {!item.efetivado && <Etiqueta tom="previsto">{item.tipo === 'transferencia' ? 'Agendado' : 'Prevista'}</Etiqueta>}
+                      </>
+                    }
+                    acoes={
+                      // Sem menu, o lugar dele fica reservado: os valores seguem alinhados.
+                      ativo && item.tipo === 'despesa' && item.valor < 0 && item.efetivado ? (
+                        // A chave remonta o menu, com a folha fechada, depois de cada estorno registrado.
                         <AcoesDaCompra
                           key={aEstornar}
                           compra={{ id: item.id, descricao: item.descricao, aEstornar, parcelamentoId: item.parcelamentoId }}
@@ -272,12 +277,14 @@ export default async function PaginaDoCartao({
                           hoje={hoje}
                           editar={editar}
                         />
-                      </div>
-                    )}
-                  </li>
+                      ) : (
+                        <span className={estilos.semMenu} />
+                      )
+                    }
+                  />
                 );
               })}
-            </ul>
+            </Lista>
           )}
         </Secao>
 
@@ -288,9 +295,10 @@ export default async function PaginaDoCartao({
               <Valor centavos={disponivel} oculto={oculto} />
             </p>
             <BarraDeProgresso
+              tom="consumo"
               proporcao={cartao.limite > 0 ? conta.limiteUtilizado / cartao.limite : 0}
               rotulo="Limite usado"
-              cor={disponivel < 0 ? 'var(--alerta)' : undefined}
+              texto={oculto ? undefined : `${textoDoValor(conta.limiteUtilizado)} de ${textoDoValor(cartao.limite)}`}
             />
             <p className={estilos.usoDoLimite}>
               Usado <Valor centavos={conta.limiteUtilizado} oculto={oculto} /> de <Valor centavos={cartao.limite} oculto={oculto} />
@@ -298,42 +306,37 @@ export default async function PaginaDoCartao({
             <p className={estilos.nota}>Conta as compras registradas, inclusive as parcelas futuras. O valor oficial está no app do banco.</p>
           </Secao>
 
-          <Secao titulo="Faturas" rotuloId="faturas">
-            <ul className={estilos.faturas}>
-              {faturasDaLista.map((f) => (
-                <li key={f.fatura} className={`${estilos.itemDaLista} ${f === escolhida ? estilos.escolhida : ''}`}>
-                  <div className={estilos.cabecaDoItem}>
-                    <Link href={`/cartoes/${id}?fatura=${f.fatura}` as never} aria-current={f === escolhida ? 'page' : undefined}>
-                      {formatarMes(mesDaData(f.fatura))}
-                    </Link>
-                    <EtiquetaDaFatura situacao={f.situacao} />
-                  </div>
-                  <p className={estilos.datasDoItem}>
-                    fecha {formatarDataCurta(f.fechamento, hoje)} · vence {formatarDataCurta(f.vencimento, hoje)}
-                  </p>
-                  <dl className={estilos.valoresDoItem}>
-                    <div>
-                      <dt>Total</dt>
-                      <dd>
-                        <Valor centavos={f.total} oculto={oculto} />
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Pago</dt>
-                      <dd>
-                        <Valor centavos={f.pago} oculto={oculto} />
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Saldo</dt>
-                      <dd>
-                        <Valor centavos={f.saldo} oculto={oculto} />
-                      </dd>
-                    </div>
-                  </dl>
-                </li>
-              ))}
-            </ul>
+          <Secao titulo="Faturas" rotuloId="faturas" className={estilos.faturas}>
+            {/* Os rótulos viram cabeçalho uma vez; a fatura em exibição fica marcada no link. O saldo vem logo
+                depois do mês: no celular é a coluna que aparece sem rolar. */}
+            <TabelaDeValores
+              legenda={`Faturas do ${conta.nome}`}
+              colunas={['Fatura', 'Saldo', 'Total', 'Pago']}
+              linhas={faturasDaLista.map((f) => ({
+                chave: f.fatura,
+                titulo: (
+                  <>
+                    <span className={estilos.mesDaFatura}>
+                      <Link
+                        href={`/cartoes/${id}?fatura=${f.fatura}` as never}
+                        transitionTypes={[f.fatura < escolhida.fatura ? 'mes-anterior' : 'mes-seguinte']}
+                        aria-current={f === escolhida ? 'page' : undefined}
+                        className={estilos.linkDaFatura}
+                      >
+                        {formatarMes(mesDaData(f.fatura), 'nomeDoMes').slice(0, 3)} {f.fatura.slice(0, 4)}
+                      </Link>
+                      <EtiquetaDaFatura situacao={f.situacao} />
+                    </span>
+                    <span className={estilos.quandoDaFatura}>{quandoDaFatura(f, hoje, f.fatura)}</span>
+                  </>
+                ),
+                valores: [
+                  <Valor key="saldo" centavos={f.saldo} oculto={oculto} className={estilos.saldoDaFatura} />,
+                  <Valor key="total" centavos={f.total} oculto={oculto} />,
+                  <Valor key="pago" centavos={f.pago} oculto={oculto} />,
+                ],
+              }))}
+            />
           </Secao>
         </div>
       </div>

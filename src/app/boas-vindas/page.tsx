@@ -1,22 +1,24 @@
+import { LogOut } from 'lucide-react';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { cache, type ReactNode } from 'react';
 import { BarraDeProgresso } from '@/componentes/basicos';
 import { Botao } from '@/componentes/botao';
-import { SimboloDaMarca } from '@/componentes/marca';
+import { Marca } from '@/componentes/marca';
 import { Valor } from '@/componentes/valor';
 import { ehContaDoDiaADia } from '@/dominio/contas';
 import { descreverFrequencia } from '@/dominio/recorrencia';
 import { type ContaComSaldo, listarContas } from '@/servidor/casos-de-uso/contas';
 import { listarRecorrencias, type ResumoDaRecorrencia } from '@/servidor/casos-de-uso/recorrencias';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
+import { sair } from '../(app)/acoes-da-sessao';
 import { concluir } from './acoes';
 import estilos from './boas-vindas.module.css';
-import { PassoDaConta, PassoDaRenda, PassoDasContasFixas, PassoDoCartao } from './passos';
+import { PassoDaConta, PassoDaRenda, PassoDasContasFixas, PassoDoCartao, Voltar } from './passos';
 
 const TITULOS = [
-  { titulo: 'Onde seu dinheiro fica', texto: 'Comece pela conta que você mais usa. As outras podem entrar depois.' },
-  { titulo: 'Quanto você recebe', texto: 'Com a renda prevista, o painel calcula quanto sobra até o fim do mês.' },
+  { titulo: 'Onde seu dinheiro fica?', texto: 'Comece pela conta que você mais usa. As outras podem entrar depois.' },
+  { titulo: 'Quanto você recebe?', texto: 'Com a renda prevista, o painel calcula quanto sobra até o fim do mês.' },
   { titulo: 'Contas de todo mês', texto: 'Aluguel, luz, internet: o que vence todo mês entra na projeção sozinho.' },
   { titulo: 'Cartão de crédito', texto: 'As compras do cartão chegam ao saldo pela fatura, no dia do vencimento.' },
   { titulo: 'Tudo pronto', texto: 'Confira o que foi cadastrado. Tudo pode ser editado depois.' },
@@ -92,17 +94,24 @@ export default async function PaginaDeBoasVindas({ searchParams }: Props) {
 
   return (
     <main className={estilos.pagina}>
-      <p className={estilos.marca}>
-        <SimboloDaMarca />
-        MiNetworth
-      </p>
+      {/* Toda rota logada volta para cá até o fim das boas-vindas: sair fica sempre à mão. */}
+      <div className={estilos.topo}>
+        <Marca href="/" />
+        <form action={sair}>
+          <Botao type="submit" variante="fantasma" pequeno>
+            <LogOut aria-hidden />
+            Sair
+          </Botao>
+        </form>
+      </div>
       <section className={estilos.cartao} aria-labelledby="titulo">
         <div className={estilos.progresso}>
           <span>{passo < 5 ? `Passo ${passo} de 4` : 'Resumo'}</span>
-          <BarraDeProgresso proporcao={(passo - 1) / 4} rotulo="Progresso das boas-vindas" />
+          <BarraDeProgresso proporcao={Math.min(passo / 4, 1)} rotulo="Progresso das boas-vindas" />
         </div>
         <header>
-          <h1 id="titulo">{passo === 1 ? `Olá, ${contexto.nome}. ${titulo}` : titulo}</h1>
+          {passo === 1 && <p className={estilos.saudacao}>Olá, {contexto.nome}.</p>}
+          <h1 id="titulo">{titulo}</h1>
           <p>{texto}</p>
         </header>
         {passo === 2 && receitas.length > 0 && (
@@ -140,7 +149,12 @@ export default async function PaginaDeBoasVindas({ searchParams }: Props) {
                 <LinhaDaSerie key={s.id} serie={s} />
               ))}
             </ul>
-            <Botao type="submit">Ir para o painel</Botao>
+            <div className={estilos.rodape}>
+              <Voltar passo={4} />
+              <div className={estilos.avancar}>
+                <Botao type="submit">Ir para o painel</Botao>
+              </div>
+            </div>
           </form>
         )}
       </section>

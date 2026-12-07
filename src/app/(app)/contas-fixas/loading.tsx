@@ -1,5 +1,14 @@
-import { CarregandoPagina } from '@/componentes/basicos';
+import { CabecalhoDaPagina } from '@/componentes/basicos';
+import { AcoesReservadas, Carregamento } from '@/componentes/transicao/carregamento';
 
 export default function CarregandoContasFixas() {
-  return <CarregandoPagina titulo="Contas fixas" mensagem="Carregando as contas fixas…" />;
+  return (
+    <Carregamento mensagem="Carregando as contas fixas…">
+      <CabecalhoDaPagina
+        titulo="Contas fixas"
+        descricao="O que se repete, como aluguel, contas da casa, assinaturas e salário, entra sozinho na projeção do saldo."
+        acoes={<AcoesReservadas rotulos={['Nova conta fixa']} />}
+      />
+    </Carregamento>
+  );
 }

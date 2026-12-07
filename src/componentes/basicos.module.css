@@ -7,6 +7,11 @@
   margin-bottom: var(--espaco-6);
 }
 
+/* Com descrição, as ações ficam na altura do título, não na da última linha do texto. */
+.cabecalho:has(> div > p) {
+  align-items: flex-start;
+}
+
 .cabecalho h1 {
   font-size: var(--tamanho-titulo-pagina);
 }
@@ -62,6 +67,14 @@
   white-space: nowrap;
 }
 
+/* Em toque, o alvo cresce para 44 px sem mudar a altura do topo da seção. */
+@media (pointer: coarse) {
+  .linkDaSecao {
+    padding-block: var(--espaco-3);
+    margin-block: calc(var(--espaco-3) * -1);
+  }
+}
+
 .aviso {
   display: flex;
   gap: var(--espaco-3);
@@ -77,7 +90,7 @@
   font-size: var(--tamanho-base);
 }
 
-.aviso .lucide {
+.aviso :global(.lucide) {
   margin-top: 2px;
 }
 
@@ -86,7 +99,7 @@
   color: var(--texto);
 }
 
-.info .lucide {
+.info :global(.lucide) {
   color: var(--previsto);
 }
 
@@ -95,7 +108,7 @@
   color: var(--texto);
 }
 
-.atencao .lucide {
+.atencao :global(.lucide) {
   color: var(--atencao);
 }
 
@@ -104,7 +117,7 @@
   color: var(--texto);
 }
 
-.alerta .lucide {
+.alerta :global(.lucide) {
   color: var(--alerta);
 }
 
@@ -113,52 +126,62 @@
   color: var(--texto);
 }
 
-.sucesso .lucide {
+.sucesso :global(.lucide) {
   color: var(--marca);
 }
 
+/* Alinhado ao resto da seção, à esquerda: um bloco centralizado num cartão largo fica solto. */
 .vazio {
-  display: grid;
-  justify-items: center;
-  text-align: center;
-  gap: var(--espaco-2);
-  padding: var(--espaco-8) var(--espaco-4);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espaco-3);
+  padding-block: var(--espaco-2);
   color: var(--texto-secundario);
 }
 
-.vazio .lucide {
+.vazio > :global(.lucide) {
   width: 28px;
   height: 28px;
   color: var(--texto-terciario);
 }
 
+.vazio h2,
 .vazio h3 {
+  /* Centra a primeira linha do título na altura do ícone. */
+  padding-top: var(--espaco-1);
   color: var(--texto);
   font-size: var(--tamanho-medio);
 }
 
 .vazio p {
+  margin-top: var(--espaco-1);
   max-width: 44ch;
 }
 
-.vazio > :last-child:not(p, h3) {
+.acaoDoVazio {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
   margin-top: var(--espaco-3);
 }
 
+/* A borda transparente vira contorno em cores forçadas, onde o fundo some. O fundo neutro é o tom
+   de --borda: fica visível tanto sobre a superfície quanto sobre um bloco em --superficie-sutil. */
 .etiqueta {
   display: inline-flex;
   align-items: center;
   gap: var(--espaco-1);
-  padding: 2px var(--espaco-2);
+  padding: 1px var(--espaco-2);
+  border: 1px solid transparent;
   border-radius: var(--raio-pilula);
   font-size: var(--tamanho-legenda);
   font-weight: 700;
   white-space: nowrap;
-  background: var(--superficie-sutil);
+  background: var(--borda);
   color: var(--texto-secundario);
 }
 
-.etiqueta .lucide {
+.etiqueta :global(.lucide) {
   width: 13px;
   height: 13px;
 }
@@ -192,40 +215,151 @@
   flex: none;
 }
 
+/* A cor do ponto é a informação (a que a pessoa escolheu): em cores forçadas ela fica, com contorno. */
+@media (forced-colors: active) {
+  .ponto {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+  }
+}
+
+/* Barra: o trilho recorta os segmentos; o tique e o ícone ficam fora do recorte. */
 .progresso {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
   height: 8px;
+}
+
+.medida {
+  position: relative;
+  flex: 1;
+  height: 100%;
+}
+
+.trilho {
+  display: flex;
+  height: 100%;
   border-radius: var(--raio-pilula);
   background: var(--superficie-sutil);
   overflow: hidden;
 }
 
-.progresso > span {
-  display: block;
-  height: 100%;
-  width: var(--progresso);
-  border-radius: inherit;
+.usado {
+  background: var(--cor-do-progresso, var(--texto-terciario));
+}
+
+.progresso[data-nivel='marca'] .usado {
   background: var(--cor-do-progresso, var(--marca));
-  transition: width var(--duracao-longa) var(--curva);
 }
 
+/* Acima de 100% o trecho até o tique continua âmbar: voltar ao neutro diria que melhorou. */
+.progresso[data-nivel='atencao'] .usado,
+.progresso[data-nivel='alerta'] .usado {
+  background: var(--cor-do-progresso, var(--atencao));
+}
+
+/* O que passou do total e o que ainda vai sair vêm depois de um vão de 2 px na cor da superfície. */
+.excesso,
+.aSair {
+  border-inline-start: 2px solid var(--superficie);
+}
+
+.excesso {
+  background: var(--alerta);
+}
+
+/* Pendente listrado: não depende só da cor para se separar do gasto. */
+.aSair {
+  background: repeating-linear-gradient(-45deg, var(--previsto) 0 2px, transparent 2px 4px);
+}
+
+.tique {
+  position: absolute;
+  inset-block: calc(var(--espaco-1) * -1);
+  width: 2px;
+  translate: -50% 0;
+  border-radius: 1px;
+  background: var(--texto);
+}
+
+.progresso > :global(.lucide) {
+  width: 1rem;
+  height: 1rem;
+}
+
+.progresso[data-nivel='atencao'] > :global(.lucide) {
+  color: var(--atencao);
+}
+
+.progresso[data-nivel='alerta'] > :global(.lucide) {
+  color: var(--alerta);
+}
+
+@media (forced-colors: active) {
+  .progresso {
+    forced-color-adjust: none;
+  }
+
+  .trilho {
+    background: Canvas;
+    outline: 1px solid CanvasText;
+  }
+
+  .usado,
+  .progresso[data-nivel] .usado,
+  .tique {
+    background: CanvasText;
+  }
+
+  .excesso {
+    background: Highlight;
+  }
+
+  .excesso,
+  .aSair {
+    border-color: Canvas;
+  }
+
+  .aSair {
+    background: repeating-linear-gradient(-45deg, CanvasText 0 2px, Canvas 2px 4px);
+  }
+
+  .progresso > :global(.lucide),
+  .progresso[data-nivel] > :global(.lucide) {
+    color: CanvasText;
+  }
+}
+
+/* As setas ficam no mesmo lugar em todo mês, para o segundo clique em "Próximo mês" cair de novo na
+   seta: o mês tem a largura do mais longo ("Novembro de 2030", 8,91em) e "Voltar para hoje" fica fora
+   da largura do seletor, que o painel centraliza. Mesmas medidas no MesReservado (transicao.module.css). */
 .navegadorDeMes {
-  display: flex;
-  flex-wrap: wrap;
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto auto;
   align-items: center;
-  gap: var(--espaco-1);
+  column-gap: var(--espaco-1);
+  inline-size: fit-content;
+}
+
+/* Em 320 px, com as setas de 44 px do toque, o vão faria a segunda seta passar da largura. */
+@media (max-width: 359px) {
+  .navegadorDeMes {
+    column-gap: 0;
+  }
 }
 
 .navegadorDeMes h1,
 .navegadorDeMes p {
-  white-space: nowrap;
-}
-
-.navegadorDeMes h1,
-.navegadorDeMes p {
-  min-width: 11ch;
+  /* Mínimo, e não fixo: com espaçamento de texto aumentado (WCAG 1.4.12) o mês cresce e leva a seta junto.
+     Todo mês cabe numa linha de 9em; só quando nem isso há de espaço (320 px com o espaçamento) ele quebra. */
+  min-inline-size: 9em;
+  text-wrap: balance;
   text-align: center;
   font-size: var(--tamanho-medio);
   font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .navegadorDeMes h1 {
@@ -237,10 +371,24 @@
   text-transform: uppercase;
 }
 
+/* Abaixo de 640 px, numa linha embaixo do mês; daí em diante, à direita da seta, fora do fluxo. */
 .hoje {
-  margin-left: var(--espaco-2);
+  grid-column: 1 / -1;
+  justify-self: center;
   font-size: var(--tamanho-pequeno);
   font-weight: 650;
+}
+
+@media (min-width: 640px) {
+  .hoje {
+    position: absolute;
+    inset-inline-start: 100%;
+    inset-block-start: 50%;
+    justify-self: normal;
+    translate: 0 -50%;
+    margin-inline-start: var(--espaco-2);
+    white-space: nowrap;
+  }
 }
 
 @media (pointer: coarse) {
@@ -255,14 +403,26 @@
   display: inline-flex;
 }
 
-/* Navegação em andamento: o ícone pulsa. Com movimento reduzido, só esmaece. */
+/* Num link de texto, inline-flex barraria o sublinhado do link. */
+.hoje .iconeDoLink {
+  display: inline;
+}
+
+/* Navegação em andamento, depois de --atraso-pendente: o conteúdo pulsa. Com movimento reduzido,
+   só esmaece. */
 .carregando {
-  opacity: 0.45;
+  animation: esmaecer var(--duracao-curta) var(--curva) var(--atraso-pendente) both;
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .carregando {
-    animation: pulsar 900ms ease-in-out infinite alternate;
+    animation: pulsar var(--duracao-pulso) ease-in-out var(--atraso-pendente) infinite alternate;
+  }
+}
+
+@keyframes esmaecer {
+  to {
+    opacity: 0.45;
   }
 }
 
@@ -297,18 +457,34 @@
   margin-bottom: var(--espaco-5);
 }
 
+/* O respiro de 4 px em volta deixa o contorno de foco fora do recorte da rolagem; o scroll-padding
+   o mantém quando a pílula focada rola para a vista (ListaQueMostraOFoco).
+   Os últimos 4 px de rolagem são esse respiro, não conteúdo: a borda para de esmaecer antes deles. */
 .escolhaPorLink ul {
   display: flex;
   flex-wrap: wrap;
   gap: var(--espaco-2);
-  padding: 0;
+  margin: calc(var(--espaco-1) * -1);
+  padding: var(--espaco-1);
+  scroll-padding-inline: var(--espaco-1);
   list-style: none;
+  animation-range: normal calc(100% - var(--espaco-1));
+}
+
+/* No celular a fileira não quebra: rola de lado, com a borda direita esmaecida enquanto há mais. */
+@media (max-width: 639px) {
+  .escolhaPorLink ul {
+    flex-wrap: nowrap;
+  }
+
+  .escolhaPorLink li {
+    flex: none;
+  }
 }
 
 .escolhaPorLink a {
   display: inline-flex;
   align-items: center;
-  gap: var(--espaco-1);
   min-height: var(--alvo-minimo);
   padding: 0 var(--espaco-4);
   border: 1px solid var(--borda-controle);
@@ -317,7 +493,15 @@
   font-size: var(--tamanho-pequeno);
   font-weight: 600;
   text-decoration: none;
-  transition: background-color var(--duracao-curta) var(--curva);
+  transition:
+    background-color var(--duracao-curta) var(--curva),
+    border-color var(--duracao-curta) var(--curva),
+    color var(--duracao-curta) var(--curva);
+}
+
+.escolhaPorLink .iconeDoLink {
+  align-items: center;
+  gap: var(--espaco-1);
 }
 
 .escolhaPorLink a:hover {
@@ -326,32 +510,83 @@
   text-decoration: none;
 }
 
-.escolhaPorLink a[aria-current='page'] {
+/* O visto fica em todas, fechado (a margem anula o vão), e muda de pílula uma vez só, no toque.
+   Reservar a largura dele em todas tiraria "Este ano" da tela em 390 px. */
+.escolhaPorLink a :global(.lucide) {
+  inline-size: 0;
+  margin-inline-end: calc(var(--espaco-1) * -1);
+  opacity: 0;
+  color: var(--marca);
+  transition:
+    inline-size var(--duracao-curta) var(--curva),
+    margin-inline-end var(--duracao-curta) var(--curva),
+    opacity var(--duracao-curta) var(--curva);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .escolhaPorLink a :global(.lucide) {
+    transition: opacity var(--duracao-curta) var(--curva);
+  }
+}
+
+/* A opção tocada já aparece escolhida enquanto a página carrega, e a atual deixa de aparecer. */
+.escolhaPorLink a[aria-current='page'],
+.escolhaPorLink a:has(.carregando) {
   border-color: var(--marca);
   background: var(--marca-suave);
   color: var(--texto);
-  font-weight: 750;
 }
 
-.escolhaPorLink a[aria-current='page'] .lucide {
-  color: var(--marca);
+.escolhaPorLink a[aria-current='page'] :global(.lucide),
+.escolhaPorLink a:has(.carregando) :global(.lucide) {
+  inline-size: 1.25em;
+  margin-inline-end: 0;
+  opacity: 1;
+}
+
+.escolhaPorLink ul:has(.carregando) a[aria-current='page']:not(:has(.carregando)) {
+  border-color: var(--borda-controle);
+  background: transparent;
+  color: var(--texto-secundario);
+}
+
+.escolhaPorLink ul:has(.carregando) a[aria-current='page']:not(:has(.carregando)) :global(.lucide) {
+  inline-size: 0;
+  margin-inline-end: calc(var(--espaco-1) * -1);
+  opacity: 0;
 }
 
 @media (max-width: 400px) {
   .escolhaPorLink a {
     padding-inline: var(--espaco-3);
   }
+}
 
-  .escolhaPorLink a .lucide {
-    display: none;
+@media (forced-colors: active) {
+  .escolhaPorLink a[aria-current='page'],
+  .escolhaPorLink a:has(.carregando) {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  /* forced-color-adjust: none é herdado: o rótulo inteiro (visto, contagem) segue a cor do link. */
+  .escolhaPorLink a[aria-current='page'] *,
+  .escolhaPorLink a:has(.carregando) * {
+    color: inherit;
+  }
+
+  .escolhaPorLink ul:has(.carregando) a[aria-current='page']:not(:has(.carregando)) {
+    forced-color-adjust: auto;
   }
 }
 
-/* Aparece só se o carregamento passar de um instante: telas rápidas não piscam. */
+/* Aparece só se o carregamento passar de --atraso-esqueleto, também com movimento reduzido. */
 .esqueleto {
   display: grid;
   gap: var(--espaco-4);
-  animation: surgir var(--duracao-media) var(--curva) var(--duracao-longa) both;
+  animation: surgir var(--duracao-media) var(--curva) var(--atraso-esqueleto) both;
 }
 
 .blocoPrincipal,

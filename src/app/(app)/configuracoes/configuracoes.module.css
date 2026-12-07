@@ -54,48 +54,73 @@
   color: var(--texto);
 }
 
+.email {
+  overflow-wrap: anywhere;
+}
+
+/* Mesmo desenho das pílulas de período (EscolhaPorLink), em botões de envio. */
 .temas {
   display: flex;
   flex-wrap: wrap;
   gap: var(--espaco-2);
 }
 
+.temas button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-1);
+  min-height: var(--alvo-minimo);
+  padding: 0 var(--espaco-4);
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--raio-pilula);
+  background: transparent;
+  color: var(--texto-secundario);
+  font: inherit;
+  font-size: var(--tamanho-pequeno);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--duracao-curta) var(--curva),
+    border-color var(--duracao-curta) var(--curva),
+    color var(--duracao-curta) var(--curva),
+    scale var(--duracao-rapida) var(--curva);
+}
+
+.temas button:hover {
+  background: var(--superficie-sutil);
+  color: var(--texto);
+}
+
+.temas button:active {
+  scale: var(--escala-pressao);
+}
+
 .temas button[aria-pressed='true'] {
   border-color: var(--marca);
   background: var(--marca-suave);
+  color: var(--texto);
+  font-weight: 750;
 }
 
-.sessoes {
-  list-style: none;
-  padding: 0;
-  display: grid;
+.temas button[aria-pressed='true'] :global(.lucide) {
+  color: var(--marca);
 }
 
-.sessoes li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--espaco-3);
-  padding: var(--espaco-3) 0;
-  border-bottom: 1px solid var(--borda);
+@media (forced-colors: active) {
+  .temas button[aria-pressed='true'] {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .temas button[aria-pressed='true'] :global(.lucide) {
+    color: HighlightText;
+  }
 }
 
-.sessoes li:last-child {
-  border-bottom: 0;
-}
-
-.sessoes small {
-  display: block;
+.seta {
   color: var(--texto-terciario);
-  font-size: var(--tamanho-legenda);
-  overflow-wrap: anywhere;
-}
-
-.categoria {
-  display: flex;
-  align-items: center;
-  gap: var(--espaco-2);
-  min-width: 0;
 }
 
 /* A recusa de arquivar aparece dentro do menu da categoria, sem alargá-lo. */
@@ -125,6 +150,26 @@
   border-radius: var(--raio-pequeno);
 }
 
+.chave {
+  display: grid;
+  gap: var(--espaco-2);
+  justify-items: start;
+}
+
+/* A confirmação ocupa o espaço ao lado do botão, que não muda de largura. */
+.copiar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-2) var(--espaco-3);
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-secundario);
+}
+
+.codigos .copiar {
+  margin-top: var(--espaco-3);
+}
+
 .segredo {
   word-break: break-all;
   font-size: var(--tamanho-pequeno);
@@ -132,9 +177,29 @@
   color: var(--texto);
 }
 
+/* A mesma seta das dívidas e da projeção, no lugar do triângulo nativo. */
 .codigos summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-1);
+  min-height: var(--alvo-minimo);
   font-weight: 650;
   cursor: pointer;
+  list-style: none;
+}
+
+.codigos summary::-webkit-details-marker {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .codigos summary :global(.lucide) {
+    transition: rotate var(--duracao-curta) var(--curva);
+  }
+}
+
+.codigos[open] summary :global(.lucide) {
+  rotate: 180deg;
 }
 
 .codigos ul {
@@ -149,37 +214,4 @@
 
 .perigo {
   border-color: color-mix(in srgb, var(--alerta) 40%, var(--borda));
-}
-
-.links {
-  list-style: none;
-  padding: 0;
-  display: grid;
-}
-
-.links a {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--espaco-3);
-  padding: var(--espaco-3) 0;
-  color: var(--texto);
-  font-weight: 650;
-  text-decoration: none;
-  border-bottom: 1px solid var(--borda);
-}
-
-.links li:last-child a {
-  border-bottom: 0;
-}
-
-.links a span {
-  display: block;
-  font-weight: 500;
-  font-size: var(--tamanho-pequeno);
-  color: var(--texto-terciario);
-}
-
-.links a:hover {
-  color: var(--marca);
 }

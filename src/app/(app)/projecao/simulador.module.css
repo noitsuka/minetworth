@@ -77,6 +77,48 @@
   gap: var(--espaco-2);
 }
 
+/* Pílulas, como as escolhas de período: os cinco tipos lado a lado, sem cinco botões iguais empilhados no celular. */
+.adicionar button {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-minimo);
+  padding: 0 var(--espaco-4);
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--raio-pilula);
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  font-size: var(--tamanho-pequeno);
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    background-color var(--duracao-curta) var(--curva),
+    border-color var(--duracao-curta) var(--curva),
+    scale var(--duracao-rapida) var(--curva);
+}
+
+.adicionar button:hover {
+  border-color: var(--texto-secundario);
+  background: var(--superficie-sutil);
+}
+
+.adicionar button:active {
+  scale: var(--escala-pressao);
+}
+
+/* O valor novo entra de 4 px abaixo; com movimento reduzido, o deslocamento é zero e fica o fade. */
+.troca {
+  display: inline-block;
+  animation: trocar var(--duracao-curta) var(--curva);
+}
+
+@keyframes trocar {
+  from {
+    opacity: 0;
+    translate: 0 var(--deslocamento-curto);
+  }
+}
+
 .faltas {
   display: grid;
   gap: var(--espaco-1);
@@ -107,11 +149,11 @@
     translate var(--duracao-media) var(--curva);
 }
 
-/* Hipótese nova entra subindo 8 px; com movimento reduzido, os tokens zeram a duração. */
+/* Hipótese nova entra subindo 8 px; com movimento reduzido, o deslocamento zera e fica o fade. */
 @starting-style {
   .hipotese {
     opacity: 0;
-    translate: 0 8px;
+    translate: 0 var(--deslocamento);
   }
 }
 

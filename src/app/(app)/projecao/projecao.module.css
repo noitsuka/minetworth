@@ -68,7 +68,7 @@
   color: var(--texto-secundario);
 }
 
-.nota .lucide {
+.nota :global(.lucide) {
   color: var(--previsto);
 }
 
@@ -177,12 +177,18 @@
   color: var(--texto-terciario);
 }
 
-.mes summary .lucide {
+.mes summary :global(.lucide) {
   color: var(--texto-secundario);
-  transition: rotate var(--duracao-media) var(--curva);
 }
 
-.mes[open] summary .lucide {
+/* Girar é movimento: com movimento reduzido a seta só troca de lado. */
+@media (prefers-reduced-motion: no-preference) {
+  .mes summary :global(.lucide) {
+    transition: rotate var(--duracao-media) var(--curva);
+  }
+}
+
+.mes[open] summary :global(.lucide) {
   rotate: 180deg;
 }
 

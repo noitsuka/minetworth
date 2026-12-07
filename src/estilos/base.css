@@ -123,19 +123,241 @@ textarea {
   opacity: 1;
 }
 
-@view-transition {
-  navigation: auto;
+/* Fileira ou tabela que rola de lado: a borda direita esmaece enquanto há conteúdo depois dela.
+   A máscara segue a rolagem (animation-timeline); sem suporte, ou sem nada para rolar, não esmaece. */
+@property --mascara-da-rolagem {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* Divisa de uma coluna fixa, para os filhos: transparente até a rolagem sair do começo. */
+@property --divisa-da-rolagem {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+.rolagem-lateral {
+  overflow-x: auto;
+  mask-image: linear-gradient(to left, transparent, #000 var(--mascara-da-rolagem));
+  animation: esmaecer-a-borda linear both;
+  animation-timeline: scroll(self inline);
+}
+
+/* A máscara recortaria o contorno de foco (da própria fileira ou de um link na borda dela). */
+.rolagem-lateral:focus-visible,
+.rolagem-lateral:has(:focus-visible) {
+  mask-image: none;
+}
+
+@keyframes esmaecer-a-borda {
+  from {
+    --mascara-da-rolagem: var(--espaco-8);
+    --divisa-da-rolagem: transparent;
+  }
+
+  5% {
+    --divisa-da-rolagem: var(--borda);
+  }
+
+  90% {
+    --mascara-da-rolagem: var(--espaco-8);
+  }
+
+  to {
+    --mascara-da-rolagem: 0px;
+    --divisa-da-rolagem: var(--borda);
+  }
+}
+
+/* <details> abre com altura e opacidade e fecha mais rápido. Com movimento reduzido, só a opacidade.
+   Fora do Chromium 129+ (sem interpolate-size), abre de uma vez, como antes. */
+details::details-content {
+  opacity: 0;
+  transition:
+    opacity var(--duracao-curta) var(--curva-saida),
+    content-visibility var(--duracao-curta) allow-discrete;
+}
+
+details[open]::details-content {
+  opacity: 1;
+  transition-duration: var(--duracao-media);
+  transition-timing-function: var(--curva);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  details::details-content {
+    block-size: 0;
+    /* Nos dois eixos: o Chromium ignora overflow-clip-margin quando só um eixo recorta. A margem
+       cobre o anel de foco e os 8 px que a Lista avança sobre o respiro da seção. */
+    overflow: clip;
+    overflow-clip-margin: var(--espaco-2);
+    transition:
+      block-size var(--duracao-curta) var(--curva-saida),
+      opacity var(--duracao-curta) var(--curva-saida),
+      content-visibility var(--duracao-curta) allow-discrete;
+  }
+
+  details[open]::details-content {
+    block-size: auto;
+    transition-duration: var(--duracao-media);
+    transition-timing-function: var(--curva);
+  }
+}
+
+/* Troca de página, de mês e de filtro, com <ViewTransition> (src/componentes/transicao/). Só o
+   conteúdo anima: a raiz (barra lateral e fundo) troca de uma vez, e a barra inferior e o aviso
+   ficam parados por cima do conteúdo que se move. Voltar e avançar do navegador não animam. */
+::view-transition {
+  pointer-events: none;
+}
+
+/* A barra inferior e o aviso de confirmação, irmãos do <main> da área logada. O nome fica aqui, e não
+   no CSS Module da casca, porque o módulo trocaria o nome por um com hash. */
+#conteudo ~ nav {
+  view-transition-name: barra-inferior;
+}
+
+#conteudo ~ [role='status'] {
+  view-transition-name: aviso-da-acao;
+}
+
+/* Pela folha "Mais" nada anima: sem nome, a barra e o aviso ficam vivos, por baixo da folha que desce.
+   Com nome, a imagem deles iria para a camada da transição, acima do <dialog>, e cobriria a folha. */
+:root:active-view-transition-type(pela-folha) #conteudo ~ :is(nav, [role='status']) {
+  view-transition-name: none;
 }
 
 ::view-transition-old(root),
-::view-transition-new(root) {
+::view-transition-old(barra-inferior),
+::view-transition-old(aviso-da-acao) {
+  display: none;
+}
+
+/* O grupo da raiz é a tela inteira, que não muda de lugar nem de tamanho. Animado, ele só esticaria a
+   transição, e enquanto ela dura nenhum clique chega à página. */
+::view-transition-new(root),
+::view-transition-new(barra-inferior),
+::view-transition-new(aviso-da-acao),
+::view-transition-group(root),
+::view-transition-group(barra-inferior),
+::view-transition-group(aviso-da-acao) {
+  animation: none;
+}
+
+::view-transition-group(*) {
+  animation-duration: var(--duracao-media);
+  animation-timing-function: var(--curva);
+}
+
+/* Mês e filtro: os grupos não mudam de lugar e terminam junto com a entrada. Enquanto a transição dura,
+   o conteúdo capturado não recebe clique; no mês ela é a mais curta, para um segundo clique em
+   "Próximo mês" 300 ms depois do primeiro já valer. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:active-view-transition-type(troca-de-filtro)::view-transition-group(*) {
+    animation-duration: var(--duracao-curta);
+  }
+
+  :root:active-view-transition-type(mes-anterior, mes-seguinte)::view-transition-group(*) {
+    animation-duration: var(--duracao-rapida);
+  }
+}
+
+/* A página que sai some rápido, e a que chega aparece subindo um pouco, sem esperar a saída. A saída
+   usa --curva, e não --curva-saida: acelerando, o texto antigo ficaria legível junto com o novo. */
+::view-transition-old(.pagina-sai) {
+  animation: vt-some var(--duracao-rapida) var(--curva) both;
+}
+
+::view-transition-new(.pagina-entra) {
+  animation: vt-sobe var(--duracao-curta) var(--curva) both;
+}
+
+/* A página terminou de carregar: o fallback, opaco, some por cima dela. Curto, porque o conteúdo já
+   chegou e fica coberto enquanto o fallback some. */
+::view-transition-old(.carregamento-sai) {
+  animation: vt-some var(--duracao-rapida) var(--curva) both;
+}
+
+/* Mês seguinte: o conteúdo sai para a esquerda e o novo vem da direita. Mês anterior, o contrário. */
+::view-transition-old(.mes-seguinte),
+::view-transition-new(.mes-anterior) {
+  --vt-x: calc(var(--deslocamento-longo) * -1);
+}
+
+::view-transition-new(.mes-seguinte),
+::view-transition-old(.mes-anterior) {
+  --vt-x: var(--deslocamento-longo);
+}
+
+::view-transition-old(.mes-seguinte),
+::view-transition-old(.mes-anterior) {
+  animation: vt-sai-de-lado var(--duracao-rapida) var(--curva) both;
+}
+
+::view-transition-new(.mes-seguinte),
+::view-transition-new(.mes-anterior) {
+  animation: vt-entra-de-lado var(--duracao-rapida) var(--curva) both;
+}
+
+/* As setas do mês ficam paradas enquanto o conteúdo vai para o lado; só o nome do mês troca. */
+:root:active-view-transition-type(mes-anterior, mes-seguinte) nav[aria-label='Escolher mês'] {
+  view-transition-name: navegador-de-mes;
+}
+
+/* Mês e filtro: troca cruzada do navegador, em que o que não mudou fica parado e o resto troca num fade. */
+::view-transition-old(navegador-de-mes),
+::view-transition-new(navegador-de-mes) {
+  animation-duration: var(--duracao-rapida);
+  animation-timing-function: var(--curva);
+}
+
+::view-transition-old(.troca-de-filtro),
+::view-transition-new(.troca-de-filtro) {
   animation-duration: var(--duracao-curta);
+  animation-timing-function: var(--curva);
+}
+
+@keyframes vt-some {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes vt-sobe {
+  from {
+    opacity: 0;
+    translate: 0 var(--deslocamento);
+  }
+}
+
+@keyframes vt-sai-de-lado {
+  to {
+    opacity: 0;
+    translate: var(--vt-x) 0;
+  }
+}
+
+@keyframes vt-entra-de-lado {
+  from {
+    opacity: 0;
+    translate: var(--vt-x) 0;
+  }
+}
+
+/* Movimento reduzido: os deslocamentos já valem 0 (tokens.css); aqui os grupos param de mudar de
+   lugar e de tamanho. Sobram os fades. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*) {
+    animation-duration: 0s;
+  }
 }
 
 /* Abaixo de 1024 px a barra inferior fica por cima do conteúdo: o elemento que recebe foco
    pelo teclado, ou que é rolado até a vista, para acima dela. */
 @media (max-width: 1023px) {
   html {
-    scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(var(--altura-da-barra-inferior) + var(--espaco-6) + env(safe-area-inset-bottom));
   }
 }

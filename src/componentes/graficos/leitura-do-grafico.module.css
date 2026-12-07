@@ -1,0 +1,188 @@
+/* Por cima do plano, na mesma célula da grade (vem depois dele, então fica na frente). Sem camada própria:
+   a faixa da coluna apontada desce para trás das barras, na camada da área. pan-y: o arrasto lateral lê
+   os pontos e o vertical rola a página. */
+.leitura {
+  grid-area: plano;
+  position: relative;
+  touch-action: pan-y;
+  border-radius: 2px;
+}
+
+.cursor,
+.marcador,
+.caixa {
+  position: absolute;
+  transition:
+    left var(--duracao-rapida) var(--curva),
+    top var(--duracao-rapida) var(--curva),
+    translate var(--duracao-rapida) var(--curva),
+    opacity var(--duracao-curta) var(--curva);
+}
+
+.cursor {
+  top: 0;
+  bottom: 0;
+  left: var(--x);
+  width: 1px;
+  translate: -0.5px 0;
+  background: var(--texto-terciario);
+}
+
+/* Um passo maior que os pontos de 8 px do desenho: sobre um deles, o cursor ainda se vê. */
+.marcador {
+  left: var(--x);
+  top: var(--y);
+  width: 10px;
+  height: 10px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: var(--cor);
+  box-shadow: 0 0 0 2px var(--superficie);
+}
+
+/* Faixa discreta atrás das barras do mês apontado, com a ponta de cima arredondada como elas. */
+.faixa {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: 0;
+  left: var(--x);
+  translate: -50% 0;
+  border-radius: var(--raio-pequeno) var(--raio-pequeno) 0 0;
+  background: var(--superficie-sutil);
+}
+
+/* Nas colunas, --afasta é meia largura das barras do mês lido mais o ar da faixa: a caixa abre ao lado dela, não por cima.
+   z-index na camada da área: a caixa alta passa da borda do plano e fica acima dos rótulos do eixo do tempo, que vêm depois. */
+.caixa {
+  z-index: 1;
+  top: 0;
+  left: calc(var(--x) + var(--afasta));
+  translate: var(--espaco-3) 0;
+  width: max-content;
+  min-width: 10rem;
+  max-width: 16rem;
+  padding: var(--espaco-2) 10px;
+  border-radius: var(--raio-pequeno);
+  background: var(--superficie-elevada);
+  box-shadow: var(--sombra-media);
+  font-size: var(--tamanho-legenda);
+  color: var(--texto-secundario);
+}
+
+.caixa[data-lado='esquerda'] {
+  left: calc(var(--x) - var(--afasta));
+  translate: calc(-100% - var(--espaco-3)) 0;
+}
+
+@starting-style {
+  .caixa {
+    opacity: 0;
+  }
+}
+
+/* Contêiner estreito: a caixa vira uma faixa acima do plano, onde o dedo não cobre o valor. */
+@container (width < 480px) {
+  .caixa,
+  .caixa[data-lado='esquerda'] {
+    top: auto;
+    bottom: calc(100% + var(--espaco-2));
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: none;
+    translate: none;
+  }
+
+  /* Sem lugar acima, dentro da tela: embaixo dos meses ou, sem lugar ali antes da barra inferior, sobre
+     o plano. O topo vem medido da leitura, para o título e os valores não sumirem. */
+  .caixa[data-fora-de-cima] {
+    top: var(--topo-da-faixa);
+    bottom: auto;
+  }
+}
+
+.titulo {
+  margin-bottom: var(--espaco-1);
+  font-weight: 650;
+}
+
+/* Inicial maiúscula, como os cabeçalhos de dia e o NavegadorDeMes; a região educada lê o texto como veio. */
+.titulo::first-letter {
+  text-transform: uppercase;
+}
+
+.caixa ul {
+  display: grid;
+  gap: 2px;
+  padding: 0;
+  list-style: none;
+}
+
+.caixa li {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+
+/* O bloco de 10 px ocupa a mesma largura do traço de 16 px: os valores ficam alinhados. */
+.caixa li > [data-amostra='bloco'] {
+  margin-inline: 3px;
+}
+
+.valor {
+  font-size: var(--tamanho-pequeno);
+  font-weight: 700;
+  color: var(--texto);
+}
+
+.nome {
+  min-width: 0;
+}
+
+.caixa .detalhes {
+  margin-top: var(--espaco-1);
+  padding-top: var(--espaco-1);
+  border-top: 1px solid var(--borda);
+}
+
+/* Sem chave antes do valor: o recuo alinha o número com os das séries. */
+.detalhes li {
+  padding-inline-start: calc(16px + var(--espaco-2));
+}
+
+.caixa .nota {
+  margin-top: var(--espaco-1);
+  padding-top: var(--espaco-1);
+  border-top: 1px solid var(--borda);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor,
+  .marcador,
+  .caixa {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .cursor {
+    background: CanvasText;
+  }
+
+  .marcador {
+    forced-color-adjust: none;
+    background: CanvasText;
+    box-shadow: 0 0 0 2px Canvas;
+  }
+
+  /* O esmaecimento das outras colunas já marca o mês; uma faixa em cor do sistema competiria com as barras. */
+  .faixa {
+    display: none;
+  }
+
+  .caixa {
+    border: 1px solid CanvasText;
+  }
+}

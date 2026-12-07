@@ -1,0 +1,160 @@
+/* As linhas avançam 8 px sobre o respiro da seção: o fundo do hover fica com folga em volta do texto,
+   e o texto continua alinhado ao título da seção. */
+.lista {
+  list-style: none;
+  padding: 0;
+  margin-inline: calc(var(--espaco-2) * -1);
+}
+
+.linha {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  min-height: var(--alvo-minimo);
+  padding: var(--espaco-3) var(--espaco-2);
+  border-radius: var(--raio-pequeno);
+  transition: background-color var(--duracao-curta) var(--curva);
+}
+
+/* Divisória entre linhas, recuada como o texto, para não cortar o canto arredondado do hover. */
+.linha + .linha::before {
+  content: '';
+  position: absolute;
+  inset-inline: var(--espaco-2);
+  top: 0;
+  border-top: 1px solid var(--borda);
+}
+
+.linha:has(.alvo:hover) {
+  background: var(--superficie-sutil);
+}
+
+.linha:has(.alvo:focus-visible) {
+  outline: 2px solid var(--foco);
+  outline-offset: -2px;
+}
+
+.inicio,
+.valor,
+.acoes {
+  flex: none;
+}
+
+.principal {
+  flex: 1;
+  min-width: 0;
+}
+
+.alvo,
+.titulo {
+  display: block;
+  color: var(--texto);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.alvo:hover {
+  text-decoration: none;
+}
+
+/* O contorno de foco vai para a linha inteira. */
+.alvo:focus-visible {
+  outline: none;
+}
+
+.alvo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.detalhes {
+  font-size: var(--tamanho-legenda);
+  color: var(--texto-terciario);
+}
+
+.valor {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  font-weight: 700;
+  text-align: right;
+}
+
+/* As ações ficam por cima do link que cobre a linha. */
+.acoes {
+  position: relative;
+  z-index: 1;
+}
+
+@media (forced-colors: active) {
+  .linha:has(.alvo:hover) {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+}
+
+.rolagem {
+  max-width: 100%;
+}
+
+.tabela {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--tamanho-pequeno);
+}
+
+.tabela th,
+.tabela td {
+  padding: var(--espaco-2) var(--espaco-3);
+  border-bottom: 1px solid var(--borda);
+  white-space: nowrap;
+  text-align: right;
+}
+
+.tabela thead th {
+  font-size: var(--tamanho-legenda);
+  font-weight: 650;
+  color: var(--texto-secundario);
+  vertical-align: bottom;
+}
+
+.tabela th[scope='row'],
+.tabela thead th:first-child {
+  text-align: left;
+}
+
+.tabela th[scope='row'] {
+  font-weight: 600;
+}
+
+/* A coluna que nomeia a linha fica parada; o que rola passa por baixo dela. A divisa só aparece
+   quando a tabela já rolou (a cor vem da animação de .rolagem-lateral, em base.css); é uma linha
+   de 1 px desenhada por dentro, que não chanfra a borda de baixo como uma borda lateral faria. */
+.tabela tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  padding-inline-start: 0;
+  background: var(--superficie);
+  box-shadow: inset -1px 0 var(--divisa-da-rolagem);
+}
+
+/* Os valores da última coluna terminam rente à borda, alinhados aos das listas da mesma seção. */
+.tabela tr > :last-child {
+  padding-inline-end: 0;
+}
+
+.tabela tbody:last-child tr:last-child > * {
+  border-bottom: 0;
+}
+
+.tabela tfoot th,
+.tabela tfoot td {
+  border-bottom: 0;
+  font-weight: 700;
+}

@@ -1,5 +1,6 @@
 'use client';
 
+import { ChevronDown } from 'lucide-react';
 import { useActionState, useState } from 'react';
 import { Aviso } from '@/componentes/basicos';
 import { Botao } from '@/componentes/botao';
@@ -249,7 +250,7 @@ export function FormularioDeLancamento({
               defaultValue={anterior?.categoriaId ?? edicao?.categoriaId ?? ''}
               erro={erro('categoriaId')}
             >
-              <option value="">Escolha…</option>
+              <option value="">Escolha uma categoria</option>
               {categoriasDoTipo.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.nome}
@@ -312,7 +313,10 @@ export function FormularioDeLancamento({
 
       {!edicao && !ehTransferencia && (
         <details className={estilos.maisOpcoes} open={parcelas > 1 || Boolean(repetir)}>
-          <summary>Parcelar, repetir e observações</summary>
+          <summary>
+            Parcelar, repetir e observações
+            <ChevronDown aria-hidden />
+          </summary>
           <div className={estilos.conteudoDasOpcoes}>
             <div className={estilos.duplo}>
               <CampoTexto
@@ -381,8 +385,8 @@ export function FormularioDeLancamento({
       )}
 
       <div className={estilos.enviar}>
-        <Botao type="submit" disabled={pendente}>
-          {pendente ? 'Salvando…' : rotuloDoBotao}
+        <Botao type="submit" pendente={pendente} rotuloPendente="Salvando…">
+          {rotuloDoBotao}
         </Botao>
       </div>
     </form>

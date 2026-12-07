@@ -1,47 +1,19 @@
 'use client';
 
 import { Pencil } from 'lucide-react';
-import { type ReactNode, useActionState } from 'react';
-import { Aviso, PontoDeCor } from '@/componentes/basicos';
+import { useActionState } from 'react';
+import { PontoDeCor } from '@/componentes/basicos';
 import { Botao } from '@/componentes/botao';
 import { CampoSelecao, CampoTexto, CampoValor, GrupoDeOpcoes } from '@/componentes/campos';
 import estilosDosCampos from '@/componentes/campos.module.css';
 import { Dialogo } from '@/componentes/dialogo';
-import estilosDoDialogo from '@/componentes/dialogo.module.css';
 import { useFocoNoErro } from '@/componentes/foco-no-erro';
 import { CORES, type Cor, ROTULOS_DAS_CORES } from '@/dominio/categorias';
 import { ROTULOS_DOS_TIPOS, TIPOS_DE_CONTA, type TipoDeConta } from '@/dominio/contas';
 import type { EstadoDoFormulario } from '../resultado';
+import { BotoesDoFormulario, lerRetorno } from '../retorno-do-formulario';
 import { salvarConta } from './acoes';
 import estilos from './contas.module.css';
-
-/** O que voltou do último envio: erro geral (já como aviso), erro de cada campo e o que a pessoa digitou. */
-export function lerRetorno(estado: EstadoDoFormulario) {
-  const falhou = estado && !estado.ok ? estado : null;
-  return {
-    erroGeral: falhou?.erro ? (
-      <Aviso tom="alerta" papel="alert">
-        {falhou.erro}
-      </Aviso>
-    ) : null,
-    erro: (campo: string) => falhou?.campos?.[campo],
-    anterior: (campo: string) => falhou?.valores?.[campo],
-    recusado: falhou !== null,
-  };
-}
-
-/** O botão de enviar; num diálogo (com `aoCancelar`), vem depois de Cancelar, alinhados à direita como nas confirmações. */
-export function BotoesDoFormulario({ aoCancelar, children }: { aoCancelar?: () => void; children: ReactNode }) {
-  if (!aoCancelar) return children;
-  return (
-    <div className={estilosDoDialogo.acoes}>
-      <Botao variante="secundario" onClick={aoCancelar}>
-        Cancelar
-      </Botao>
-      {children}
-    </div>
-  );
-}
 
 const OPCOES_DE_COR = CORES.map((cor) => ({
   valor: cor,
@@ -118,8 +90,8 @@ export function FormularioDeConta({
       )}
       <CampoDeCor valor={anterior('cor') ?? conta?.cor ?? 'azul'} />
       <BotoesDoFormulario aoCancelar={aoCancelar}>
-        <Botao type="submit" disabled={pendente}>
-          {pendente ? 'Salvando…' : conta ? 'Salvar alterações' : 'Criar conta'}
+        <Botao type="submit" pendente={pendente} rotuloPendente="Salvando…">
+          {conta ? 'Salvar alterações' : 'Criar conta'}
         </Botao>
       </BotoesDoFormulario>
     </form>

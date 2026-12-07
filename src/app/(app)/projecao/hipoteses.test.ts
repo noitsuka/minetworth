@@ -113,7 +113,7 @@ describe('simulação montada a partir do formulário', () => {
   it('resume o resultado em uma frase, sem valores quando estão ocultos', () => {
     expect(espacos(resumoDoResultado(resultado, false, 0))).toBe(
       'Com as hipóteses, o saldo em 28 de fev de 2027 fica em R$ 2.110,00, R$ 600,00 a menos. ' +
-        'Menor saldo: −R$ 900,00 em 6 de dez. Na projeção, R$ 1.200,00 hoje. Fica negativo pela primeira vez em 6 de dez.',
+        'Dia mais apertado: −R$ 900,00 em 6 de dez. Na projeção, R$ 1.200,00 hoje. Fica negativo pela primeira vez em 6 de dez.',
     );
     expect(resumoDoResultado(resultado, true, 0)).toBe('Com as hipóteses, o saldo em 28 de fev de 2027 fica menor. Fica negativo pela primeira vez em 6 de dez.');
   });

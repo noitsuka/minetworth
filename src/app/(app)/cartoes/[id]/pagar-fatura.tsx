@@ -10,7 +10,7 @@ import { Dialogo } from '@/componentes/dialogo';
 import { useFocoNoErro } from '@/componentes/foco-no-erro';
 import { formatarDataCurta, formatarMes, mesDaData } from '@/dominio/datas';
 import estilos from '../../contas/contas.module.css';
-import { BotoesDoFormulario, lerRetorno } from '../../contas/formulario-de-conta';
+import { BotoesDoFormulario, lerRetorno } from '../../retorno-do-formulario';
 import type { EstadoDoFormulario } from '../../resultado';
 import { pagar } from '../acoes';
 
@@ -114,8 +114,8 @@ function FormularioDePagamento({
       />
       <CampoTexto rotulo="Data do pagamento" name="data" type="date" defaultValue={anterior('data') ?? hoje} erro={erro('data')} />
       <BotoesDoFormulario aoCancelar={aoCancelar}>
-        <Botao type="submit" disabled={pendente}>
-          {pendente ? 'Registrando…' : 'Registrar pagamento'}
+        <Botao type="submit" pendente={pendente} rotuloPendente="Registrando…">
+          Registrar pagamento
         </Botao>
       </BotoesDoFormulario>
     </form>

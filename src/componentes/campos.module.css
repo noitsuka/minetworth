@@ -52,10 +52,12 @@ select.controle {
   border-color: var(--texto-secundario);
 }
 
-/* No campo de data, o foco pode estar no botão do calendário, dentro do próprio campo. */
+/* No campo de data, o foco pode estar no botão do calendário, dentro do próprio campo. O contorno
+   transparente só aparece em cores forçadas, onde a sombra do anel some. */
 .controle:focus-visible,
 input[type='date'].controle:focus-within {
-  outline: none;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
   border-color: var(--foco);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--foco) 25%, transparent);
 }
@@ -73,12 +75,25 @@ input[type='date'].controle:focus-within {
   color: var(--texto-terciario);
 }
 
+/* A mensagem entra só por opacidade, sem tremer: o texto, o ícone e o foco já dizem o que houve. */
 .erro {
   display: flex;
   gap: var(--espaco-1);
   align-items: flex-start;
   color: var(--alerta);
   font-weight: 600;
+  transition: opacity var(--duracao-curta) var(--curva);
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+/* Em cores forçadas a borda vermelha vira a cor do texto: o campo inválido ganha borda dupla. */
+@media (forced-colors: active) {
+  .controle[aria-invalid='true'] {
+    border-width: 2px;
+  }
 }
 
 .valor {
@@ -127,6 +142,11 @@ input[type='date'].controle:focus-within {
   flex: none;
 }
 
+.marcacao input[aria-invalid='true']:not(:focus-visible) {
+  outline: 2px solid var(--alerta);
+  outline-offset: 2px;
+}
+
 .grupo {
   display: grid;
   gap: var(--espaco-4);
@@ -168,7 +188,10 @@ input[type='date'].controle:focus-within {
   font-size: var(--tamanho-pequeno);
   font-weight: 600;
   color: var(--texto-secundario);
-  transition: background-color var(--duracao-curta) var(--curva);
+  transition:
+    background-color var(--duracao-curta) var(--curva),
+    border-color var(--duracao-curta) var(--curva),
+    color var(--duracao-curta) var(--curva);
 }
 
 .opcao input:checked + span {
@@ -180,4 +203,14 @@ input[type='date'].controle:focus-within {
 .opcao input:focus-visible + span {
   outline: 2px solid var(--foco);
   outline-offset: 2px;
+}
+
+/* Sem isto, em cores forçadas a opção escolhida fica igual às outras. */
+@media (forced-colors: active) {
+  .opcao input:checked + span {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
 }

@@ -1,5 +1,10 @@
-import { CarregandoPagina } from '@/componentes/basicos';
+import { CabecalhoDaPagina } from '@/componentes/basicos';
+import { Carregamento, LinhaReservada } from '@/componentes/transicao/carregamento';
 
 export default function CarregandoRelatorios() {
-  return <CarregandoPagina titulo="Relatórios" mensagem="Carregando os relatórios…" />;
+  return (
+    <Carregamento mensagem="Carregando os relatórios…">
+      <CabecalhoDaPagina titulo="Relatórios" descricao={<LinhaReservada linhasNoCelular={2} />} />
+    </Carregamento>
+  );
 }

@@ -1,58 +1,8 @@
-/* Abas: a atual ganha fundo e sombra, não só cor. */
-.abas {
-  margin-bottom: var(--espaco-5);
-}
-
-.abas ul {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--espaco-1);
-  padding: var(--espaco-1);
-  list-style: none;
-  border-radius: var(--raio);
-  background: var(--superficie-sutil);
-}
-
-@media (min-width: 640px) {
-  .abas ul {
-    display: inline-grid;
-    grid-template-columns: repeat(3, minmax(8.5rem, auto));
-  }
-}
-
-.abas a {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--alvo-minimo);
-  padding: 0 var(--espaco-4);
-  border-radius: var(--raio-pequeno);
-  color: var(--texto-secundario);
-  font-weight: 650;
-  text-decoration: none;
-  transition:
-    background-color var(--duracao-curta) var(--curva),
-    color var(--duracao-curta) var(--curva);
-}
-
-.abas a:hover {
-  color: var(--texto);
-  text-decoration: none;
-}
-
-.abas a[aria-current='page'] {
-  background: var(--superficie);
-  color: var(--texto);
-  font-weight: 750;
-  box-shadow:
-    var(--sombra-baixa),
-    0 0 0 1px var(--borda);
-}
-
+/* Topo das três abas: resumo ou mês à esquerda, a ação de criar à direita, alinhados pelo topo. */
 .barra {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--espaco-3) var(--espaco-4);
   margin-bottom: var(--espaco-4);
@@ -73,12 +23,11 @@
 .resumo {
   display: grid;
   gap: var(--espaco-4);
-  margin-bottom: var(--espaco-6);
 }
 
 .numeros {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--espaco-4);
 }
 
@@ -98,6 +47,25 @@
   font-weight: 750;
 }
 
+/* No celular, a conta em linhas: rótulo à esquerda, valor alinhado à direita, sem o terceiro sozinho embaixo. */
+@media (max-width: 639px) {
+  .numeros {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--espaco-2);
+  }
+
+  .numeros div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--espaco-3);
+  }
+
+  .numeros dd {
+    font-size: var(--tamanho-medio);
+  }
+}
+
 .rodapeDoResumo {
   display: flex;
   flex-wrap: wrap;
@@ -106,58 +74,101 @@
   gap: var(--espaco-2) var(--espaco-4);
 }
 
-.etiquetas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espaco-2);
-}
-
-/* Listas de cartões */
+.resumo + .bloco,
 .bloco + .bloco {
-  margin-top: var(--espaco-8);
+  margin-top: var(--espaco-5);
 }
 
-.tituloDoBloco {
-  margin-bottom: var(--espaco-3);
-  font-size: var(--tamanho-medio);
-}
-
-.tituloDoBloco + .nota {
-  margin: calc(var(--espaco-2) * -1) 0 var(--espaco-3);
-}
-
-.cartoes {
+/* Linhas de orçamento, meta e dívida: uma seção com linhas planas, como "O que entra e o que sai" da
+   projeção. Nome e valor no alto, a barra inteira embaixo, depois o detalhe e as ações. */
+.itens {
   display: grid;
-  gap: var(--espaco-4);
   padding: 0;
   list-style: none;
 }
 
-@media (min-width: 900px) {
-  .cartoes {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--espaco-5);
+.item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'cabeca'
+    'quanto'
+    'barra'
+    'detalhe'
+    'acoes';
+  gap: var(--espaco-2);
+  padding-block: var(--espaco-4);
+  border-top: 1px solid var(--borda);
+}
+
+.item:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.item:last-child {
+  padding-bottom: 0;
+}
+
+@media (min-width: 640px) {
+  .item {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'cabeca quanto'
+      'barra barra'
+      'detalhe detalhe'
+      'acoes acoes';
+    column-gap: var(--espaco-6);
   }
 }
 
-.cartao {
-  display: flex;
-  flex-direction: column;
-  gap: var(--espaco-3);
-  min-width: 0;
-  padding: var(--espaco-5);
-  background: var(--superficie);
-  border: 1px solid var(--borda);
-  border-radius: var(--raio-grande);
-  box-shadow: var(--sombra-baixa);
+/* Com largura, as ações sobem para a altura do detalhe, à direita. */
+@media (min-width: 1100px) {
+  .item {
+    grid-template-areas:
+      'cabeca quanto'
+      'barra barra'
+      'detalhe acoes';
+  }
+
+  .acoesDoItem {
+    align-self: start;
+    justify-content: flex-end;
+  }
 }
 
-.topoDoCartao {
+/* Orçamento: a linha só tem o menu "…", na altura do nome; a barra passa embaixo dele. */
+.item.itemComMenu {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'cabeca acoes'
+    'quanto quanto'
+    'barra barra'
+    'detalhe detalhe';
+}
+
+@media (min-width: 640px) {
+  .item.itemComMenu {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'cabeca quanto acoes'
+      'barra barra barra'
+      'detalhe detalhe detalhe';
+    column-gap: var(--espaco-4);
+  }
+}
+
+.itemComMenu .acoesDoItem {
+  align-self: center;
+}
+
+.cabecaDoItem {
+  grid-area: cabeca;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--espaco-2) var(--espaco-3);
+  gap: var(--espaco-1) var(--espaco-3);
+  min-width: 0;
 }
 
 .nome {
@@ -170,9 +181,14 @@
   overflow-wrap: anywhere;
 }
 
-/* No orçamento, o nome leva aos lançamentos da categoria no mês. */
+/* No orçamento, o nome leva aos lançamentos da categoria no mês: sublinhado só no hover. */
 .nome a {
   color: inherit;
+  text-decoration: none;
+}
+
+.nome a:hover {
+  text-decoration: underline;
 }
 
 @media (pointer: coarse) {
@@ -183,20 +199,89 @@
   }
 }
 
-.valores {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--espaco-1) var(--espaco-3);
+.quanto {
+  grid-area: quanto;
+  align-self: center;
   color: var(--texto-secundario);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.valores strong {
-  font-size: var(--tamanho-titulo);
+.quanto strong {
+  font-size: var(--tamanho-medio);
   font-weight: 750;
   color: var(--texto);
+}
+
+/* Largura fixa: os percentuais das linhas ficam alinhados numa coluna. */
+.percentual {
+  display: inline-block;
+  min-width: 4.5ch;
+  margin-left: var(--espaco-3);
+  font-weight: 650;
+  text-align: right;
+  color: var(--texto);
+}
+
+@media (min-width: 640px) {
+  .quanto {
+    text-align: right;
+  }
+}
+
+/* Na dívida, o saldo é o número da linha: rótulo pequeno em cima, valor embaixo. */
+.saldo {
+  display: grid;
+  gap: 2px;
+}
+
+.saldo > span {
+  font-size: var(--tamanho-legenda);
+  font-weight: 650;
+  color: var(--texto-terciario);
+}
+
+.saldo strong {
+  font-size: var(--tamanho-titulo);
+}
+
+.barraDoItem {
+  grid-area: barra;
+  padding-block: var(--espaco-1);
+}
+
+.detalheDoItem {
+  grid-area: detalhe;
+  display: grid;
+  gap: var(--espaco-1);
+  justify-items: start;
+  min-width: 0;
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-secundario);
+}
+
+.detalheDoItem > p {
+  max-width: 72ch;
+}
+
+.acoesDoItem {
+  grid-area: acoes;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+
+/* "Mais ações" no fim da linha, também quando quebra sozinho para a linha de baixo: o menu
+   abre para a esquerda e precisa do botão na borda direita para não sair da tela. */
+.acoesDoItem > [popovertarget] {
+  margin-left: auto;
+}
+
+@media (min-width: 1100px) {
+  .acoesDoItem > [popovertarget] {
+    margin-left: 0;
+  }
 }
 
 .detalhe {
@@ -204,98 +289,85 @@
   color: var(--texto-secundario);
 }
 
-.linhas {
-  display: grid;
-  gap: var(--espaco-2);
-  justify-items: start;
-}
-
-.legenda {
-  font-size: var(--tamanho-legenda);
-  font-weight: 650;
-  color: var(--texto-terciario);
-}
-
-.historico {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--espaco-3);
-  margin-top: var(--espaco-1);
-}
-
-.historico dt {
-  font-size: var(--tamanho-legenda);
-  color: var(--texto-terciario);
-}
-
-.historico dd {
-  font-size: var(--tamanho-pequeno);
-  font-weight: 650;
-}
-
-.miniBarra {
-  display: block;
-  height: 4px;
-  margin-top: var(--espaco-1);
-  border-radius: var(--raio-pilula);
-  background: linear-gradient(to right, var(--previsto) var(--largura), var(--superficie-sutil) var(--largura));
-}
-
-.numeroDoCartao {
-  font-size: var(--tamanho-titulo-pagina);
-  font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-}
-
-.fatos {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
-  gap: var(--espaco-3) var(--espaco-4);
-  padding-top: var(--espaco-3);
-  border-top: 1px solid var(--borda);
-}
-
-.fatos div {
-  display: grid;
-  gap: 2px;
-  align-content: start;
-  justify-items: start;
-}
-
-.fatos dt {
-  font-size: var(--tamanho-legenda);
-  font-weight: 650;
-  color: var(--texto-terciario);
-}
-
-.fatos dd {
-  font-size: var(--tamanho-pequeno);
-  font-weight: 600;
-}
-
-.fatos dd + dd {
-  margin-top: var(--espaco-1);
-}
-
-.fatos .detalhe {
-  font-weight: 500;
-}
-
-.acoesDoCartao {
+/* Próxima parcela da dívida, com "Paguei" ao lado. */
+.proxima {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--espaco-2);
-  margin-top: auto;
-  padding-top: var(--espaco-3);
+  gap: var(--espaco-2) var(--espaco-3);
+  margin-top: var(--espaco-1);
+  color: var(--texto);
+}
+
+.proxima strong {
+  font-weight: 750;
+}
+
+.detalhes summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-1);
+  min-height: var(--alvo-minimo);
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+}
+
+/* Safari antes do 18.4 não faz do summary um flex e mantém o triângulo nativo. */
+.detalhes summary::-webkit-details-marker {
+  display: none;
+}
+
+/* A mesma seta da projeção, que gira ao abrir; com movimento reduzido, só troca de lado. */
+@media (prefers-reduced-motion: no-preference) {
+  .detalhes summary :global(.lucide) {
+    transition: rotate var(--duracao-curta) var(--curva);
+  }
+}
+
+.detalhes[open] summary :global(.lucide) {
+  rotate: 180deg;
+}
+
+/* Os dados da dívida como um extrato: rótulo à esquerda, valor à direita, uma linha por item. */
+.fatos {
+  display: grid;
+  width: min(100%, 28rem);
+  padding-bottom: var(--espaco-1);
+}
+
+.fatos div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espaco-4);
+  padding-block: var(--espaco-2);
   border-top: 1px solid var(--borda);
 }
 
-/* "Mais ações" no fim da linha, também quando quebra sozinho para a linha de baixo: o menu
-   abre para a esquerda e precisa do botão na borda direita para não sair da tela. */
-.acoesDoCartao > [popovertarget] {
-  margin-left: auto;
+.fatos dt {
+  color: var(--texto-secundario);
+}
+
+.fatos dd {
+  display: grid;
+  justify-items: end;
+  font-weight: 650;
+  color: var(--texto);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.fatos small {
+  font-size: var(--tamanho-legenda);
+  font-weight: 500;
+  color: var(--texto-terciario);
+}
+
+.nomeNaTabela {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-2);
 }
 
 .erro {

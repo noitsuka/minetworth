@@ -10,7 +10,7 @@ import estilosDoDialogo from '@/componentes/dialogo.module.css';
 import { useFocoNoErro } from '@/componentes/foco-no-erro';
 import { textoDoValor } from '@/componentes/valor';
 import estilos from '../../contas/contas.module.css';
-import { lerRetorno } from '../../contas/formulario-de-conta';
+import { lerRetorno } from '../../retorno-do-formulario';
 import type { EstadoDoFormulario } from '../../resultado';
 import { cancelarParcelas, estornarCompra } from '../acoes';
 
@@ -124,8 +124,8 @@ function EstornoDaCompra({
         <Botao variante="secundario" onClick={aoCancelar}>
           Cancelar
         </Botao>
-        <Botao type="submit" disabled={estornando}>
-          {estornando ? 'Registrando…' : 'Registrar estorno'}
+        <Botao type="submit" pendente={estornando} rotuloPendente="Registrando…">
+          Registrar estorno
         </Botao>
       </div>
     </form>
@@ -146,8 +146,8 @@ function CancelamentoDasParcelas({ parcelamentoId, volta, aoCancelar }: { parcel
         <Botao variante="secundario" onClick={aoCancelar}>
           Voltar
         </Botao>
-        <Botao type="submit" variante="perigo" disabled={cancelando}>
-          {cancelando ? 'Cancelando…' : 'Cancelar parcelas'}
+        <Botao type="submit" variante="perigo" pendente={cancelando} rotuloPendente="Cancelando…">
+          Cancelar parcelas
         </Botao>
       </div>
     </form>
