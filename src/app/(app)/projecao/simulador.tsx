@@ -545,7 +545,8 @@ export function Resultado({ resultado: { base, cenario, diferenca }, oculto }: {
             { nome: 'Projeção', pontos: base.fimDoDia, estilo: 'previsto' },
             { nome: 'Com as hipóteses', pontos: cenario.fimDoDia, estilo: 'cenario' },
           ]}
-          destaque={oculto ? null : { ...cenario.menorSaldo, rotulo: `Dia mais apertado: ${textoDoValor(cenario.menorSaldo.saldo)}` }}
+          // Com os valores ocultos, o gráfico escreve a nota sem o número.
+          destaque={cenario.menorSaldo}
           oculto={oculto}
           descricao="Saldo dia a dia na projeção (linha tracejada) e com as hipóteses (linha contínua). O fim de cada mês está na tabela a seguir."
         />

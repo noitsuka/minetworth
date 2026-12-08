@@ -11,6 +11,7 @@ import { type ContaComSaldo, listarContas } from '@/servidor/casos-de-uso/contas
 import { type MetaResumida, listarMetas } from '@/servidor/casos-de-uso/metas';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { ConfirmacaoComErro } from '../../contas/confirmacao-com-erro';
+import { plural } from '../../texto';
 import { excluirMeta } from '../acoes';
 import { AcoesDaMeta, DialogoDeMovimento, DialogoDeNovaMeta, SituacaoDaMeta } from '../formularios';
 import estilos from '../planejamento.module.css';
@@ -23,8 +24,6 @@ interface Opcao {
   id: string;
   nome: string;
 }
-
-const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 export default async function PaginaDeMetas() {
   const { hoje, ocultarValores: oculto } = await obterContexto();
@@ -72,14 +71,14 @@ export default async function PaginaDeMetas() {
           <p className={estilos.destaqueDaBarra}>
             {ativas.length > 0 ? (
               <>
-                <Valor centavos={reservado} oculto={oculto} /> reservados em {plural(ativas.length, 'meta ativa', 'metas ativas')}
+                <Valor centavos={reservado} oculto={oculto} /> guardados em {plural(ativas.length, 'meta ativa', 'metas ativas')}
               </>
             ) : (
               'Nenhuma meta ativa'
             )}
           </p>
           <p className={estilos.nota}>
-            O dinheiro reservado continua nas contas. O que está nas contas do dia a dia deixa de contar no livre para gastar do painel.
+            O dinheiro guardado continua nas contas. O que está nas contas do dia a dia deixa de contar no livre para gastar do painel.
           </p>
         </div>
         {nova}
@@ -99,7 +98,7 @@ export default async function PaginaDeMetas() {
         <Secao
           titulo="Concluídas e arquivadas"
           rotuloId="metas-encerradas"
-          descricao="Não contam como reservado nem recebem aportes. Reative uma meta para voltar a usá-la."
+          descricao="Não contam no valor guardado e não recebem dinheiro novo. Reative uma meta para voltar a usá-la."
           className={estilos.bloco}
         >
           <ul className={estilos.itens}>
@@ -187,7 +186,7 @@ function LinhaDaMeta({
               rotulo={
                 <>
                   <Plus aria-hidden />
-                  Aportar<span className="so-leitor"> em {m.nome}</span>
+                  Guardar<span className="so-leitor"> em {m.nome}</span>
                 </>
               }
             />
@@ -230,7 +229,7 @@ function LinhaDaMeta({
                 </>
               }
               titulo={`Excluir a meta ${m.nome}?`}
-              descricao="Os aportes e retiradas registrados saem junto. O dinheiro nas contas não muda."
+              descricao="Os valores guardados e retirados saem junto. O dinheiro nas contas não muda."
               confirmar="Excluir meta"
             />
           </>
@@ -245,7 +244,7 @@ function Andamento({ meta: m, vencida, hoje, oculto }: { meta: MetaResumida; ven
   if (a.concluida) {
     return (
       <>
-        <p>Você chegou ao valor da meta. Ao concluir, o valor guardado deixa de contar como reservado.</p>
+        <p>Você chegou ao valor da meta. Ao concluir, o valor guardado deixa de ficar separado para a meta.</p>
         <SituacaoDaMeta metaId={m.id}>
           <Botao type="submit" name="situacao" value="concluida" variante="secundario" pequeno>
             <CircleCheck aria-hidden />

@@ -8,24 +8,29 @@ import { criarConta, definirArquivamento, editarConta, excluirConta, obterConta 
 import { ajustarSaldo } from '@/servidor/casos-de-uso/lancamentos';
 import { limitarEscritas } from '@/servidor/limite-de-taxa';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
-import { lerFormulario, zCor, zId, zMarcado, zTexto, zValorComSinal, zValorComSinalInformado } from '@/servidor/validacao';
+import { lerFormulario, zCor, zId, zMarcado, zTextoOpcional, zValorComSinal, zValorComSinalInformado } from '@/servidor/validacao';
+import { nomeDaConta } from '../../boas-vindas/regras';
 import { type EstadoDoFormulario, falha } from '../resultado';
 
-const zConta = z.object({
-  id: zId.optional(),
-  nome: zTexto(40),
-  tipo: z.enum(TIPOS_DE_CONTA).exclude(['cartao_credito'], 'Escolha o tipo da conta.'),
-  cor: zCor,
-  // Só no cadastro: depois, o saldo muda pelos lançamentos ou pelo ajuste.
-  saldo: zValorComSinal.optional(),
-});
+const zConta = z
+  .object({
+    id: zId.optional(),
+    nome: zTextoOpcional(40),
+    tipo: z.enum(TIPOS_DE_CONTA).exclude(['cartao_credito'], 'Escolha o tipo da conta.'),
+    cor: zCor,
+    // Só no cadastro: depois, o saldo muda pelos lançamentos ou pelo ajuste.
+    saldo: zValorComSinal.optional(),
+  })
+  // Sem nome, só no cadastro, que usa o do tipo. Na edição, apagar o nome sem querer renomearia a conta calado.
+  .refine((c) => !c.id || c.nome !== null, { path: ['nome'], message: 'Informe o nome da conta.' });
 
 /** Cria a conta (sem id) ou salva a edição (com id). */
 export async function salvarConta(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
   const campos = lerFormulario(dados);
   let id: string;
   try {
-    const { id: existente, saldo, ...conta } = zConta.parse(campos);
+    const { id: existente, saldo, nome, ...resto } = zConta.parse(campos);
+    const conta = { ...resto, nome: nomeDaConta(nome, resto.tipo) };
     await limitarEscritas((await obterContexto()).usuarioId);
     id = await noEscopoDoUsuario(async (escopo) => {
       if (!existente) return criarConta(escopo, { ...conta, saldoInicial: saldo ?? 0 });

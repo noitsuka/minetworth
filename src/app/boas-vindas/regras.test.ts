@@ -1,11 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { inicioDaContaFixa, inicioDaRenda, mudaOInicio, nomeDaContaPrincipal, serieRepetida } from './regras';
+import { inicioDaContaFixa, inicioDaRenda, mudaOInicio, nomeDaConta, serieRepetida, zDia } from './regras';
 
-describe('nomeDaContaPrincipal', () => {
+const erroDoDia = (valor: unknown) => zDia.safeParse(valor).error?.issues[0]?.message;
+
+describe('zDia', () => {
+  it('vazio, só espaços ou ausente pede o dia', () => {
+    expect(erroDoDia('')).toBe('Informe o dia.');
+    expect(erroDoDia('  ')).toBe('Informe o dia.');
+    expect(erroDoDia(undefined)).toBe('Informe o dia.');
+  });
+
+  it('aceita de 1 a 31 e recusa o resto', () => {
+    expect(zDia.parse('5')).toBe(5);
+    expect(zDia.parse('31')).toBe(31);
+    expect(erroDoDia('0')).toBe('Use um dia de 1 a 31.');
+    expect(erroDoDia('32')).toBe('Use um dia de 1 a 31.');
+    expect(erroDoDia('2.5')).toBe('Use um dia de 1 a 31.');
+  });
+});
+
+describe('nomeDaConta', () => {
   it('usa o nome digitado; sem ele, o nome do tipo', () => {
-    expect(nomeDaContaPrincipal('Nubank', 'carteira_digital')).toBe('Nubank');
-    expect(nomeDaContaPrincipal(null, 'corrente')).toBe('Conta corrente');
-    expect(nomeDaContaPrincipal(null, 'poupanca')).toBe('Poupança');
+    expect(nomeDaConta('Nubank', 'carteira_digital')).toBe('Nubank');
+    expect(nomeDaConta(null, 'corrente')).toBe('Conta corrente');
+    expect(nomeDaConta(null, 'poupanca')).toBe('Poupança');
   });
 });
 

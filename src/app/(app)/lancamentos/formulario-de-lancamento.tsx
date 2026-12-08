@@ -335,7 +335,7 @@ export function FormularioDeLancamento({
                     ? `${parcelas}x de ${textoDoValor(valorDasParcelas[1] ?? 0)}${valorDasParcelas[0] !== valorDasParcelas[1] ? `; a primeira com ${textoDoValor(valorDasParcelas[0] ?? 0)}` : ''}.`
                     : ehCartao
                       ? 'Cada parcela cai numa fatura seguida.'
-                      : 'As parcelas seguintes ficam pendentes, uma por mês.'
+                      : `As parcelas seguintes ficam ${tipo === 'receita' ? 'a receber' : 'a pagar'}, uma por mês.`
                 }
               />
               <CampoSelecao
@@ -356,9 +356,10 @@ export function FormularioDeLancamento({
                 ))}
               </CampoSelecao>
             </div>
-            {repetir && <p className={estilos.nota}>Vira uma conta fixa: as próximas ocorrências aparecem como pendentes nos meses seguintes.</p>}
+            {repetir && (
+              <p className={estilos.nota}>Vira uma conta fixa: as próximas aparecem como {tipo === 'receita' ? 'a receber' : 'a pagar'} nas datas seguintes.</p>
+            )}
             <CampoAreaDeTexto rotulo="Observações" name="observacoes" opcional maxLength={500} defaultValue={anterior?.observacoes} erro={erro('observacoes')} />
-            <CampoTexto rotulo="Etiquetas" name="etiquetas" opcional defaultValue={anterior?.etiquetas} erro={erro('etiquetas')} ajuda="Separe por vírgulas, como: viagem, trabalho." />
           </div>
         </details>
       )}
@@ -373,14 +374,8 @@ export function FormularioDeLancamento({
             defaultValue={anterior?.observacoes ?? edicao.observacoes ?? ''}
             erro={erro('observacoes')}
           />
-          <CampoTexto
-            rotulo="Etiquetas"
-            name="etiquetas"
-            opcional
-            defaultValue={anterior?.etiquetas ?? edicao.etiquetas.join(', ')}
-            erro={erro('etiquetas')}
-            ajuda="Separe por vírgulas."
-          />
+          {/* Etiquetas não têm mais campo, mas as gravadas quando ele existia continuam no lançamento. */}
+          <input type="hidden" name="etiquetas" value={edicao.etiquetas.join(', ')} />
         </>
       )}
 

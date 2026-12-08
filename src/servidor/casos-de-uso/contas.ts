@@ -228,7 +228,7 @@ export async function definirArquivamento(escopo: Escopo, id: string, arquivada:
       .limit(1);
     const este = c.cartao ? 'este cartão' : 'esta conta';
     if (serie) {
-      throw new ErroDeNegocio(`A conta fixa ${serie.descricao} usa ${este}. Encerre a série ou mude a conta dela antes de arquivar.`);
+      throw new ErroDeNegocio(`A conta fixa ${serie.descricao} usa ${este}. Encerre essa conta fixa ou mude a conta dela antes de arquivar.`);
     }
     if (livro && livro.pendentes > 0) {
       throw new ErroDeNegocio(
@@ -236,7 +236,7 @@ export async function definirArquivamento(escopo: Escopo, id: string, arquivada:
           ? // Compra no cartão não é marcada como paga: a data decide, e quem paga é a fatura.
             'Há lançamentos com data futura neste cartão, como compras ou pagamentos agendados. Espere a data chegar, exclua ou mude a data deles antes de arquivar.'
           : // Marcar como pago não resolve o de data futura: efetivado, ele continua fora do saldo de hoje.
-            'Há lançamentos pendentes ou com data futura nesta conta. Exclua ou mude a conta deles antes de arquivar; os pendentes com data até hoje também podem ser marcados como pagos.',
+            'Há lançamentos a pagar, a receber ou com data futura nesta conta. Exclua ou mude a conta deles antes de arquivar. Os que vencem até hoje também podem ser marcados como pagos ou recebidos.',
       );
     }
   }

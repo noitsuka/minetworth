@@ -26,8 +26,17 @@
   border-top: 1px solid var(--borda);
 }
 
-.linha:has(.alvo:hover) {
+/* Só com mouse: no toque, o :hover fica preso na última linha tocada. */
+@media (hover: hover) {
+  .linha:has(.alvo:hover) {
+    background: var(--superficie-sutil);
+  }
+}
+
+/* No toque, o fundo entra sem transição enquanto o dedo está na linha e esmaece ao soltar. */
+.linha:has(.alvo:active) {
   background: var(--superficie-sutil);
+  transition-duration: 0s;
 }
 
 .linha:has(.alvo:focus-visible) {
@@ -91,6 +100,13 @@
 }
 
 @media (forced-colors: active) {
+  .linha:has(.alvo:active) {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+}
+
+@media (forced-colors: active) and (hover: hover) {
   .linha:has(.alvo:hover) {
     outline: 1px solid CanvasText;
     outline-offset: -1px;

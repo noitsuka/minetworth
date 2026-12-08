@@ -78,11 +78,12 @@ function FormularioDeEncerramento({ id, inicio, padrao, aoCancelar }: { id: stri
   );
 }
 
-function Excluir({ id, descricao, datas, pago }: { id: string; descricao: string; datas: string; pago: string }) {
+function Excluir({ id, descricao, pago }: { id: string; descricao: string; pago: string }) {
+  const falta = pago === 'pago' ? 'a pagar' : 'a receber';
   return (
     <li>
       <p className={estilos.explicacao}>
-        Apaga a conta fixa e os {datas} pendentes. O que já foi {pago} fica no histórico.
+        Apaga a conta fixa e o que ainda está {falta}. O que já foi {pago} fica no histórico.
       </p>
       <ConfirmacaoComErro
         acao={excluirContaFixa}
@@ -94,7 +95,7 @@ function Excluir({ id, descricao, datas, pago }: { id: string; descricao: string
           </>
         }
         titulo={`Excluir a conta fixa ${descricao}?`}
-        descricao={`Os ${datas} pendentes também serão apagados. O que já foi ${pago} continua no histórico de lançamentos.`}
+        descricao={`O que ainda está ${falta} também será apagado. O que já foi ${pago} continua no histórico de lançamentos.`}
         confirmar="Excluir"
       />
     </li>
@@ -125,14 +126,14 @@ export function AcoesDaContaFixa({
           id={id}
           acao={pausarContaFixa}
           rotulo="Pausar"
-          explicacao={`Tira os próximos ${datas} da projeção até você retomar. Os atrasados continuam pendentes.`}
+          explicacao={`Tira os próximos ${datas} da projeção até você retomar. Os que estão em atraso continuam ${tipo === 'despesa' ? 'a pagar' : 'a receber'}.`}
         />
       )}
       {situacao === 'pausada' && (
         <MudarSituacao id={id} acao={retomarContaFixa} rotulo="Retomar" explicacao={`Volta a prever os ${datas} a partir de hoje.`} />
       )}
       {situacao !== 'encerrada' && <Encerrar id={id} inicio={inicio} padrao={inicio > hoje ? inicio : hoje} datas={datas} />}
-      <Excluir id={id} descricao={descricao} datas={datas} pago={tipo === 'despesa' ? 'pago' : 'recebido'} />
+      <Excluir id={id} descricao={descricao} pago={tipo === 'despesa' ? 'pago' : 'recebido'} />
     </ul>
   );
 }

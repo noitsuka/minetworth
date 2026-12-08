@@ -2,16 +2,18 @@
 
 import { ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
-import { useActionState, useState } from 'react';
+import { useActionState, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Aviso } from '@/componentes/basicos';
-import { Botao } from '@/componentes/botao';
+import { Botao, classesDeBotao } from '@/componentes/botao';
 import { CaixaDeMarcacao, CampoSelecao, CampoTexto, CampoValor } from '@/componentes/campos';
 import { useFocoNoErro } from '@/componentes/foco-no-erro';
 import { textosDoValorInicial } from '../(app)/cartoes/formulario-de-cartao';
 import type { EstadoDoFormulario } from '../(app)/resultado';
 import { salvarCartao, salvarContaPrincipal, salvarContasFixas, salvarRenda } from './acoes';
 import estilos from './boas-vindas.module.css';
-import { CONTAS_SUGERIDAS } from './sugestoes';
+import { inicioDaRenda } from './regras';
+import { CONTAS_SUGERIDAS, type ContaSugerida } from './sugestoes';
 
 interface ContaSimples {
   id: string;
@@ -60,7 +62,7 @@ export function Voltar({ passo }: { passo: number }) {
   );
 }
 
-function Rodape({ voltar, pular, pendente, rotulo }: { voltar?: number; pular?: string; pendente: boolean; rotulo: string }) {
+function Rodape({ voltar, pular, pendente, rotulo }: { voltar?: number | undefined; pular?: string | undefined; pendente: boolean; rotulo: string }) {
   return (
     <div className={estilos.rodape}>
       {voltar && <Voltar passo={voltar} />}
@@ -112,15 +114,29 @@ export function PassoDaConta() {
   );
 }
 
-export function PassoDaRenda({ contas }: { contas: ContaSimples[] }) {
+export function PassoDaRenda({ contas, hoje }: { contas: ContaSimples[]; hoje: string }) {
   const { estado, enviar, pendente, ref, valor, erro, chave } = usePasso(salvarRenda);
+  const [jaRecebi, setJaRecebi] = useState(valor('jaRecebi') === 'on');
+  const [dia, setDia] = useState(Number(valor('dia')));
+  // Sem a caixa, um dia que já passou cria o salário deste mês em atraso (inicioDaRenda): a pessoa precisa saber.
+  const diaJaPassou = Number.isInteger(dia) && dia >= 1 && dia <= 31 && inicioDaRenda(hoje, dia, false) < hoje;
   return (
     <form ref={ref} action={enviar} className={estilos.formulario} noValidate>
       <Erro estado={estado} />
       <CampoTexto rotulo="Descrição" name="descricao" defaultValue={valor('descricao') ?? 'Salário'} maxLength={120} erro={erro('descricao')} />
       <div className={estilos.dupla}>
-        <CampoValor rotulo="Valor líquido" name="valor" erro={erro('valor')} />
-        <CampoTexto rotulo="Dia em que cai" name="dia" type="number" min={1} max={31} inputMode="numeric" defaultValue={valor('dia') ?? '5'} erro={erro('dia')} />
+        <CampoValor rotulo="Quanto cai na conta" name="valor" erro={erro('valor')} />
+        <CampoTexto
+          rotulo="Dia em que cai"
+          name="dia"
+          type="number"
+          min={1}
+          max={31}
+          inputMode="numeric"
+          defaultValue={valor('dia')}
+          onChange={(e) => setDia(Number(e.target.value))}
+          erro={erro('dia')}
+        />
       </div>
       <CampoSelecao key={chave('contaId')} rotulo="Em qual conta" name="contaId" defaultValue={valor('contaId')} erro={erro('contaId')}>
         {contas.map((c) => (
@@ -129,27 +145,65 @@ export function PassoDaRenda({ contas }: { contas: ContaSimples[] }) {
           </option>
         ))}
       </CampoSelecao>
-      <CaixaDeMarcacao name="jaRecebi" rotulo="Já recebi o deste mês" defaultChecked={valor('jaRecebi') === 'on'} />
-      <p className={estilos.nota}>
-        O valor entra como receita prevista todo mês. Quando o dinheiro cair, é só marcar como recebido. Se o deste mês já caiu, ele já está no saldo e a
-        previsão começa no mês que vem.
-      </p>
+      {/* Não controlada: depois de um erro o React limpa o formulário e a caixa volta ao defaultChecked, que é o valor enviado. */}
+      <CaixaDeMarcacao name="jaRecebi" rotulo="Já recebi o deste mês" defaultChecked={valor('jaRecebi') === 'on'} onChange={(e) => setJaRecebi(e.target.checked)} />
+      {jaRecebi ? (
+        <p className={estilos.nota}>O salário deste mês já está no saldo de hoje, então ele entra na projeção a partir do mês que vem.</p>
+      ) : (
+        diaJaPassou && <p className={estilos.nota}>O dia {dia} já passou. Sem a caixa marcada, o salário deste mês fica em atraso até você marcar como recebido.</p>
+      )}
       <Rodape pular="/boas-vindas?passo=3" pendente={pendente} rotulo="Continuar" />
     </form>
   );
 }
 
-export function PassoDasContasFixas({ contas }: { contas: ContaSimples[] }) {
-  const { estado, enviar, pendente, ref, valor, erro, chave } = usePasso(salvarContasFixas);
+/**
+ * Grade das contas de todo mês: valor e dia por linha, categoria automática. Também mora em Contas fixas, com o salário.
+ * Nas boas-vindas o saldo acabou de ser digitado e já inclui o que venceu este mês; no app, não dá para supor isso.
+ */
+export function GradeDeContasFixas({
+  contas,
+  itens,
+  acao,
+  rotulo,
+  voltar,
+  pular,
+  noApp = false,
+}: {
+  contas: ContaSimples[];
+  itens: readonly ContaSugerida[];
+  acao: Acao;
+  rotulo: string;
+  voltar?: number;
+  pular?: string;
+  noApp?: boolean;
+}) {
+  const { estado, enviar, pendente, ref, valor, erro, chave } = usePasso(acao);
+  const comRenda = itens.some((c) => c.tipo === 'receita');
   return (
     <form ref={ref} action={enviar} className={estilos.formulario} noValidate>
       <Erro estado={estado} />
       <p className={estilos.nota}>
-        Preencha só as que você tem. Dá para editar e acrescentar outras depois. Se o vencimento deste mês já passou, a conta já saiu do saldo e entra a
-        partir do mês que vem.
+        Preencha só as que você tem. A categoria vem escolhida, e tudo pode ser editado depois.{' '}
+        {noApp ? (
+          <>
+            Se o dia deste mês já passou, a conta entra a partir do mês que vem. Se ainda falta pagar ou receber a deste mês, registre em{' '}
+            <Link href="/lancamentos/novo">Novo lançamento</Link>.
+          </>
+        ) : (
+          'Se o dia deste mês já passou, a conta entra a partir do mês que vem, porque a deste mês já está no saldo de hoje.'
+        )}
       </p>
+      {/* Antes das linhas: no fim, quem preenche tudo e não repara grava as contas na conta errada. */}
+      <CampoSelecao key={chave('contaId')} rotulo={comRenda ? 'Em qual conta' : 'Pagas com a conta'} name="contaId" defaultValue={valor('contaId')} erro={erro('contaId')}>
+        {contas.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.nome}
+          </option>
+        ))}
+      </CampoSelecao>
       <div className={estilos.tabelaDeContas} role="group" aria-label="Contas fixas">
-        {CONTAS_SUGERIDAS.map((c) => (
+        {itens.map((c) => (
           <fieldset key={c.chave} className={estilos.linhaDaConta}>
             <legend>{c.descricao}</legend>
             <CampoValor rotulo="Valor" name={`${c.chave}-valor`} opcional erro={erro(`${c.chave}-valor`)} />
@@ -160,33 +214,60 @@ export function PassoDasContasFixas({ contas }: { contas: ContaSimples[] }) {
               min={1}
               max={31}
               inputMode="numeric"
-              defaultValue={valor(`${c.chave}-dia`) ?? '10'}
+              defaultValue={valor(`${c.chave}-dia`)}
               erro={erro(`${c.chave}-dia`)}
             />
           </fieldset>
         ))}
       </div>
-      <CampoSelecao key={chave('contaId')} rotulo="Pagas com a conta" name="contaId" defaultValue={valor('contaId')} erro={erro('contaId')}>
-        {contas.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.nome}
-          </option>
-        ))}
-      </CampoSelecao>
-      <Rodape voltar={2} pular="/boas-vindas?passo=4" pendente={pendente} rotulo="Continuar" />
+      <Rodape voltar={voltar} pular={pular} pendente={pendente} rotulo={rotulo} />
     </form>
   );
 }
 
-export function PassoDoCartao({ hoje }: { hoje: string }) {
+export function PassoDasContasFixas({ contas }: { contas: ContaSimples[] }) {
+  return <GradeDeContasFixas contas={contas} itens={CONTAS_SUGERIDAS} acao={salvarContasFixas} rotulo="Continuar" voltar={2} pular="/boas-vindas?passo=4" />;
+}
+
+/** Primeiro a pergunta; o formulário só para quem usa cartão. Quem já cadastrou um vê o formulário para outro. */
+export function PassoDoCartao({ hoje, temCartao }: { hoje: string; temCartao: boolean }) {
   const { estado, enviar, pendente, ref, valor, erro } = usePasso(salvarCartao);
   const [diaFechamento, setDiaFechamento] = useState('');
   const [diaVencimento, setDiaVencimento] = useState('');
+  const [usaCartao, setUsaCartao] = useState(temCartao);
+  const nome = useRef<HTMLInputElement>(null);
   const valorInicial = textosDoValorInicial(diaFechamento, diaVencimento, hoje);
+  if (!usaCartao) {
+    return (
+      <div className={estilos.formulario}>
+        <fieldset className={estilos.pergunta}>
+          <legend>Você usa cartão de crédito?</legend>
+          <div className={estilos.respostas}>
+            <Botao
+              variante="secundario"
+              onClick={() => {
+                // O botão some: o foco vai para o primeiro campo, e não para o começo da página.
+                flushSync(() => setUsaCartao(true));
+                nome.current?.focus();
+              }}
+            >
+              Sim
+            </Botao>
+            <Link href="/boas-vindas?passo=5" className={classesDeBotao({ variante: 'secundario' })}>
+              Não uso
+            </Link>
+          </div>
+        </fieldset>
+        <div className={estilos.rodape}>
+          <Voltar passo={3} />
+        </div>
+      </div>
+    );
+  }
   return (
     <form ref={ref} action={enviar} className={estilos.formulario} noValidate>
       <Erro estado={estado} />
-      <CampoTexto rotulo="Nome do cartão" name="nome" defaultValue={valor('nome')} placeholder="Ex.: Cartão do banco" maxLength={40} erro={erro('nome')} />
+      <CampoTexto ref={nome} rotulo="Nome do cartão" name="nome" defaultValue={valor('nome')} placeholder="Ex.: Cartão do banco" maxLength={40} erro={erro('nome')} />
       <CampoValor rotulo="Limite total" name="limite" erro={erro('limite')} />
       <div className={estilos.dupla}>
         <CampoTexto

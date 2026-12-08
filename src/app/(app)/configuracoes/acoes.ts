@@ -7,7 +7,12 @@ import { redirect } from 'next/navigation';
 import { encode } from 'uqr';
 import { z } from 'zod';
 import { MOEDAS } from '@/dominio/dinheiro';
-import { autenticacao } from '@/servidor/autenticacao';
+import {
+  ativacaoDoDoisFatoresNoPrazo,
+  autenticacao,
+  encerrarAtivacaoDoDoisFatores,
+  registrarAtivacaoDoDoisFatores,
+} from '@/servidor/autenticacao';
 import { atualizarPreferencias } from '@/servidor/casos-de-uso/preferencias';
 import { consumirTentativa, ipDaRequisicao, limitarEscritas } from '@/servidor/limite-de-taxa';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
@@ -110,6 +115,7 @@ export async function iniciarDoisFatores(_: EstadoDoDoisFatores, dados: FormData
     if (resultado.method !== 'totp') throw new Error('Better Auth não devolveu os dados do TOTP.');
     const { totpURI, backupCodes } = resultado;
     const segredo = new URL(totpURI).searchParams.get('secret') ?? '';
+    await registrarAtivacaoDoDoisFatores((await obterContexto()).usuarioId);
     return { etapa: 'confirmar', qr: desenharQr(totpURI), segredo, codigosDeRecuperacao: backupCodes };
   } catch (erro) {
     const mensagem = mensagemDaAutenticacao(erro);
@@ -118,16 +124,22 @@ export async function iniciarDoisFatores(_: EstadoDoDoisFatores, dados: FormData
   }
 }
 
-/** Devolve a mensagem de erro; quando o código confere, ativa e redireciona. */
-export async function confirmarDoisFatores(_: string | null, dados: FormData): Promise<string | null> {
+/** `venceu`: passaram os 10 minutos da chave; a tela explica e volta ao pedido de senha. */
+export type RespostaDaConfirmacao = { erro: string } | { venceu: true } | null;
+
+/** Devolve o erro; quando o código confere dentro do prazo da chave, ativa e redireciona. */
+export async function confirmarDoisFatores(_: RespostaDaConfirmacao, dados: FormData): Promise<RespostaDaConfirmacao> {
   const codigo = zCodigoDoAutenticador.safeParse(dados.get('codigo'));
-  if (!codigo.success) return 'Digite os 6 números que aparecem no app autenticador.';
-  if (!(await limitarSenha('dois-fatores-codigo'))) return MUITAS_TENTATIVAS;
+  if (!codigo.success) return { erro: 'Digite os 6 números que aparecem no app autenticador.' };
+  if (!(await limitarSenha('dois-fatores-codigo'))) return { erro: MUITAS_TENTATIVAS };
+  const { usuarioId } = await obterContexto();
+  if (!(await ativacaoDoDoisFatoresNoPrazo(usuarioId))) return { venceu: true };
   try {
     await autenticacao().api.verifyTOTP({ body: { code: codigo.data }, headers: await headers() });
   } catch (erro) {
-    return mensagemDaAutenticacao(erro) ?? 'Código incorreto ou expirado.';
+    return { erro: mensagemDaAutenticacao(erro) ?? 'Código incorreto ou expirado.' };
   }
+  await encerrarAtivacaoDoDoisFatores(usuarioId);
   revalidatePath('/configuracoes');
   redirect('/configuracoes?aviso=dois-fatores-ativado#seguranca');
 }

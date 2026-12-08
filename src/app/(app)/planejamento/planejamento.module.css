@@ -66,6 +66,52 @@
   }
 }
 
+/* Legenda da barra do resumo, com as mesmas marcas da BarraDeProgresso: o traço do dia e o trecho listrado. */
+.legendaDaBarra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-1) var(--espaco-5);
+  padding: 0;
+  list-style: none;
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-secundario);
+}
+
+.legendaDaBarra li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+
+.amostraDoTraco {
+  width: 2px;
+  height: 0.875rem;
+  border-radius: 1px;
+  background: var(--texto);
+}
+
+.amostraListrada {
+  width: 1.25rem;
+  height: 0.625rem;
+  border-radius: var(--raio-pilula);
+  background: repeating-linear-gradient(-45deg, var(--previsto) 0 2px, transparent 2px 4px);
+  outline: 1px solid var(--borda);
+}
+
+@media (forced-colors: active) {
+  /* Sem isto o navegador apaga o fundo das amostras e a legenda deixa de parecer com a barra. */
+  .amostraDoTraco {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .amostraListrada {
+    forced-color-adjust: none;
+    background: repeating-linear-gradient(-45deg, CanvasText 0 2px, Canvas 2px 4px);
+    outline-color: CanvasText;
+  }
+}
+
 .rodapeDoResumo {
   display: flex;
   flex-wrap: wrap;
@@ -181,13 +227,19 @@
   overflow-wrap: anywhere;
 }
 
-/* No orçamento, o nome leva aos lançamentos da categoria no mês: sublinhado só no hover. */
+/* No orçamento, o nome leva aos lançamentos da categoria no mês: sublinhado só no hover e no toque. */
 .nome a {
   color: inherit;
   text-decoration: none;
 }
 
-.nome a:hover {
+@media (hover: hover) {
+  .nome a:hover {
+    text-decoration: underline;
+  }
+}
+
+.nome a:active {
   text-decoration: underline;
 }
 

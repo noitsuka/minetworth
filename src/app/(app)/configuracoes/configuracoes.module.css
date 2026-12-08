@@ -86,13 +86,19 @@
     scale var(--duracao-rapida) var(--curva);
 }
 
-.temas button:hover {
-  background: var(--superficie-sutil);
-  color: var(--texto);
+@media (hover: hover) {
+  .temas button:hover {
+    background: var(--superficie-sutil);
+    color: var(--texto);
+  }
 }
 
+/* O fundo do hover na pressão, sem transição: no toque com movimento reduzido, é a resposta que fica. */
 .temas button:active {
   scale: var(--escala-pressao);
+  background: var(--superficie-sutil);
+  color: var(--texto);
+  transition: scale var(--duracao-rapida) var(--curva);
 }
 
 .temas button[aria-pressed='true'] {
@@ -178,7 +184,8 @@
 }
 
 /* A mesma seta das dívidas e da projeção, no lugar do triângulo nativo. */
-.codigos summary {
+.codigos summary,
+.sessoes > summary {
   display: inline-flex;
   align-items: center;
   gap: var(--espaco-1);
@@ -188,18 +195,33 @@
   list-style: none;
 }
 
-.codigos summary::-webkit-details-marker {
+.codigos summary::-webkit-details-marker,
+.sessoes > summary::-webkit-details-marker {
   display: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .codigos summary :global(.lucide) {
+  .codigos summary :global(.lucide),
+  .sessoes > summary :global(.lucide) {
     transition: rotate var(--duracao-curta) var(--curva);
   }
 }
 
-.codigos[open] summary :global(.lucide) {
+.codigos[open] summary :global(.lucide),
+.sessoes[open] > summary :global(.lucide) {
   rotate: 180deg;
+}
+
+.sessoes > summary {
+  color: var(--texto-secundario);
+  font-size: var(--tamanho-pequeno);
+  font-weight: 600;
+}
+
+/* Aberto, todas já estão à vista (as 6 de cima e o resto): o resumo passa a fechar. */
+.sessoes[open] .verTodas,
+.sessoes:not([open]) .verMenos {
+  display: none;
 }
 
 .codigos ul {

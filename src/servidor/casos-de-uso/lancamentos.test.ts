@@ -276,6 +276,18 @@ describe('edição de transferência', () => {
 });
 
 describe('marcar como pendente', () => {
+  it('marcar como pago com a data de hoje e desfazer com a data de antes devolve o vencimento e o saldo', async () => {
+    const { como, contaId, compras, lancar, ler, saldo } = await cenario('pago-e-desfeito');
+    const [luz] = await lancar('2026-12-01', { descricao: 'Luz', valor: 20000, data: '2026-12-10', contaId, categoriaId: compras, efetivado: false });
+    await como('2026-12-07', (e) => definirEfetivado(e, luz!, true, { data: '2026-12-07' }));
+    expect(await ler(luz!)).toMatchObject({ efetivado: true, data: '2026-12-07' });
+    expect(await saldo('2026-12-07')).toBe(100000 - 20000);
+
+    await como('2026-12-07', (e) => definirEfetivado(e, luz!, false, { data: '2026-12-10' }));
+    expect(await ler(luz!)).toMatchObject({ efetivado: false, data: '2026-12-10', valor: -20000 });
+    expect(await saldo('2026-12-07')).toBe(100000);
+  });
+
   it('pagamento de fatura não volta a pendente: a data decide se ele já foi feito', async () => {
     const { como, contaId, cartaoId, saldo } = await cenario('pagamento-pendente');
     const comum = await como('2026-12-01', (e) => criarConta(e, { nome: 'Reserva', tipo: 'poupanca', cor: 'jade', saldoInicial: 0 }));

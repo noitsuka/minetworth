@@ -16,7 +16,10 @@ function criarPool() {
     connectionString: url,
     max: local ? 1 : 5,
     idleTimeoutMillis: 10_000,
-    // Consulta presa não deve segurar a função serverless até o limite de tempo.
+    // Consulta presa, conexão que não abre ou pool cheio não devem segurar a função serverless
+    // até o limite de tempo (300 s no Hobby). Os 5 s não foram medidos contra o Neon acordando
+    // da suspensão; se aparecerem erros de conexão logo depois de um período parado, aumente.
+    connectionTimeoutMillis: 5_000,
     statement_timeout: 10_000,
   });
   // Na Vercel (Fluid compute), fecha conexões ociosas antes de a instância ser suspensa.

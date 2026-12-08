@@ -164,7 +164,7 @@ async function apagarOcorrencias({ tx }: Escopo, onde: SQL | undefined): Promise
 export async function editarRecorrencia(escopo: Escopo, id: string, dados: DadosDaRecorrencia): Promise<void> {
   const { tx, hoje } = escopo;
   const atual = await obterSerie(escopo, id);
-  if (dados.tipo !== atual.tipo) throw new ErroDeNegocio('Uma série de despesa não vira receita. Crie outra.');
+  if (dados.tipo !== atual.tipo) throw new ErroDeNegocio('Uma conta fixa de despesa não pode virar receita. Crie uma conta fixa de receita.');
   const c = await validar(escopo, dados);
   const mudouRegra =
     dados.frequencia !== atual.frequencia ||
@@ -224,7 +224,7 @@ export async function pausarRecorrencia(escopo: Escopo, id: string): Promise<voi
 
 export async function retomarRecorrencia(escopo: Escopo, id: string): Promise<void> {
   const serie = await obterSerie(escopo, id);
-  if (serie.situacao === 'encerrada') throw new ErroDeNegocio('Essa série foi encerrada. Crie uma nova.');
+  if (serie.situacao === 'encerrada') throw new ErroDeNegocio('Esta conta fixa foi encerrada. Para ela voltar a aparecer nos próximos meses, crie uma nova conta fixa.');
   // A conta pode ter sido arquivada durante a pausa, e conta arquivada não recebe lançamentos.
   const c = await obterConta(escopo, serie.contaId);
   if (c.arquivada) {

@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto';
+import { createHmac, randomInt } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test as testeBase, expect, type Page } from '@playwright/test';
@@ -14,7 +14,7 @@ export function ipDeTeste(): string {
 
 /**
  * Cada teste faz o papel de um cliente diferente, com IP próprio. No mesmo IP os testes
- * somariam cadastros e esbarrariam no limite de 5 por hora, que é o comportamento certo
+ * somariam cadastros e esbarrariam no limite de 3 por hora, que é o comportamento certo
  * para um cliente só.
  */
 export const test = testeBase.extend({
@@ -31,13 +31,33 @@ export function novoEmail(prefixo: string): string {
   return `${prefixo}-${Date.now()}-${contador++}@exemplo.test`;
 }
 
+const arquivoDe = (para: string) => para.replace(/[^a-z0-9@._-]/gi, '_');
+const pastaDosEmails = () => path.join(process.cwd(), '.dados', 'emails');
+
+/** Quantos e-mails o app gravou para o endereço. */
+export function quantosEmails(para: string): number {
+  return existsSync(pastaDosEmails()) ? readdirSync(pastaDosEmails()).filter((a) => a.endsWith(`-${arquivoDe(para)}.json`)).length : 0;
+}
+
+/** Código de 6 números do app autenticador para o segredo em base32 (RFC 6238: SHA-1, 30 s). */
+export function codigoDoAutenticador(segredo: string): string {
+  const alfabeto = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const bits = [...segredo.replace(/=+$/, '').toUpperCase()].map((c) => alfabeto.indexOf(c).toString(2).padStart(5, '0')).join('');
+  const chave = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
+  const contador = Buffer.alloc(8);
+  contador.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  const h = createHmac('sha1', chave).update(contador).digest();
+  const inicio = h[h.length - 1]! & 15;
+  return String((h.readUInt32BE(inicio) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+}
+
 /** Último link enviado para o endereço, lido do arquivo que o app grava nos testes. */
 export async function linkDoEmail(para: string, assunto: RegExp): Promise<string> {
-  const pasta = path.join(process.cwd(), '.dados', 'emails');
+  const pasta = pastaDosEmails();
   for (let tentativa = 0; tentativa < 20; tentativa++) {
-    // O e-mail sai depois da resposta: no primeiro envio a pasta pode ainda não existir.
+    // A redefinição de senha sai depois da resposta: no primeiro envio a pasta pode ainda não existir.
     const arquivos = (existsSync(pasta) ? readdirSync(pasta) : [])
-      .filter((a) => a.includes(para.replace(/[^a-z0-9@._-]/gi, '_')))
+      .filter((a) => a.includes(arquivoDe(para)))
       .sort()
       .reverse();
     for (const arquivo of arquivos) {
@@ -78,10 +98,7 @@ export async function cadastrarEEntrar(pagina: Page, email: string, opcoes: { pu
   await pagina.getByRole('button', { name: 'Continuar' }).click();
   await expect(pagina).toHaveURL(/passo=2/);
   if (opcoes.pularBoasVindas !== false) {
-    await pagina.getByRole('link', { name: 'Pular este passo' }).click();
-    await pagina.getByRole('link', { name: 'Pular este passo' }).click();
-    await pagina.getByRole('link', { name: 'Pular este passo' }).click();
-    await pagina.getByRole('button', { name: 'Ir para o painel' }).click();
+    await pagina.getByRole('button', { name: 'Terminar depois' }).click();
     await expect(pagina).toHaveURL(/\/painel/);
   }
 }

@@ -7,9 +7,8 @@
  * Cores de série (--entrada e --cat-*): no escuro ficam entre L 0,57 e 0,69 em OKLCH, para
  * não brilharem sobre o fundo. As 10 cores de categoria são escolhidas pela pessoa e sempre
  * aparecem com o nome ao lado. Nos relatórios, o que não é categoria usa neutros: despesas
- * em --borda-controle ao lado de receitas em --entrada (o cinza reprova de propósito no piso
- * de croma do validador; legenda, total e tabela dão a identidade), e a rampa --ordinal-*
- * para fixas, parcelas e avulsos, aprovada como ordinal.
+ * em --saida ao lado de receitas em --entrada, e a rampa --ordinal-* para contas fixas,
+ * parcelas e outros gastos, aprovada como ordinal.
  */
 
 :root {
@@ -57,15 +56,39 @@
   --cat-terracota: light-dark(#9d3b0d, #b55a25);
   --cat-ardosia: light-dark(#4a5767, #5f6d7d);
 
-  /* Rampa ordinal dos relatórios (contas fixas, parcelas e avulsos; faturas em neutros), do mais forte
-     ao mais fraco: um matiz neutro (h 165), ΔE ≥ 15 e ΔL ≥ 0,15 entre vizinhos. Passa no validador em
-     modo ordinal nos dois temas, e até a ponta fraca fica acima de 3:1 sobre a superfície (3,35:1 no
-     claro, 3,11:1 no escuro). */
-  --ordinal-1: light-dark(#27302c, #b8c7bf);
-  --ordinal-2: light-dark(#545f5a, #8a9891);
-  --ordinal-3: light-dark(#848f89, #5c6b64);
+  /* Rampa ordinal dos relatórios (contas fixas, parcelas e outros gastos; faturas em neutros), do mais
+     forte ao mais fraco: um matiz neutro (h 165, C 0,012), OKLCH L 0,40, 0,52 e 0,64 no claro e 0,82,
+     0,68 e 0,535 no escuro. O passo forte não chega ao quase preto, que pesava mais que o resto da
+     página. Passa no validador em modo ordinal nos dois temas; a ponta fraca fica a 3,33:1 sobre a
+     superfície no claro e 3,42:1 no escuro. */
+  --ordinal-1: light-dark(#424a46, #bdc7c2);
+  --ordinal-2: light-dark(#636b67, #929b96);
+  --ordinal-3: light-dark(#868f8a, #67706b);
   /* Linhas de grade: um passo mais recessivas que --borda, para as marcas falarem mais alto. */
   --grade: light-dark(#e9edeb, #212a26);
+
+  /* Gráficos. Despesas e dívidas em --saida, ao lado de receitas em --entrada: o par reprova no piso de
+     croma de propósito, e a posição (acima ou abaixo do zero), a legenda e a tabela dizem qual é qual.
+     --contexto: barras que dão fundo a uma linha, como o que se tem e o que se deve no patrimônio. */
+  --saida: var(--ordinal-2);
+  --contexto: var(--ordinal-3);
+  /* Meses alternados na projeção: o texto terciário fica a 5,17:1 no claro e 5,83:1 no escuro sobre ela. */
+  --zebra: light-dark(#f5f7f6, #19201d);
+  --grafico-traco: 2px;
+  /* A linha que é o assunto: o saldo até hoje, a projeção sozinha, o cenário do simulador. */
+  --grafico-traco-principal: 2.5px;
+  --grafico-raio-marca: 4px;
+  /* Vão entre marcas que se tocam; VAO em relatorios/geometria.ts repete o valor nas contas das colunas. */
+  --grafico-vao: 2px;
+  /* Teto da barra e da faixa de um mês: com poucos meses, as colunas não viram palitos soltos. */
+  --grafico-barra: 24px;
+  --grafico-faixa: 96px;
+  /* Coluna dos valores nas colunas; nas linhas, os valores ficam dentro do plano. */
+  --grafico-calha: 3.25rem;
+  /* Contorno da superfície atrás do texto escrito sobre linhas e grade. */
+  --grafico-halo: 3px;
+  /* Quanto da cor da série entra no mês que não terminou; o contorno na cor cheia guarda o contraste. */
+  --grafico-parcial: 25%;
 
   --cor-sombra: light-dark(rgb(16 24 20 / 0.08), rgb(0 0 0 / 0.45));
   --cor-sombra-forte: light-dark(rgb(16 24 20 / 0.16), rgb(0 0 0 / 0.6));

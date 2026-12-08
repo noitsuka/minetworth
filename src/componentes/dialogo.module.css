@@ -137,9 +137,17 @@
     color var(--duracao-curta) var(--curva);
 }
 
-.fechar:hover {
+@media (hover: hover) {
+  .fechar:hover {
+    background: var(--superficie-sutil);
+    color: var(--texto);
+  }
+}
+
+.fechar:active {
   background: var(--superficie-sutil);
   color: var(--texto);
+  transition-duration: 0s;
 }
 
 .descricao {
@@ -174,9 +182,17 @@
   }
 }
 
-.gatilhoDoMenu:hover {
+@media (hover: hover) {
+  .gatilhoDoMenu:hover {
+    background: var(--superficie-sutil);
+    color: var(--texto);
+  }
+}
+
+.gatilhoDoMenu:active {
   background: var(--superficie-sutil);
   color: var(--texto);
+  transition-duration: 0s;
 }
 
 .menu {
@@ -240,14 +256,87 @@
   transition: background-color var(--duracao-curta) var(--curva);
 }
 
-.menu > a:hover,
-.menu > button:hover,
-.menu > form > button:hover {
+@media (hover: hover) {
+  .menu > a:hover,
+  .menu > button:hover,
+  .menu > form > button:hover {
+    background: var(--superficie-sutil);
+  }
+}
+
+.menu > a:active,
+.menu > button:active,
+.menu > form > button:active {
   background: var(--superficie-sutil);
+  transition-duration: 0s;
 }
 
 .menu > form {
   display: contents;
+}
+
+/* Item que envia (marcar como pago, duplicar) enquanto a ação roda: AcaoComErro marca aria-busy e o
+   anel aparece no fim da linha depois de --atraso-pendente, sem mudar o tamanho do menu. */
+.menu > form > button[aria-busy='true'] {
+  cursor: progress;
+}
+
+.menu > form > button[aria-busy='true']::after {
+  content: '';
+  flex: none;
+  width: 1em;
+  height: 1em;
+  margin-inline-start: auto;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  opacity: 0;
+  animation: anel-aparece var(--duracao-curta) var(--curva) var(--atraso-pendente) forwards;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .menu > form > button[aria-busy='true']::after {
+    animation:
+      anel-aparece var(--duracao-curta) var(--curva) var(--atraso-pendente) forwards,
+      anel-gira var(--duracao-laco) linear infinite;
+  }
+}
+
+/* Parado, o anel aberto parece quebrado: com movimento reduzido o item esmaece, como o link que carrega. */
+@media (prefers-reduced-motion: reduce) {
+  .menu > form > button[aria-busy='true']::after {
+    content: none;
+  }
+
+  .menu > form > button[aria-busy='true'] {
+    animation: item-esmaece var(--duracao-curta) var(--curva) var(--atraso-pendente) forwards;
+  }
+}
+
+@media (forced-colors: active) {
+  .menu > form > button[aria-busy='true']::after {
+    forced-color-adjust: none;
+    border-color: ButtonText;
+    border-inline-end-color: transparent;
+  }
+}
+
+@keyframes anel-aparece {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes anel-gira {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@keyframes item-esmaece {
+  to {
+    opacity: 0.45;
+  }
 }
 
 .menu .perigoso {

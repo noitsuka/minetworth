@@ -1,7 +1,7 @@
 'use client';
 
 import { Check, ChevronDown, Copy } from 'lucide-react';
-import { type ReactNode, useActionState, useRef, useState } from 'react';
+import { type ReactNode, useActionState, useEffect, useRef, useState } from 'react';
 import { Aviso } from '@/componentes/basicos';
 import { Botao } from '@/componentes/botao';
 import { CampoSelecao, CampoTexto } from '@/componentes/campos';
@@ -19,6 +19,7 @@ import {
   type EstadoDoDoisFatores,
   excluirConta,
   iniciarDoisFatores,
+  type RespostaDaConfirmacao,
   salvarPerfil,
   salvarPreferencias,
   trocarSenha,
@@ -125,6 +126,9 @@ export function FormularioDeSenha() {
 
 type Ativacao = Extract<EstadoDoDoisFatores, { etapa: 'confirmar' }>;
 
+/** O prazo em que o servidor aceita a confirmação (PRAZO_DA_ATIVACAO_DO_2FA, em servidor/autenticacao.ts). */
+const PRAZO_DA_CHAVE_MS = 10 * 60_000;
+
 /** O rótulo não muda, e o botão não muda de largura: a confirmação aparece ao lado, num role="status". */
 function Copiar({ texto, rotulo }: { texto: string; rotulo: string }) {
   const [resultado, setResultado] = useState<'copiado' | 'falhou' | null>(null);
@@ -152,24 +156,41 @@ function Copiar({ texto, rotulo }: { texto: string; rotulo: string }) {
 
 export function AtivarDoisFatores() {
   // Fora do diálogo para sobreviver ao fechar: pedir de novo gera outro segredo e outros códigos, e o que o app já leu deixa de valer.
-  const [ativacao, setAtivacao] = useState<Ativacao | null>(null);
+  // Vencida, a chave sai da tela mesmo com o diálogo fechado: reabrir pede a senha, e ninguém guarda códigos que nunca vão valer.
+  const [ativacao, setAtivacao] = useState<Ativacao | 'vencida' | null>(null);
+  useEffect(() => {
+    if (!ativacao || ativacao === 'vencida') return;
+    // Conta a partir da chegada da chave, depois do registro no servidor: a tela não a esconde antes de ela vencer lá.
+    const espera = setTimeout(() => setAtivacao('vencida'), PRAZO_DA_CHAVE_MS);
+    return () => clearTimeout(espera);
+  }, [ativacao]);
   return (
     <Dialogo rotuloDoBotao="Ativar" varianteDoBotao="primario" titulo="Verificação em duas etapas">
       {(fechar) =>
-        ativacao ? <ConfirmacaoDaAtivacao ativacao={ativacao} fechar={fechar} /> : <InicioDaAtivacao aoGerar={setAtivacao} fechar={fechar} />
+        ativacao && ativacao !== 'vencida' ? (
+          <ConfirmacaoDaAtivacao ativacao={ativacao} fechar={fechar} aoVencer={() => setAtivacao('vencida')} />
+        ) : (
+          <InicioDaAtivacao aoGerar={setAtivacao} fechar={fechar} venceu={ativacao === 'vencida'} />
+        )
       }
     </Dialogo>
   );
 }
 
 /** Os dois passos ficam dentro do diálogo, e não em AtivarDoisFatores, para o erro do último envio sair junto com o conteúdo descartado ao fechar. */
-function ConfirmacaoDaAtivacao({ ativacao, fechar }: { ativacao: Ativacao; fechar: () => void }) {
-  const [erroDaConfirmacao, confirmar, confirmando] = useActionState<string | null, FormData>(confirmarDoisFatores, null);
-  // O erro é texto: o mesmo código errado duas vezes devolve a mesma string. O fim do envio é o que muda a cada tentativa.
-  const formulario = useFocoNoErro(confirmando, !confirmando && Boolean(erroDaConfirmacao));
+function ConfirmacaoDaAtivacao({ ativacao, fechar, aoVencer }: { ativacao: Ativacao; fechar: () => void; aoVencer: () => void }) {
+  const [resposta, confirmar, confirmando] = useActionState<RespostaDaConfirmacao, FormData>(async (anterior, dados) => {
+    const resultado = await confirmarDoisFatores(anterior, dados);
+    if (resultado && 'venceu' in resultado) aoVencer();
+    return resultado;
+  }, null);
+  // O fim do envio é o que muda a cada tentativa, inclusive com o mesmo código errado duas vezes.
+  const formulario = useFocoNoErro(confirmando, !confirmando && Boolean(resposta));
   return (
     <form ref={formulario} action={confirmar} className={estilos.formulario}>
-      <p>Abra um app autenticador (Google Authenticator, Microsoft Authenticator, 1Password, Aegis) e leia o código abaixo.</p>
+      <p>
+        Abra um app autenticador (Google Authenticator, Microsoft Authenticator, 1Password, Aegis) e leia o código abaixo. Esta chave vale por 10 minutos.
+      </p>
       <svg className={estilos.qr} viewBox={`0 0 ${ativacao.qr.tamanho} ${ativacao.qr.tamanho}`} role="img" aria-label="Código QR para o app autenticador" shapeRendering="crispEdges">
         <rect width={ativacao.qr.tamanho} height={ativacao.qr.tamanho} fill="#fff" />
         <path d={ativacao.qr.caminho} fill="#000" />
@@ -185,7 +206,9 @@ function ConfirmacaoDaAtivacao({ ativacao, fechar }: { ativacao: Ativacao; fecha
           Códigos de recuperação (guarde agora)
           <ChevronDown aria-hidden />
         </summary>
-        <p className={estilos.nota}>Cada código entra uma vez, se você perder o celular. Eles não serão mostrados de novo.</p>
+        <p className={estilos.nota}>
+          Guarde estes códigos. Cada um serve para entrar uma vez se você perder o celular. Depois da ativação, eles não aparecem de novo.
+        </p>
         <ul>
           {ativacao.codigosDeRecuperacao.map((c) => (
             <li key={c}>
@@ -195,7 +218,11 @@ function ConfirmacaoDaAtivacao({ ativacao, fechar }: { ativacao: Ativacao; fecha
         </ul>
         <Copiar texto={ativacao.codigosDeRecuperacao.join('\n')} rotulo={`Copiar os ${ativacao.codigosDeRecuperacao.length} códigos`} />
       </details>
-      {erroDaConfirmacao && <Aviso tom="alerta" papel="alert">{erroDaConfirmacao}</Aviso>}
+      {resposta && 'erro' in resposta && (
+        <Aviso tom="alerta" papel="alert">
+          {resposta.erro}
+        </Aviso>
+      )}
       {/* Sem maxLength: colado do app, "123 456" tem 7 caracteres e o servidor tira o espaço. */}
       <CampoTexto rotulo="Código de 6 números" name="codigo" inputMode="numeric" autoComplete="one-time-code" />
       <div className={estilosDoDialogo.acoes}>
@@ -210,7 +237,7 @@ function ConfirmacaoDaAtivacao({ ativacao, fechar }: { ativacao: Ativacao; fecha
   );
 }
 
-function InicioDaAtivacao({ aoGerar, fechar }: { aoGerar: (ativacao: Ativacao) => void; fechar: () => void }) {
+function InicioDaAtivacao({ aoGerar, fechar, venceu }: { aoGerar: (ativacao: Ativacao) => void; fechar: () => void; venceu: boolean }) {
   const [inicio, iniciar, iniciando] = useActionState<EstadoDoDoisFatores, FormData>(async (anterior, dados) => {
     const resultado = await iniciarDoisFatores(anterior, dados);
     if (resultado?.etapa === 'confirmar') aoGerar(resultado);
@@ -220,8 +247,20 @@ function InicioDaAtivacao({ aoGerar, fechar }: { aoGerar: (ativacao: Ativacao) =
   return (
     <form ref={formulario} action={iniciar} className={estilos.formulario}>
       <p>Além da senha, o acesso vai pedir um código do app autenticador no celular.</p>
-      {inicio?.etapa === 'erro' && <Aviso tom="alerta" papel="alert">{inicio.erro}</Aviso>}
-      <CampoTexto rotulo="Sua senha" name="senha" type="password" autoComplete="current-password" />
+      {inicio?.etapa === 'erro' ? (
+        <Aviso tom="alerta" papel="alert">
+          {inicio.erro}
+        </Aviso>
+      ) : (
+        venceu && (
+          <Aviso tom="alerta" papel="alert">
+            Esta chave venceu: ela vale por 10 minutos. Digite a senha para gerar outra. Se você já leu a chave anterior no app autenticador, apague essa
+            entrada do app.
+          </Aviso>
+        )
+      )}
+      {/* autoFocus: quando a chave vence com o diálogo aberto, o campo do código some e o foco iria para o <body>. */}
+      <CampoTexto rotulo="Sua senha" name="senha" type="password" autoComplete="current-password" autoFocus />
       <div className={estilosDoDialogo.acoes}>
         <Botao variante="secundario" onClick={fechar}>
           Cancelar

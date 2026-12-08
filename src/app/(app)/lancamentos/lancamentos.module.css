@@ -49,9 +49,18 @@
     color var(--duracao-curta) var(--curva);
 }
 
-.atalhos button:hover {
+@media (hover: hover) {
+  .atalhos button:hover {
+    background: var(--superficie-sutil);
+    color: var(--texto);
+  }
+}
+
+/* No toque, a pressão mostra o fundo do hover no primeiro quadro: o realce do sistema está desligado. */
+.atalhos button:active {
   background: var(--superficie-sutil);
   color: var(--texto);
+  transition-duration: 0s;
 }
 
 @media (pointer: coarse) {
@@ -76,7 +85,8 @@
 }
 
 .maisOpcoes > summary,
-.maisFiltros > summary {
+.maisFiltros > summary,
+.proximos > summary {
   display: flex;
   align-items: center;
   gap: var(--espaco-2);
@@ -92,25 +102,29 @@
 }
 
 .maisOpcoes > summary::-webkit-details-marker,
-.maisFiltros > summary::-webkit-details-marker {
+.maisFiltros > summary::-webkit-details-marker,
+.proximos > summary::-webkit-details-marker {
   display: none;
 }
 
 .maisOpcoes > summary :global(.lucide),
-.maisFiltros > summary :global(.lucide) {
+.maisFiltros > summary :global(.lucide),
+.proximos > summary :global(.lucide) {
   color: var(--texto-secundario);
 }
 
 /* Girar é movimento: com movimento reduzido a seta só troca de lado. */
 @media (prefers-reduced-motion: no-preference) {
   .maisOpcoes > summary :global(.lucide),
-  .maisFiltros > summary :global(.lucide) {
-    transition: rotate var(--duracao-media) var(--curva);
+  .maisFiltros > summary :global(.lucide),
+  .proximos > summary :global(.lucide) {
+    transition: rotate var(--duracao-curta) var(--curva);
   }
 }
 
 .maisOpcoes[open] > summary :global(.lucide),
-.maisFiltros[open] > summary :global(.lucide) {
+.maisFiltros[open] > summary :global(.lucide),
+.proximos[open] > summary :global(.lucide) {
   rotate: 180deg;
 }
 
@@ -175,8 +189,15 @@
   transition: background-color var(--duracao-curta) var(--curva);
 }
 
-.maisFiltros > summary:hover {
+@media (hover: hover) {
+  .maisFiltros > summary:hover {
+    background: var(--superficie-sutil);
+  }
+}
+
+.maisFiltros > summary:active {
   background: var(--superficie-sutil);
+  transition-duration: 0s;
 }
 
 .maisFiltros > summary :global(.lucide) {
@@ -193,11 +214,18 @@
   content: '· ';
 }
 
+/* No celular, uma coluna: em meia largura, "A pagar e a receber" e nomes de categoria saem cortados. */
 .selecoes {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--espaco-3);
   padding-top: var(--espaco-3);
+}
+
+@media (min-width: 640px) {
+  .selecoes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .botoesDoFiltro {
@@ -285,6 +313,30 @@
 .notaDosTotais {
   font-size: var(--tamanho-pequeno);
   color: var(--texto-terciario);
+}
+
+/* Os agendados do mês, recolhidos acima do que já aconteceu: fechado, o bloco é uma linha só. */
+.blocoDosProximos {
+  margin-bottom: var(--espaco-4);
+  padding-block: var(--espaco-2);
+}
+
+.blocoDosProximos:has(details[open]) {
+  padding-bottom: var(--espaco-5);
+}
+
+.proximos > summary :global(.lucide) {
+  margin-left: auto;
+}
+
+.proximos[open] > summary {
+  margin-bottom: var(--espaco-2);
+}
+
+.acoesDoVazio {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
 }
 
 .mes + .mes {
@@ -392,7 +444,7 @@
   }
 }
 
-/* Valor mais leve só junto da etiqueta que diz o estado (Pendente, Prevista, Atrasado). */
+/* Valor mais leve só junto da etiqueta que diz o estado (A pagar, A receber, Em atraso, Agendada). */
 .pendente {
   color: var(--texto-secundario);
   font-weight: 600;

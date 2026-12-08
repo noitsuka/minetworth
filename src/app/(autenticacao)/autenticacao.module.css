@@ -57,6 +57,11 @@
   color: var(--texto-secundario);
 }
 
+/* Depois do envio, o subtítulo ("vamos mandar", "enviaremos") contradiria o resultado logo abaixo. */
+.cartao > header:has(+ .resultado) p {
+  display: none;
+}
+
 .formulario {
   display: grid;
   gap: var(--espaco-4);
@@ -101,4 +106,42 @@
   width: 32px;
   height: 32px;
   color: var(--marca);
+}
+
+.iconeFalhou {
+  width: 32px;
+  height: 32px;
+  color: var(--atencao);
+}
+
+/* Ação que fica na própria tela (volta ao formulário), com cara de link. */
+.botaoDeTexto {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-minimo);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--marca);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .botaoDeTexto:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+.botaoDeTexto:active {
+  text-decoration-thickness: 2px;
+}
+
+@media (forced-colors: active) {
+  .botaoDeTexto {
+    color: LinkText;
+  }
 }

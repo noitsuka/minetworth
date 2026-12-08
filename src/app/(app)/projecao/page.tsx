@@ -12,6 +12,7 @@ import { listarFaturas } from '@/servidor/casos-de-uso/cartoes';
 import { dadosDaProjecao } from '@/servidor/casos-de-uso/projecao';
 import { listarRecorrencias } from '@/servidor/casos-de-uso/recorrencias';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
+import { capitalizar } from '../texto';
 import { GraficoDaProjecao, RotuloDoMes } from './grafico-da-projecao';
 import { emQuando, type FaturaDoCartao } from './hipoteses';
 import { fimDoHorizonte, HORIZONTES, lerHorizonte } from './horizonte';
@@ -19,8 +20,6 @@ import estilos from './projecao.module.css';
 import { Simulador } from './simulador';
 
 export const metadata: Metadata = { title: 'Projeção' };
-
-const capitalizar = (texto: string) => `${texto.charAt(0).toUpperCase()}${texto.slice(1)}`;
 
 export default async function PaginaDaProjecao({ searchParams }: { searchParams: Promise<{ horizonte?: string | string[] }> }) {
   const { hoje, ocultarValores: oculto } = await obterContexto();
@@ -92,15 +91,17 @@ export default async function PaginaDaProjecao({ searchParams }: { searchParams:
             <CreditCard aria-hidden />
             Compras no cartão entram pela fatura, no dia do vencimento.
           </p>
+          {/* "Daqui até…" separa estes totais do "No mês inteiro" do Calendário, que conta também o que já passou. */}
+          <p className={estilos.periodo}>Daqui até {ultimoDia}</p>
           <dl className={estilos.indicadores}>
             <div>
-              <dt>Entra</dt>
+              <dt>A receber</dt>
               <dd>
                 <Valor centavos={projecao.entradas} sinal="sempre" colorir oculto={oculto} />
               </dd>
             </div>
             <div>
-              <dt>Sai</dt>
+              <dt>A pagar</dt>
               <dd>
                 <Valor centavos={-projecao.saidas} oculto={oculto} />
               </dd>
@@ -178,7 +179,7 @@ export default async function PaginaDaProjecao({ searchParams }: { searchParams:
           <Simulador entrada={entrada} ate={ate} cartoes={cartoes} faturas={faturas} recorrencias={recorrencias} oculto={oculto} voltar={horizonte.href} />
         </div>
 
-        <Secao titulo="O que entra e o que sai" rotuloId="titulo-da-lista" descricao="O que está atrasado conta como hoje." className={estilos.lista}>
+        <Secao titulo="O que entra e o que sai" rotuloId="titulo-da-lista" descricao="O que está em atraso conta como hoje." className={estilos.lista}>
           {projecao.passos.length === 0 ? (
             <Vazio
               icone={CalendarClock}
@@ -214,7 +215,7 @@ export default async function PaginaDaProjecao({ searchParams }: { searchParams:
                             {p.tipo === 'fatura' && p.certeza === 'previsto' && (
                               <span className={estilos.marcas}>
                                 <Etiqueta tom="previsto">Estimativa</Etiqueta>
-                                <small>inclui cobranças previstas</small>
+                                <small>inclui cobranças agendadas</small>
                               </span>
                             )}
                           </div>

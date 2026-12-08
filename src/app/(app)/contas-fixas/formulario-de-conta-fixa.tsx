@@ -1,5 +1,6 @@
 'use client';
 
+import { ChevronDown } from 'lucide-react';
 import { useActionState, useState } from 'react';
 import { Aviso } from '@/componentes/basicos';
 import { Botao } from '@/componentes/botao';
@@ -78,6 +79,7 @@ export function FormularioDeContaFixa({
   const [frequencia, setFrequencia] = useState<Frequencia>(edicao?.frequencia ?? 'mensal');
   const [inicio, setInicio] = useState(edicao?.inicio ?? hoje);
   const [fim, setFim] = useState(edicao?.fim ?? '');
+  const [forma, setForma] = useState(anterior?.formaDePagamento ?? edicao?.formaDePagamento ?? '');
 
   const despesa = tipo === 'despesa';
   // Receita não entra em cartão: sem cartões na lista, a escolha cai na primeira conta.
@@ -85,6 +87,21 @@ export function FormularioDeContaFixa({
   const conta = contasDoTipo.find((c) => c.id === contaId) ?? contasDoTipo.find((c) => !c.ehCartao) ?? contasDoTipo[0];
   const cartoes = contasDoTipo.filter((c) => c.ehCartao);
   const mostrarJaPaguei = !edicao && !conta?.ehCartao && venceuNesteMes({ inicio, frequencia, fim: ehDataValida(fim) ? fim : null }, hoje);
+  // Fica recolhido o que é mensal, sem prazo e sem observação. Abre com erro dentro ou com valor nele, o enviado ou o
+  // gravado: um erro geral como "A data final precisa ser depois do início" não pode apontar para um campo escondido.
+  // Da forma de pagamento, só o débito automático abre, porque muda o que o app faz; boleto e transferência a grade das
+  // boas-vindas grava sem a pessoa escolher.
+  const OPCOES = ['frequencia', 'formaDePagamento', 'fim', 'observacoes'];
+  const preenchido = anterior ?? edicao;
+  const abrirOpcoes =
+    OPCOES.some((campo) => erro(campo)) ||
+    Boolean(
+      preenchido &&
+        ((preenchido.frequencia && preenchido.frequencia !== 'mensal') ||
+          preenchido.formaDePagamento === 'debito_automatico' ||
+          preenchido.fim ||
+          preenchido.observacoes),
+    );
 
   return (
     <form ref={formulario} action={acao} className={estilos.formulario} noValidate>
@@ -137,25 +154,15 @@ export function FormularioDeContaFixa({
               : 'Se o valor muda todo mês, use uma estimativa. O valor real você confirma ao receber.'
           }
         />
-        <CampoSelecao
-          key={chave('frequencia')}
-          rotulo="Frequência"
-          name="frequencia"
-          defaultValue={frequencia}
-          onChange={(e) => setFrequencia(e.target.value as Frequencia)}
-          erro={erro('frequencia')}
-          ajuda={
-            frequencia === 'quinzenal'
-              ? 'Soma 15 dias à data anterior, então o dia muda de um mês para outro. Para dois dias fixos no mês, como 5 e 20, crie duas contas fixas mensais.'
-              : undefined
-          }
-        >
-          {LISTA_DE_FREQUENCIAS.map((f) => (
-            <option key={f} value={f}>
-              {FREQUENCIAS[f].rotulo}
-            </option>
-          ))}
-        </CampoSelecao>
+        <CampoTexto
+          rotulo={despesa ? 'Primeiro vencimento' : 'Primeiro recebimento'}
+          name="inicio"
+          type="date"
+          defaultValue={anterior?.inicio ?? edicao?.inicio ?? hoje}
+          onChange={(e) => setInicio(e.target.value)}
+          erro={erro('inicio')}
+          ajuda={frequencia === 'mensal' ? 'Depois, todo mês no mesmo dia.' : 'As próximas datas seguem a frequência a partir desta.'}
+        />
       </div>
 
       <div className={estilos.duplo}>
@@ -171,73 +178,96 @@ export function FormularioDeContaFixa({
           <optgroup label="Contas">{contasDoTipo.filter((c) => !c.ehCartao).map(opcao)}</optgroup>
           {cartoes.length > 0 && <optgroup label="Cartões de crédito">{cartoes.map(opcao)}</optgroup>}
         </CampoSelecao>
-        {conta && !conta.ehCartao && (
-          <CampoSelecao
-            key={`${chave('formaDePagamento')}:${tipo}`}
-            rotulo={despesa ? 'Forma de pagamento' : 'Forma de recebimento'}
-            name="formaDePagamento"
-            opcional
-            defaultValue={anterior?.formaDePagamento ?? edicao?.formaDePagamento ?? ''}
-            erro={erro('formaDePagamento')}
-            ajuda={despesa ? 'Em débito automático, a conta é marcada como paga sozinha no dia do vencimento.' : undefined}
-          >
-            <option value="">Não informar</option>
-            {/* Receita gravada antes com uma forma de pagar não a perde calada ao ser editada. */}
-            {FORMAS_DE_PAGAMENTO.filter((f) => despesa || ehFormaDeReceber(f) || f === edicao?.formaDePagamento).map((f) => (
-              <option key={f} value={f}>
-                {ROTULOS_DAS_FORMAS[f]}
-              </option>
-            ))}
-          </CampoSelecao>
-        )}
-      </div>
-
-      <CampoSelecao
-        key={`${chave('categoriaId')}:${tipo}`}
-        rotulo="Categoria"
-        name="categoriaId"
-        defaultValue={anterior?.categoriaId ?? edicao?.categoriaId ?? ''}
-        erro={erro('categoriaId')}
-      >
-        <option value="">Escolha uma categoria</option>
-        {categorias.filter((c) => c.tipo === tipo).map(opcao)}
-      </CampoSelecao>
-
-      <div className={estilos.duplo}>
-        <CampoTexto
-          rotulo={despesa ? 'Primeiro vencimento' : 'Primeiro recebimento'}
-          name="inicio"
-          type="date"
-          defaultValue={anterior?.inicio ?? edicao?.inicio ?? hoje}
-          onChange={(e) => setInicio(e.target.value)}
-          erro={erro('inicio')}
-          ajuda="As próximas datas seguem a frequência a partir desta."
-        />
-        <CampoTexto
-          rotulo="Data final"
-          name="fim"
-          type="date"
-          opcional
-          min={ehDataValida(inicio) ? inicio : undefined}
-          defaultValue={anterior?.fim ?? edicao?.fim ?? ''}
-          onChange={(e) => setFim(e.target.value)}
-          erro={erro('fim')}
-          ajuda="Deixe em branco se não tem prazo para acabar."
-        />
+        <CampoSelecao
+          key={`${chave('categoriaId')}:${tipo}`}
+          rotulo="Categoria"
+          name="categoriaId"
+          defaultValue={anterior?.categoriaId ?? edicao?.categoriaId ?? ''}
+          erro={erro('categoriaId')}
+        >
+          <option value="">Escolha uma categoria</option>
+          {categorias.filter((c) => c.tipo === tipo).map(opcao)}
+        </CampoSelecao>
       </div>
 
       {mostrarJaPaguei && (
         <CaixaDeMarcacao name="jaPaguei" rotulo={despesa ? 'Já paguei a deste mês' : 'Já recebi a deste mês'} defaultChecked={anterior?.jaPaguei === 'on'} />
       )}
 
-      <CampoAreaDeTexto
-        rotulo="Observações"
-        name="observacoes"
-        opcional
-        maxLength={500}
-        defaultValue={anterior?.observacoes ?? edicao?.observacoes ?? ''}
-        erro={erro('observacoes')}
-      />
+      <details className={estilos.maisOpcoes} open={abrirOpcoes}>
+        <summary>
+          <span>
+            Mais opções
+            {/* Como o campo lá dentro: no cartão, a forma de pagamento não aparece. */}
+            <small>{conta && !conta.ehCartao ? `frequência, forma de ${despesa ? 'pagamento' : 'recebimento'}, data final e observações` : 'frequência, data final e observações'}</small>
+          </span>
+          <ChevronDown aria-hidden />
+        </summary>
+        <div className={estilos.conteudoDasOpcoes}>
+          <div className={estilos.duplo}>
+            <CampoSelecao
+              key={chave('frequencia')}
+              rotulo="Frequência"
+              name="frequencia"
+              defaultValue={frequencia}
+              onChange={(e) => setFrequencia(e.target.value as Frequencia)}
+              erro={erro('frequencia')}
+              ajuda={
+                frequencia === 'quinzenal'
+                  ? 'Soma 15 dias à data anterior, então o dia muda de um mês para outro. Para dois dias fixos no mês, como 5 e 20, crie duas contas fixas mensais.'
+                  : undefined
+              }
+            >
+              {LISTA_DE_FREQUENCIAS.map((f) => (
+                <option key={f} value={f}>
+                  {FREQUENCIAS[f].rotulo}
+                </option>
+              ))}
+            </CampoSelecao>
+            {conta && !conta.ehCartao && (
+              <CampoSelecao
+                key={`${chave('formaDePagamento')}:${tipo}`}
+                rotulo={despesa ? 'Forma de pagamento' : 'Forma de recebimento'}
+                name="formaDePagamento"
+                opcional
+                defaultValue={forma}
+                onChange={(e) => setForma(e.target.value)}
+                erro={erro('formaDePagamento')}
+                ajuda={despesa && forma === 'debito_automatico' ? 'Em débito automático, a conta é marcada como paga sozinha no dia do vencimento.' : undefined}
+              >
+                <option value="">Não informar</option>
+                {/* Receita gravada antes com uma forma de pagar não a perde calada ao ser editada. */}
+                {FORMAS_DE_PAGAMENTO.filter((f) => despesa || ehFormaDeReceber(f) || f === edicao?.formaDePagamento).map((f) => (
+                  <option key={f} value={f}>
+                    {ROTULOS_DAS_FORMAS[f]}
+                  </option>
+                ))}
+              </CampoSelecao>
+            )}
+          </div>
+
+          <CampoTexto
+            rotulo="Data final"
+            name="fim"
+            type="date"
+            opcional
+            min={ehDataValida(inicio) ? inicio : undefined}
+            defaultValue={anterior?.fim ?? edicao?.fim ?? ''}
+            onChange={(e) => setFim(e.target.value)}
+            erro={erro('fim')}
+            ajuda="Deixe em branco se não tem prazo para acabar."
+          />
+
+          <CampoAreaDeTexto
+            rotulo="Observações"
+            name="observacoes"
+            opcional
+            maxLength={500}
+            defaultValue={anterior?.observacoes ?? edicao?.observacoes ?? ''}
+            erro={erro('observacoes')}
+          />
+        </div>
+      </details>
 
       <div className={estilos.enviar}>
         <Botao type="submit" pendente={pendente} rotuloPendente="Salvando…">

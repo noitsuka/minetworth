@@ -1,4 +1,4 @@
-import { ChartColumn, CreditCard, Repeat, Tags, TrendingUp, Wallet } from 'lucide-react';
+import { ChartColumn, ChevronDown } from 'lucide-react';
 import type { Metadata } from 'next';
 import { ViewTransition } from 'react';
 import { Aviso, BarraDeProgresso, CabecalhoDaPagina, EscolhaPorLink, PontoDeCor, Secao, Vazio } from '@/componentes/basicos';
@@ -15,16 +15,17 @@ import {
 } from '@/servidor/casos-de-uso/relatorios';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import plano from '@/componentes/graficos/plano.module.css';
-import { GraficoDeColunas, GraficoDeLinha, TabelaPorMes } from './graficos';
+import { coresDasFaturas } from './geometria';
+import { GraficoDeColunas, TabelaPorMes } from './graficos';
+import { capitalizar } from '../texto';
 import { PERIODOS, hrefDosRelatorios, lerFiltros, periodoDaChave } from './periodo';
 import estilos from './relatorios.module.css';
 
 export const metadata: Metadata = { title: 'Relatórios' };
 
 const somar = (valores: number[]) => valores.reduce((total, v) => total + v, 0);
-const capitalizar = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1);
 
-export default async function PaginaDeRelatorios({ searchParams }: { searchParams: Promise<{ periodo?: string; regime?: string }> }) {
+export default async function PaginaDeRelatorios({ searchParams }: { searchParams: Promise<{ periodo?: string; regime?: string; analises?: string }> }) {
   const contexto = await obterContexto();
   const filtros = lerFiltros(await searchParams);
   const mesAtual = mesDaData(contexto.hoje);
@@ -65,16 +66,54 @@ export default async function PaginaDeRelatorios({ searchParams }: { searchParam
   const cartoes = [...new Map(faturas.flatMap((m) => m.faturas).map((f) => [f.cartaoId, f])).values()].sort((a, b) =>
     a.nome.localeCompare(b.nome, 'pt-BR'),
   );
-  // Cor do cartão na coluna só com até 3 cartões de cores diferentes; senão, neutros do mais forte ao mais fraco.
-  const neutros = cartoes.length > 3 || new Set(cartoes.map((c) => c.cor)).size < cartoes.length;
+  const coresDosCartoes = coresDasFaturas(cartoes.map((c) => c.cor));
   const faturasDosCartoes = cartoes.map((c, i) => ({
     nome: c.nome,
-    cor: neutros
-      ? `color-mix(in oklab, var(--ordinal-1) ${Math.round(100 - (i * 100) / Math.max(cartoes.length - 1, 1))}%, var(--ordinal-3))`
-      : `var(--cat-${c.cor})`,
+    cor: coresDosCartoes[i]!,
     valores: faturas.map((m) => m.faturas.find((f) => f.cartaoId === c.cartaoId)?.total ?? 0),
   }));
+  // A fatura aberta é de um cartão, não do mês: a de outro cartão no mesmo mês pode já ter fechado. Como
+  // o período termina no mês atual, só ele pode ter fatura aberta.
+  const abertaNoCartao = (m: (typeof faturas)[number]) => cartoes.map((c) => m.faturas.find((f) => f.cartaoId === c.cartaoId)?.aberta ?? false);
+  const faturasDoMesAtual = faturas.find((m) => m.mes === mesAtual);
+  const faturaAberta = faturasDoMesAtual ? abertaNoCartao(faturasDoMesAtual).flatMap((aberta, i) => (aberta ? [i] : [])) : [];
   const { renda } = d;
+
+  // Duas seções respondem às perguntas comuns ("entrou mais do que saiu?" e "onde gastei?"); as outras
+  // ficam em "Mais análises". Seção sem dados não aparece, e sem dado nenhum fica um vazio só.
+  const temFluxo = fluxo.some((m) => m.receitas !== 0 || m.despesas !== 0);
+  const temCategorias = d.categorias.length > 0;
+  const temPatrimonio = patrimonio.some((m) => m.contas !== 0 || m.investimentos !== 0 || m.cartoes !== 0 || m.dividas !== 0);
+  const temFixos = fixos.some((m) => m.recorrentes !== 0 || m.parceladas !== 0 || m.avulsas !== 0);
+  const temRenda = renda.proporcao !== null;
+  const temFaturas = cartoes.length > 0;
+  const analises = [
+    temPatrimonio && 'patrimônio líquido',
+    temRenda && 'renda comprometida',
+    temFixos && 'contas fixas e parcelas',
+    temFaturas && 'faturas',
+    temFluxo && 'o mês em que entra o gasto no cartão',
+  ].filter((a) => a !== false);
+  const nada = !temFluxo && !temCategorias && analises.length === 0;
+
+  const regime = (
+    <Secao titulo="Mês em que entra o gasto no cartão" rotuloId="relatorio-regime" descricao="Vale para as receitas e despesas por mês.">
+      <div className={estilos.regime}>
+        <EscolhaPorLink
+          rotulo="Mês em que entra o gasto no cartão"
+          opcoes={[
+            // A âncora segura a tela nesta seção: sem ela, a navegação volta ao topo da página.
+            { rotulo: 'Pela data da compra', href: `${hrefDosRelatorios(filtros.periodo, 'competencia', true)}#relatorio-regime`, atual: filtros.regime === 'competencia' },
+            { rotulo: 'Pelo que saiu da conta', href: `${hrefDosRelatorios(filtros.periodo, 'caixa', true)}#relatorio-regime`, atual: filtros.regime === 'caixa' },
+          ]}
+        />
+        <p>
+          Pela data da compra, o gasto no cartão entra no mês em que foi feito, cada parcela no seu mês; pelo que saiu da conta, entra no mês em que a fatura foi
+          paga.
+        </p>
+      </div>
+    </Secao>
+  );
 
   return (
     <>
@@ -85,44 +124,37 @@ export default async function PaginaDeRelatorios({ searchParams }: { searchParam
       <div className={plano.trocaDePeriodo}>
         <EscolhaPorLink
           rotulo="Período"
-          opcoes={PERIODOS.map((p) => ({ rotulo: p.rotulo, href: hrefDosRelatorios(p.chave, filtros.regime), atual: p.chave === filtros.periodo }))}
+          opcoes={PERIODOS.map((p) => ({ rotulo: p.rotulo, href: hrefDosRelatorios(p.chave, filtros.regime, filtros.analises), atual: p.chave === filtros.periodo }))}
         />
         {corte > 0 && <p className={estilos.inicioDosRegistros}>Seus registros começam em {formatarMes(meses[0]!)}.</p>}
         <ViewTransition update={{ 'troca-de-filtro': estilos.trocaDosRelatorios!, default: 'none' }} default="none">
           <div className={estilos.secoes}>
-            <Secao titulo="Receitas e despesas por mês" rotuloId="relatorio-fluxo" descricao="Só o que já foi pago ou recebido.">
-              <div className={estilos.regime}>
-                <EscolhaPorLink
-                  rotulo="Mês em que entra o gasto no cartão"
-                  opcoes={[
-                    { rotulo: 'Pela data da compra', href: hrefDosRelatorios(filtros.periodo, 'competencia'), atual: filtros.regime === 'competencia' },
-                    { rotulo: 'Pelo que saiu da conta', href: hrefDosRelatorios(filtros.periodo, 'caixa'), atual: filtros.regime === 'caixa' },
-                  ]}
-                />
-                <p>
-                  Pela data da compra, o gasto no cartão entra no mês em que foi feito, cada parcela no seu mês; pelo que saiu da conta, entra no mês em que
-                  a fatura foi paga.
-                </p>
-              </div>
-              {fluxo.every((m) => m.receitas === 0 && m.despesas === 0) ? (
-                <Vazio icone={ChartColumn} titulo="Nada pago ou recebido nesse período">
-                  Os relatórios contam só o que já foi pago ou recebido.
-                </Vazio>
-              ) : (
+            {nada && (
+              <Vazio icone={ChartColumn} titulo="Nada pago ou recebido nesse período" link={{ href: '/lancamentos/novo', rotulo: 'Registrar lançamento' }} nivel={2}>
+                Os relatórios contam só o que já foi pago ou recebido. Escolha um período maior ou registre um lançamento.
+              </Vazio>
+            )}
+
+            {temFluxo && (
+              <Secao
+                titulo="Receitas e despesas por mês"
+                rotuloId="relatorio-fluxo"
+                descricao={`Só o que já foi pago ou recebido${filtros.regime === 'caixa' ? ', com o cartão no mês em que a fatura foi paga' : ''}. Receitas acima do zero, despesas abaixo.`}
+              >
                 <GraficoDeColunas
                   rotulo={`Receitas e despesas por mês, ${filtros.regime === 'caixa' ? 'pelo que saiu da conta' : 'pela data da compra'}, de ${intervalo}`}
                   meses={meses}
-                  // Despesas em cinza, sem cor como as saídas no resto do app e longe das cores das categorias logo abaixo; o nome e o total na legenda dizem qual é qual.
+                  // Despesas em neutro, sem cor como as saídas no resto do app e longe das cores das categorias logo abaixo.
                   series={[
                     { nome: 'Receitas', cor: 'var(--entrada)', valores: receitas },
-                    { nome: 'Despesas', cor: 'var(--borda-controle)', valores: despesas },
+                    { nome: 'Despesas', cor: 'var(--saida)', valores: despesas.map((v) => -v) },
                   ]}
-                  diferenca
+                  resultado={{ nome: 'Sobrou', sinal: 'sempre' }}
                   parcial={ateHoje}
                   oculto={oculto}
                   extras={
                     <div>
-                      <dt>Diferença</dt>
+                      <dt>Sobrou</dt>
                       <dd>
                         <Valor centavos={somar(receitas) - somar(despesas)} sinal="sempre" colorir oculto={oculto} />
                       </dd>
@@ -131,19 +163,18 @@ export default async function PaginaDeRelatorios({ searchParams }: { searchParam
                 >
                   <TabelaPorMes
                     titulo="Receitas e despesas por mês"
-                    colunas={[{ nome: 'Receitas' }, { nome: 'Despesas' }, { nome: 'Diferença', sinal: 'sempre' }]}
-                    linhas={fluxo.map((m) => ({ mes: m.mes, valores: [m.receitas, m.despesas, m.receitas - m.despesas] }))}
+                    colunas={[{ nome: 'Receitas' }, { nome: 'Despesas' }, { nome: 'Sobrou', sinal: 'sempre' }]}
+                    // Despesas com o sinal, como na legenda e na leitura do gráfico: a linha soma Receitas + Despesas = Sobrou.
+                    linhas={fluxo.map((m) => ({ mes: m.mes, valores: [m.receitas, -m.despesas, m.receitas - m.despesas] }))}
                     oculto={oculto}
                     mesAtual={mesAtual}
                   />
                 </GraficoDeColunas>
-              )}
-            </Secao>
+              </Secao>
+            )}
 
-            <Secao titulo="Gastos por categoria" rotuloId="relatorio-categorias" descricao="Pela data da compra, só o que já foi pago, descontados os estornos.">
-              {d.categorias.length === 0 ? (
-                <Vazio icone={Tags} titulo="Nenhum gasto pago nesse período" />
-              ) : (
+            {temCategorias && (
+              <Secao titulo="Gastos por categoria" rotuloId="relatorio-categorias" descricao="Pela data da compra, só o que já foi pago, descontados os estornos.">
                 <div className={estilos.listaDeCategorias}>
                   <table className={estilos.categorias}>
                     <caption className="so-leitor">Gastos por categoria de {intervalo}, do maior para o menor</caption>
@@ -180,110 +211,127 @@ export default async function PaginaDeRelatorios({ searchParams }: { searchParam
                     </tbody>
                   </table>
                 </div>
-              )}
-            </Secao>
+              </Secao>
+            )}
 
-            <Secao
-              titulo="Patrimônio líquido no fim de cada mês"
-              rotuloId="relatorio-patrimonio"
-              descricao="Contas e investimentos menos o que se deve nos cartões e em dívidas. No mês atual, a posição de hoje."
-            >
-              {patrimonio.every((m) => m.contas === 0 && m.investimentos === 0 && m.cartoes === 0 && m.dividas === 0) ? (
-                <Vazio icone={TrendingUp} titulo="Nenhum saldo registrado">
-                  O patrimônio aparece quando houver contas com saldo.
-                </Vazio>
-              ) : (
-                <GraficoDeLinha
-                  rotulo={`Patrimônio líquido no fim de cada mês, de ${intervalo}`}
-                  meses={patrimonio.map((m) => m.mes)}
-                  valores={patrimonio.map((m) => m.patrimonioLiquido)}
-                  composicao={[
-                    { nome: 'Contas', valores: patrimonio.map((m) => m.contas) },
-                    { nome: 'Investimentos', valores: patrimonio.map((m) => m.investimentos) },
-                    { nome: 'Cartões', valores: patrimonio.map((m) => -m.cartoes) },
-                    { nome: 'Dívidas', valores: patrimonio.map((m) => -m.dividas) },
-                  ]}
-                  parcial={{ mes: mesAtual, nota: 'hoje' }}
-                  oculto={oculto}
-                >
-                  <TabelaPorMes
-                    titulo="Composição do patrimônio no fim de cada mês"
-                    colunas={[{ nome: 'Patrimônio líquido' }, { nome: 'Contas' }, { nome: 'Investimentos' }, { nome: 'Cartões' }, { nome: 'Dívidas' }]}
-                    linhas={patrimonio.map((m) => ({ mes: m.mes, valores: [m.patrimonioLiquido, m.contas, m.investimentos, -m.cartoes, -m.dividas] }))}
-                    oculto={oculto}
-                    mesAtual={mesAtual}
-                    notaDoMesAtual="hoje"
-                  />
-                </GraficoDeLinha>
-              )}
-            </Secao>
+            {analises.length > 0 && (
+              // Aberto depois de usar a troca de regime (analises) e com o regime trocado, para a escolha feita
+              // ficar à vista; aberto também quando é tudo o que há. O valor não pode passar de aberto a
+              // fechado numa troca de regime: o React fecharia a seção com o foco dentro dela.
+              <details className={estilos.maisAnalises} open={filtros.analises || filtros.regime === 'caixa' || (!temFluxo && !temCategorias)}>
+                <summary>
+                  <span>
+                    <span className={estilos.tituloDasAnalises}>Mais análises</span>
+                    <span className={estilos.conteudoDasAnalises}>{capitalizar(analises.join(', ').replace(/, ([^,]*)$/, ' e $1'))}.</span>
+                  </span>
+                  <ChevronDown aria-hidden />
+                </summary>
+                <div className={estilos.secoes}>
+                  {temFluxo && regime}
 
-            <Secao titulo="Contas fixas, parcelas e gastos avulsos" rotuloId="relatorio-fixos" descricao="Despesas pagas em cada mês, pela data da compra.">
-              {fixos.every((m) => m.recorrentes === 0 && m.parceladas === 0 && m.avulsas === 0) ? (
-                <Vazio icone={Repeat} titulo="Nenhum gasto pago nesse período" />
-              ) : (
-                <GraficoDeColunas
-                  rotulo={`Contas fixas, parcelas e gastos avulsos por mês, de ${intervalo}`}
-                  meses={meses}
-                  // Do mais fixo ao mais avulso, do cinza mais forte ao mais fraco, na rampa ordinal.
-                  series={[
-                    { nome: 'Contas fixas e assinaturas', cor: 'var(--ordinal-1)', valores: fixos.map((m) => m.recorrentes) },
-                    { nome: 'Parcelas', cor: 'var(--ordinal-2)', valores: fixos.map((m) => m.parceladas) },
-                    { nome: 'Gastos avulsos', cor: 'var(--ordinal-3)', valores: fixos.map((m) => m.avulsas) },
-                  ]}
-                  empilhado
-                  parcial={ateHoje}
-                  oculto={oculto}
-                >
-                  <TabelaPorMes
-                    titulo="Contas fixas, parcelas e gastos avulsos por mês"
-                    colunas={[{ nome: 'Contas fixas e assinaturas' }, { nome: 'Parcelas' }, { nome: 'Gastos avulsos' }, { nome: 'Total' }]}
-                    linhas={fixos.map((m) => ({ mes: m.mes, valores: [m.recorrentes, m.parceladas, m.avulsas, m.recorrentes + m.parceladas + m.avulsas] }))}
-                    oculto={oculto}
-                    mesAtual={mesAtual}
-                  />
-                </GraficoDeColunas>
-              )}
-            </Secao>
+                  {temPatrimonio && (
+                    <Secao
+                      titulo="Patrimônio líquido no fim de cada mês"
+                      rotuloId="relatorio-patrimonio"
+                      descricao="A linha é o patrimônio líquido: contas e investimentos menos cartões e dívidas. No mês atual, a posição de hoje."
+                    >
+                      <GraficoDeColunas
+                        rotulo={`Patrimônio líquido no fim de cada mês, de ${intervalo}`}
+                        meses={patrimonio.map((m) => m.mes)}
+                        series={[
+                          // Mesma cor nas duas: o lado do zero diz qual é qual, e a legenda diz o lado.
+                          { nome: 'Contas e investimentos', legenda: 'Contas e investimentos, acima do zero', cor: 'var(--contexto)', valores: patrimonio.map((m) => m.contas + m.investimentos) },
+                          { nome: 'Cartões e dívidas', legenda: 'Cartões e dívidas, abaixo do zero', cor: 'var(--contexto)', valores: patrimonio.map((m) => -(m.cartoes + m.dividas)) },
+                        ]}
+                        resultado={{ nome: 'Líquido' }}
+                        linha={{ nome: 'Patrimônio líquido' }}
+                        parcial={{ mes: mesAtual, nota: 'hoje' }}
+                        oculto={oculto}
+                      >
+                        <TabelaPorMes
+                          titulo="Composição do patrimônio no fim de cada mês"
+                          colunas={[{ nome: 'Patrimônio líquido' }, { nome: 'Contas' }, { nome: 'Investimentos' }, { nome: 'Cartões' }, { nome: 'Dívidas' }]}
+                          linhas={patrimonio.map((m) => ({ mes: m.mes, valores: [m.patrimonioLiquido, m.contas, m.investimentos, -m.cartoes, -m.dividas] }))}
+                          oculto={oculto}
+                          mesAtual={mesAtual}
+                          notaDoMesAtual="hoje"
+                        />
+                      </GraficoDeColunas>
+                    </Secao>
+                  )}
 
-            <Secao titulo={`Renda comprometida em ${nomeDoMesAtual}`} rotuloId="relatorio-renda" descricao="Mês atual, qualquer que seja o período escolhido.">
-              {renda.proporcao === null ? (
-                <Vazio icone={Wallet} titulo={`Nenhuma receita em ${nomeDoMesAtual}`}>
-                  Sem receita no mês, não há como calcular quanto dela está comprometido.
-                </Vazio>
-              ) : (
-                <div className={estilos.renda}>
-                  <p className={estilos.percentual}>{formatarPercentual(renda.proporcao)}</p>
-                  <p className={estilos.legendaDoPercentual}>da renda do mês vai para contas fixas, parcelas e dívidas</p>
-                  <BarraDeProgresso tom="consumo" proporcao={renda.proporcao} rotulo={`Renda de ${nomeDoMesAtual} comprometida`} />
-                  {renda.proporcao > 1 && <Aviso tom="alerta">Os compromissos do mês passam da renda.</Aviso>}
-                  <p className={estilos.calculo}>
-                    Cálculo: <Valor centavos={renda.compromissos} oculto={oculto} /> de contas fixas, parcelas e dívidas do mês, pagas ou não, divididos por{' '}
-                    <Valor centavos={renda.receitas} oculto={oculto} /> de receitas do mês, recebidas ou a receber. Estornos dessas contas são descontados.
-                  </p>
+                  {temFixos && (
+                    <Secao titulo="Contas fixas, parcelas e outros gastos" rotuloId="relatorio-fixos" descricao="Despesas pagas em cada mês, pela data da compra.">
+                      <GraficoDeColunas
+                        rotulo={`Contas fixas, parcelas e outros gastos por mês, de ${intervalo}`}
+                        meses={meses}
+                        // Do mais fixo ao mais avulso, do cinza mais forte ao mais fraco, na rampa ordinal.
+                        series={[
+                          { nome: 'Contas fixas e assinaturas', cor: 'var(--ordinal-1)', valores: fixos.map((m) => m.recorrentes) },
+                          { nome: 'Parcelas', cor: 'var(--ordinal-2)', valores: fixos.map((m) => m.parceladas) },
+                          { nome: 'Outros gastos', cor: 'var(--ordinal-3)', valores: fixos.map((m) => m.avulsas) },
+                        ]}
+                        resultado={{ nome: 'Total' }}
+                        parcial={ateHoje}
+                        oculto={oculto}
+                      >
+                        <TabelaPorMes
+                          titulo="Contas fixas, parcelas e outros gastos por mês"
+                          colunas={[{ nome: 'Contas fixas e assinaturas' }, { nome: 'Parcelas' }, { nome: 'Outros gastos' }, { nome: 'Total' }]}
+                          linhas={fixos.map((m) => ({ mes: m.mes, valores: [m.recorrentes, m.parceladas, m.avulsas, m.recorrentes + m.parceladas + m.avulsas] }))}
+                          oculto={oculto}
+                          mesAtual={mesAtual}
+                        />
+                      </GraficoDeColunas>
+                    </Secao>
+                  )}
+
+                  {temRenda && (
+                    <Secao titulo={`Renda comprometida em ${nomeDoMesAtual}`} rotuloId="relatorio-renda" descricao="Mês atual, qualquer que seja o período escolhido.">
+                      <div className={estilos.renda}>
+                        <p className={estilos.percentual}>{formatarPercentual(renda.proporcao!)}</p>
+                        <p className={estilos.legendaDoPercentual}>da renda do mês vai para contas fixas, parcelas e dívidas</p>
+                        <BarraDeProgresso tom="consumo" proporcao={renda.proporcao!} rotulo={`Renda de ${nomeDoMesAtual} comprometida`} />
+                        {renda.proporcao! > 1 && <Aviso tom="alerta">Os compromissos do mês passam da renda.</Aviso>}
+                        <p className={estilos.calculo}>
+                          Cálculo: <Valor centavos={renda.compromissos} oculto={oculto} /> de contas fixas, parcelas e dívidas do mês, pagas ou não, divididos por{' '}
+                          <Valor centavos={renda.receitas} oculto={oculto} /> de receitas do mês, recebidas ou a receber. Estornos dessas contas são descontados.
+                        </p>
+                      </div>
+                    </Secao>
+                  )}
+
+                  {temFaturas && (
+                    <Secao
+                      titulo="Faturas por mês de vencimento"
+                      rotuloId="relatorio-faturas"
+                      descricao="Por cartão, incluindo cobranças agendadas que ainda não aconteceram."
+                    >
+                      <GraficoDeColunas
+                        rotulo={`Faturas de cartão por mês de vencimento, de ${intervalo}`}
+                        meses={meses}
+                        series={faturasDosCartoes}
+                        resultado={{ nome: 'Total' }}
+                        parcial={faturaAberta.length > 0 ? { mes: mesAtual, nota: 'fatura aberta', series: faturaAberta } : undefined}
+                        oculto={oculto}
+                      >
+                        <TabelaPorMes
+                          titulo="Faturas por mês de vencimento"
+                          colunas={[...cartoes.map((c) => ({ nome: c.nome })), { nome: 'Total' }]}
+                          linhas={faturas.map((m, i) => {
+                            const valores = faturasDosCartoes.map((s) => s.valores[i] ?? 0);
+                            return { mes: m.mes, valores: [...valores, somar(valores)], notas: abertaNoCartao(m).map((aberta) => (aberta ? 'aberta' : undefined)) };
+                          })}
+                          oculto={oculto}
+                          mesAtual={mesAtual}
+                          notaDoMesAtual={null}
+                        />
+                      </GraficoDeColunas>
+                    </Secao>
+                  )}
                 </div>
-              )}
-            </Secao>
-
-            <Secao titulo="Faturas por mês de vencimento" rotuloId="relatorio-faturas" descricao="Por cartão, incluindo cobranças previstas que ainda não foram feitas.">
-              {cartoes.length === 0 ? (
-                <Vazio icone={CreditCard} titulo="Nenhuma fatura com vencimento nesse período" />
-              ) : (
-                <GraficoDeColunas rotulo={`Faturas de cartão por mês de vencimento, de ${intervalo}`} meses={meses} series={faturasDosCartoes} empilhado oculto={oculto}>
-                  <TabelaPorMes
-                    titulo="Faturas por mês de vencimento"
-                    colunas={[...cartoes.map((c) => ({ nome: c.nome })), { nome: 'Total' }]}
-                    linhas={faturas.map((m, i) => {
-                      const valores = faturasDosCartoes.map((s) => s.valores[i] ?? 0);
-                      return { mes: m.mes, valores: [...valores, somar(valores)] };
-                    })}
-                    oculto={oculto}
-                    mesAtual={mesAtual}
-                    notaDoMesAtual={null}
-                  />
-                </GraficoDeColunas>
-              )}
-            </Secao>
+              </details>
+            )}
           </div>
         </ViewTransition>
       </div>

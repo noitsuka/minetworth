@@ -68,8 +68,8 @@ export async function registrarMovimentoDeMeta(
   // A trava impede que duas retiradas simultâneas passem juntas do acumulado.
   const [atual] = await tx.select({ situacao: meta.situacao }).from(meta).where(daMeta(metaId, usuarioId)).for('update');
   if (!atual) return naoEncontrado('essa meta');
-  if (atual.situacao !== 'ativa') throw new ErroDeNegocio('Reative a meta para registrar aportes e retiradas.');
-  if (movimento.data > hoje) throw new ErroDeNegocio('Aportes e retiradas não podem ter data futura.');
+  if (atual.situacao !== 'ativa') throw new ErroDeNegocio('Reative a meta para guardar ou retirar dinheiro.');
+  if (movimento.data > hoje) throw new ErroDeNegocio('Para guardar ou retirar, use a data de hoje ou uma data passada.');
   if (movimento.valor < 0) {
     const [guardado] = await tx
       .select({ total: sql<number>`coalesce(sum(${movimentoDeMeta.valor}), 0)`.mapWith(Number) })

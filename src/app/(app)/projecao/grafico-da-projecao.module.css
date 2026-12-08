@@ -1,14 +1,18 @@
-.virada {
-  stroke: var(--grade);
-  stroke-width: 1;
+/* Um mês sim e outro não: as faixas marcam os meses sem linhas cruzando o plano. */
+.zebra {
+  fill: var(--zebra);
 }
 
-/* Tudo aqui é futuro: 2 px, como o previsto do painel. */
 .linha {
   fill: none;
-  stroke-width: 2;
+  stroke-width: var(--grafico-traco);
   stroke-linejoin: round;
   stroke-linecap: round;
+}
+
+/* A linha que é o assunto: a projeção sozinha ou o cenário do simulador. */
+.linha[data-principal] {
+  stroke-width: var(--grafico-traco-principal);
 }
 
 .previsto {
@@ -16,23 +20,17 @@
 }
 
 .cenario {
-  stroke: var(--marca);
+  stroke: var(--texto);
 }
 
-/* Tracejado só quando divide o plano com o cenário: sozinho, tudo é previsto e o traço quebraria os degraus curtos. */
+/* Tracejado só quando divide o plano com o cenário: sozinha, a projeção é toda prevista, e o traço quebraria os degraus curtos. */
 .linha[data-tracejado] {
   stroke-dasharray: 4 3;
 }
 
-/* Área chapada sob a linha, clara como a do previsto no painel. */
-.areaPrevista {
-  fill: var(--previsto);
-  fill-opacity: 0.08;
-}
-
-.areaDoCenario {
-  fill: var(--marca);
-  fill-opacity: 0.1;
+/* O efeito das hipóteses: o espaço entre a projeção e o cenário, dia a dia. */
+.diferenca {
+  fill: color-mix(in oklab, var(--texto) 8%, transparent);
 }
 
 .fimDoMes,
@@ -63,99 +61,14 @@
   border-color: var(--alerta);
 }
 
-/* Preso ao plano em qualquer x: no "hoje" ele começa no ponto, no fim do horizonte termina nele; mais largo que o plano, quebra a linha. */
-.rotuloDoDestaque {
-  position: absolute;
-  left: var(--x);
-  top: calc(var(--y) + 9px);
-  translate: calc(var(--p) * -1%) 0;
-  width: max-content;
-  max-width: 100%;
-  padding: 2px var(--espaco-2);
-  border-radius: var(--raio-pequeno);
-  background: var(--superficie-elevada);
-  box-shadow: var(--sombra-media);
-  font-size: var(--tamanho-legenda);
-  font-weight: 650;
-}
-
-.rotuloDoDestaque[data-estreito='acima'] {
-  top: auto;
-  bottom: calc(100% - var(--y) + 9px);
-}
-
-.rotuloDoDestaque[data-estreito='nenhum'] {
-  display: none;
-}
-
-/* Com o gráfico a partir de 480 px, o plano tem ao menos PLANO_LARGO (400 px): vale o lugar calculado para ele. */
-@container (min-width: 480px) {
-  /* Com o atributo, para vencer as regras do celular acima (a container query não soma especificidade). */
-  .rotuloDoDestaque[data-largo] {
-    display: block;
-    top: calc(var(--y) + 9px);
-    bottom: auto;
-  }
-
-  .rotuloDoDestaque[data-largo='acima'] {
-    top: auto;
-    bottom: calc(100% - var(--y) + 9px);
-  }
-
-  .rotuloDoDestaque[data-largo='nenhum'] {
-    display: none;
-  }
-}
-
-/* Chave e valor no fim de cada linha do simulador, à direita do plano, sobre a linha que passar por baixo. */
-.rotuloFinal {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% - var(--y) + 6px);
-  display: flex;
-  align-items: center;
-  gap: var(--espaco-2);
-  padding: 2px var(--espaco-2);
-  border-radius: var(--raio-pequeno);
-  background: var(--superficie-elevada);
-  box-shadow: var(--sombra-media);
-  font-size: var(--tamanho-legenda);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.rotuloFinal[data-abaixo] {
-  top: calc(var(--y) + 6px);
-  bottom: auto;
-}
-
-/* Com o plano estreito, o mês a menos de 20% do "hoje" encostaria nele. */
-@container (width < 640px) {
-  .vizinhoDoHoje {
-    visibility: hidden;
-  }
-}
-
-/* No celular os dois valores cobririam metade das linhas: ficam a legenda logo acima, a leitura e a tabela. */
-@container (width < 480px) {
-  .rotuloFinal {
-    display: none;
-  }
-}
-
 @media (forced-colors: active) {
   .linha {
     stroke: CanvasText;
   }
 
-  .areaPrevista,
-  .areaDoCenario {
-    display: none;
-  }
-
-  .virada {
-    stroke: GrayText;
+  .zebra,
+  .diferenca {
+    fill: none;
   }
 
   .fimDoMes,
@@ -166,8 +79,9 @@
     box-shadow: 0 0 0 2px Canvas;
   }
 
-  .rotuloDoDestaque,
-  .rotuloFinal {
-    border: 1px solid CanvasText;
+  /* Duas classes, como a regra do alerta fora daqui, para ganhar dela. */
+  .fimDoMes.negativo,
+  .destaque.negativo {
+    border-color: CanvasText;
   }
 }

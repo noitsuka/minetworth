@@ -8,6 +8,7 @@ import { ROTULOS_DOS_TIPOS } from '@/dominio/contas';
 import { ehMesValido, fimDoMes, formatarDataCurta, formatarMes, mesDaData, primeiroDiaDoMes } from '@/dominio/datas';
 import { type LancamentoDetalhado, listarLancamentos } from '@/servidor/casos-de-uso/lancamentos';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
+import { situacaoDoLancamento } from '../../lancamentos/situacao';
 import { ArquivarOuExcluir } from '../arquivar-ou-excluir';
 import { contasDoUsuario, tituloDaConta } from '../contas-do-usuario';
 import estilos from '../contas.module.css';
@@ -87,7 +88,7 @@ export default async function PaginaDaConta({
           <p className={`${estilos.numero} ${conta.saldo < 0 ? estilos.negativo : ''}`}>
             <Valor centavos={conta.saldo} oculto={oculto} destaque />
           </p>
-          <p className={estilos.explicacao}>Soma do que entrou e saiu até hoje. Lançamentos pendentes e com data futura ficam de fora.</p>
+          <p className={estilos.explicacao}>Soma do que entrou e saiu até hoje. O que ainda está a pagar ou a receber fica de fora.</p>
           {/* Ocultar valores só revalida a página: a chave remonta o campo, que guarda o valor inicial. */}
           {!conta.arquivada && <AjustarSaldo key={oculto ? 'oculto' : String(conta.saldo)} id={conta.id} saldo={oculto ? null : conta.saldo} />}
         </Secao>
@@ -102,21 +103,24 @@ export default async function PaginaDaConta({
             />
           ) : (
             <Lista rotulo={`Lançamentos de ${formatarMes(mes)}`}>
-              {lancamentos.map((l) => (
-                <Linha
-                  key={l.id}
-                  href={`/lancamentos/${l.id}?voltar=${voltar}`}
-                  inicio={<PontoDeCor cor={l.categoria?.cor ?? 'ardosia'} />}
-                  titulo={l.descricao}
-                  detalhes={detalhesDoLancamento(l, hoje).join(' · ')}
-                  valor={
-                    <>
-                      <Valor centavos={l.valor} sinal="sempre" colorir oculto={oculto} className={l.efetivado ? undefined : estilos.previsto} />
-                      {!l.efetivado && <Etiqueta tom={l.data < hoje ? 'alerta' : 'previsto'}>{l.data < hoje ? 'Atrasado' : 'Pendente'}</Etiqueta>}
-                    </>
-                  }
-                />
-              ))}
+              {lancamentos.map((l) => {
+                const situacao = situacaoDoLancamento(l, hoje);
+                return (
+                  <Linha
+                    key={l.id}
+                    href={`/lancamentos/${l.id}?voltar=${voltar}`}
+                    inicio={<PontoDeCor cor={l.categoria?.cor ?? 'ardosia'} />}
+                    titulo={l.descricao}
+                    detalhes={detalhesDoLancamento(l, hoje).join(' · ')}
+                    valor={
+                      <>
+                        <Valor centavos={l.valor} sinal="sempre" colorir oculto={oculto} className={l.efetivado ? undefined : estilos.previsto} />
+                        {situacao && <Etiqueta tom={situacao.tom}>{situacao.rotulo}</Etiqueta>}
+                      </>
+                    }
+                  />
+                );
+              })}
             </Lista>
           )}
         </Secao>

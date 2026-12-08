@@ -1,9 +1,10 @@
-import { Check, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { CabecalhoDaPagina, Etiqueta, Secao } from '@/componentes/basicos';
 import estilosDosCampos from '@/componentes/campos.module.css';
 import { Linha, Lista } from '@/componentes/lista';
+import { PilulasDoTema } from '@/componentes/tema';
 import { formatarData } from '@/dominio/datas';
 import { obterContexto, obterSessao } from '@/servidor/sessao';
 import { listarSessoes } from '@/servidor/sessoes-abertas';
@@ -22,12 +23,6 @@ import {
 
 export const metadata: Metadata = { title: 'Configurações' };
 
-const TEMAS = [
-  { valor: 'sistema', rotulo: 'Igual ao sistema' },
-  { valor: 'claro', rotulo: 'Claro' },
-  { valor: 'escuro', rotulo: 'Escuro' },
-] as const;
-
 function quando(instante: Date, fuso: string, hoje: string): string {
   const data = new Intl.DateTimeFormat('en-CA', { timeZone: fuso, year: 'numeric', month: '2-digit', day: '2-digit' }).format(instante);
   const hora = new Intl.DateTimeFormat('pt-BR', { timeZone: fuso, hour: '2-digit', minute: '2-digit' }).format(instante);
@@ -35,17 +30,47 @@ function quando(instante: Date, fuso: string, hoje: string): string {
   return `${dia} às ${hora}`;
 }
 
+// A deste aparelho e as 5 mais recentes; com muitas abertas, o resto fica num details em vez de ocupar a tela.
+const SESSOES_A_VISTA = 6;
+
 // O Better Auth guarda o IPv6 cortado no prefixo da rede e completado com zeros: não identifica o aparelho.
 const ehIpv4 = (ip: string | null): ip is string => Boolean(ip && /^\d{1,3}(\.\d{1,3}){3}$/.test(ip));
 
 export default async function PaginaDeConfiguracoes() {
   const contexto = await obterContexto();
   const sessao = await obterSessao();
-  // A sessão deste aparelho no topo: com várias abertas, ela ficava perdida no meio da lista.
+  // A sessão deste aparelho no topo, depois as mais recentes: com várias abertas, ela ficava perdida no meio da lista.
   const sessoes = (await listarSessoes(contexto.usuarioId)).sort((a, b) => Number(b.id === sessao?.session.id) - Number(a.id === sessao?.session.id));
-  // `||`: logo depois de escolher "Igual ao sistema", o cookie apagado volta nesta resposta com valor vazio.
-  const tema = (await cookies()).get('tema')?.value || 'sistema';
+  const cookieDoTema = (await cookies()).get('tema')?.value;
+  const tema = cookieDoTema === 'claro' || cookieDoTema === 'escuro' ? cookieDoTema : 'sistema';
   const doisFatoresAtivo = Boolean((sessao?.user as { twoFactorEnabled?: boolean } | undefined)?.twoFactorEnabled);
+
+  const linhaDaSessao = (s: (typeof sessoes)[number]) => {
+    const dispositivo = descreverDispositivo(s.navegador);
+    const entrada = quando(s.criadaEm, contexto.fuso, contexto.hoje);
+    return (
+      <Linha
+        key={s.id}
+        titulo={
+          <>
+            {dispositivo} {s.id === sessao?.session.id && <Etiqueta tom="marca">Esta sessão</Etiqueta>}
+          </>
+        }
+        detalhes={`Entrou em ${entrada}${ehIpv4(s.ip) ? `, IP ${s.ip}` : ''}`}
+        acoes={
+          s.id !== sessao?.session.id && (
+            <EncerrarSessao id={s.id}>
+              Encerrar
+              <span className="so-leitor">
+                {' '}
+                a sessão {dispositivo} de {entrada}
+              </span>
+            </EncerrarSessao>
+          )
+        }
+      />
+    );
+  };
 
   return (
     <>
@@ -57,19 +82,12 @@ export default async function PaginaDeConfiguracoes() {
 
         <Secao titulo="Aparência e região" rotuloId="preferencias">
           <div className={estilos.formulario}>
-            {/* Pílulas como as do período: a escolha vale na hora, pelo formulário, também sem JavaScript. */}
+            {/* Pílulas como as do período: a escolha vale no toque e o formulário grava. Sem JavaScript, hoje o loading.tsx da rota nem revela a página. */}
             <form action={escolherTema} className={estilosDosCampos.campo}>
               <span id="rotulo-do-tema" className={estilosDosCampos.rotulo}>
                 Tema
               </span>
-              <div className={estilos.temas} role="group" aria-labelledby="rotulo-do-tema">
-                {TEMAS.map((t) => (
-                  <button key={t.valor} type="submit" name="tema" value={t.valor} aria-pressed={tema === t.valor}>
-                    {tema === t.valor && <Check aria-hidden />}
-                    {t.rotulo}
-                  </button>
-                ))}
-              </div>
+              <PilulasDoTema tema={tema} className={estilos.temas} />
             </form>
             <hr className={estilos.separador} />
             <FormularioDePreferencias moeda={contexto.moeda} fuso={contexto.fuso} />
@@ -94,7 +112,7 @@ export default async function PaginaDeConfiguracoes() {
         </Secao>
 
         <Secao titulo="Segurança" rotuloId="seguranca">
-          <div className={estilos.formulario} id="seguranca">
+          <div className={estilos.formulario}>
             <FormularioDeSenha />
             <hr className={estilos.separador} />
             <div className={estilos.linha}>
@@ -112,34 +130,17 @@ export default async function PaginaDeConfiguracoes() {
               </p>
               {sessoes.length > 1 && <EncerrarSessao>Encerrar as outras</EncerrarSessao>}
             </div>
-            <Lista rotulo="Sessões abertas">
-              {sessoes.map((s) => {
-                const dispositivo = descreverDispositivo(s.navegador);
-                const entrada = quando(s.criadaEm, contexto.fuso, contexto.hoje);
-                return (
-                  <Linha
-                    key={s.id}
-                    titulo={
-                      <>
-                        {dispositivo} {s.id === sessao?.session.id && <Etiqueta tom="marca">Esta sessão</Etiqueta>}
-                      </>
-                    }
-                    detalhes={`Entrou em ${entrada}${ehIpv4(s.ip) ? `, IP ${s.ip}` : ''}`}
-                    acoes={
-                      s.id !== sessao?.session.id && (
-                        <EncerrarSessao id={s.id}>
-                          Encerrar
-                          <span className="so-leitor">
-                            {' '}
-                            a sessão {dispositivo} de {entrada}
-                          </span>
-                        </EncerrarSessao>
-                      )
-                    }
-                  />
-                );
-              })}
-            </Lista>
+            <Lista rotulo="Sessões abertas">{sessoes.slice(0, SESSOES_A_VISTA).map(linhaDaSessao)}</Lista>
+            {sessoes.length > SESSOES_A_VISTA && (
+              <details className={estilos.sessoes}>
+                <summary>
+                  <span className={estilos.verTodas}>Ver todas ({sessoes.length})</span>
+                  <span className={estilos.verMenos}>Ver menos</span>
+                  <ChevronDown aria-hidden />
+                </summary>
+                <Lista rotulo="Outras sessões abertas">{sessoes.slice(SESSOES_A_VISTA).map(linhaDaSessao)}</Lista>
+              </details>
+            )}
           </div>
         </Secao>
 

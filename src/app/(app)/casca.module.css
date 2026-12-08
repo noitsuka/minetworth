@@ -103,10 +103,22 @@
   transition: color var(--duracao-curta) var(--curva);
 }
 
-.item:hover {
+/* O seletor com .acoesDaFolha vence o `background: none` dos botões da folha, que vem depois. */
+@media (hover: hover) {
+  .item:hover,
+  .acoesDaFolha .item:hover {
+    background: var(--superficie-sutil);
+    color: var(--texto);
+    text-decoration: none;
+  }
+}
+
+/* "Ocultar valores" e "Sair", na folha do celular, esperam o servidor: o fundo responde ao dedo antes. */
+.item:active,
+.acoesDaFolha .item:active {
   background: var(--superficie-sutil);
   color: var(--texto);
-  text-decoration: none;
+  transition-duration: 0s;
 }
 
 /* O ícone do item é o do link; o invólucro só carrega o data-pendente. */
@@ -167,6 +179,12 @@
   margin-left: calc(var(--espaco-3) * -1);
 }
 
+/* A pilha do pendente guarda "Saindo…", mais largo que "Sair": alinhado ao início, o ícone fica na vertical
+   do "Ocultar valores", e não no meio da célula larga. Duas classes para vencer `.botao .pilha > span`. */
+.usuario .acoesDoUsuario button > span > span {
+  justify-content: flex-start;
+}
+
 .usuario strong {
   display: block;
   overflow: hidden;
@@ -174,7 +192,8 @@
   white-space: nowrap;
 }
 
-.usuario span {
+/* Só o e-mail, no bloco do nome: um seletor largo pegava também os spans de dentro dos botões. */
+.usuario > div:first-child > span {
   display: block;
   color: var(--texto-terciario);
   overflow: hidden;
@@ -206,7 +225,6 @@
   font-size: var(--tamanho-legenda);
   font-weight: 650;
   text-decoration: none;
-  -webkit-tap-highlight-color: transparent;
   transition: color var(--duracao-curta) var(--curva);
 }
 
@@ -263,12 +281,90 @@
 }
 
 .acoesDaFolha .item {
+  position: relative;
   width: 100%;
   border: 0;
   background: none;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+}
+
+/* Enquanto o servidor responde (ItemQueEnvia), o anel toma o lugar do ícone depois de --atraso-pendente.
+   No fim da linha, como no menu do diálogo, ele quebraria "Ocultar valores" em duas linhas a 390 px. */
+.acoesDaFolha .item[aria-busy='true'] {
+  cursor: progress;
+}
+
+.acoesDaFolha .item[aria-busy='true']::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  /* Centrado no ícone, que tem 1,25em. */
+  inset-inline-start: calc(var(--espaco-3) + 0.125em);
+  width: 1em;
+  height: 1em;
+  margin-block: auto;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  opacity: 0;
+  animation: anel-aparece var(--duracao-curta) var(--curva) var(--atraso-pendente) forwards;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .acoesDaFolha .item[aria-busy='true']::after {
+    animation:
+      anel-aparece var(--duracao-curta) var(--curva) var(--atraso-pendente) forwards,
+      anel-gira var(--duracao-laco) linear infinite;
+  }
+
+  .acoesDaFolha .item[aria-busy='true'] :global(.lucide) {
+    animation: icone-some var(--duracao-curta) var(--curva) var(--atraso-pendente) forwards;
+  }
+}
+
+/* Parado, o anel aberto parece quebrado: com movimento reduzido o item esmaece. */
+@media (prefers-reduced-motion: reduce) {
+  .acoesDaFolha .item[aria-busy='true']::after {
+    content: none;
+  }
+
+  .acoesDaFolha .item[aria-busy='true'] {
+    animation: item-esmaece var(--duracao-curta) var(--curva) var(--atraso-pendente) forwards;
+  }
+}
+
+@media (forced-colors: active) {
+  .acoesDaFolha .item[aria-busy='true']::after {
+    forced-color-adjust: none;
+    border-color: ButtonText;
+    border-inline-end-color: transparent;
+  }
+}
+
+@keyframes anel-aparece {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes anel-gira {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@keyframes item-esmaece {
+  to {
+    opacity: 0.45;
+  }
+}
+
+@keyframes icone-some {
+  to {
+    opacity: 0;
+  }
 }
 
 .lancar {
@@ -284,8 +380,10 @@
   transition: transform var(--duracao-rapida) var(--curva);
 }
 
+/* Com movimento reduzido a escala some; o fundo mais escuro continua respondendo ao polegar. */
 .lancar:active {
   transform: scale(var(--escala-pressao-forte));
+  background: var(--marca-forte);
 }
 
 .lancar :global(.lucide) {
@@ -382,6 +480,18 @@
   border-radius: var(--raio-pequeno);
   background: none;
   color: var(--texto-secundario);
+}
+
+@media (hover: hover) {
+  .fechar:hover {
+    background: var(--superficie-sutil);
+    color: var(--texto);
+  }
+}
+
+.fechar:active {
+  background: var(--superficie-sutil);
+  color: var(--texto);
 }
 
 /* Cores forçadas apagam o fundo verde-claro: o item atual (e o tocado) vira seleção do sistema. */

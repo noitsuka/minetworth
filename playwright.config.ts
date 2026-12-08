@@ -44,6 +44,8 @@ export default defineConfig({
         BETTER_AUTH_SECRET: SEGREDO,
         VERIFICAR_SENHA_VAZADA: 'nao',
         EMAIL_EM_ARQUIVO_SO_PARA_TESTES: 'sim',
+        // O next start lê o .env.local; vazia, a chave dele não vale (o @next/env não sobrescreve) e nenhum e-mail sai.
+        RESEND_API_KEY: '',
         NEXT_TELEMETRY_DISABLED: '1',
       },
     },

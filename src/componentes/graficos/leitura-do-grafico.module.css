@@ -158,11 +158,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Movimento reduzido: o cursor e a caixa pulam para o ponto lido, sem deslizar; a caixa ainda aparece por opacidade. */
 @media (prefers-reduced-motion: reduce) {
   .cursor,
   .marcador,
   .caixa {
-    transition: none;
+    transition: opacity var(--duracao-curta) var(--curva);
   }
 }
 

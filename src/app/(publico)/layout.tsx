@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Marca } from '@/componentes/marca';
+import { FeitoPor } from '../autor';
 import estilos from './privacidade/leitura.module.css';
 
 export default function LayoutPublico({ children }: { children: React.ReactNode }) {
@@ -13,12 +14,17 @@ export default function LayoutPublico({ children }: { children: React.ReactNode 
       <main className={estilos.coluna}>{children}</main>
       {/* O documento termina com uma saída: o outro documento e as telas de acesso. */}
       <footer className={estilos.rodape}>
-        <nav className={estilos.coluna} aria-label="Outras páginas">
-          <Link href="/termos">Termos de uso</Link>
-          <Link href="/privacidade">Política de privacidade</Link>
-          <Link href="/entrar">Entrar</Link>
-          <Link href="/criar-conta">Criar conta</Link>
-        </nav>
+        <div className={estilos.coluna}>
+          <nav aria-label="Outras páginas">
+            <Link href="/termos">Termos de uso</Link>
+            <Link href="/privacidade">Política de privacidade</Link>
+            <Link href="/entrar">Entrar</Link>
+            <Link href="/criar-conta">Criar conta</Link>
+          </nav>
+          <p>
+            <FeitoPor />
+          </p>
+        </div>
       </footer>
     </>
   );

@@ -15,6 +15,8 @@ interface PropsDoValor {
    * e o símbolo da moeda menor, em texto secundário. Listas e colunas continuam tabulares.
    */
   destaque?: boolean;
+  /** Algarismos proporcionais num número solto, que não forma coluna com outros (o recebido e o gasto do painel). */
+  proporcional?: boolean;
   className?: string;
 }
 
@@ -30,8 +32,8 @@ export function textoDoValor(centavos: number, moeda: Moeda = 'BRL', sinal: Prop
   return `${prefixoDoSinal(centavos, sinal)}${formatarValor(Math.abs(centavos), moeda)}`;
 }
 
-export function Valor({ centavos, moeda = 'BRL', sinal = 'auto', colorir = false, oculto = false, destaque = false, className }: PropsDoValor) {
-  const classes = [estilos.valor, 'valor', destaque && estilos.destaque, colorir && centavos > 0 && estilos.entrada, className]
+export function Valor({ centavos, moeda = 'BRL', sinal = 'auto', colorir = false, oculto = false, destaque = false, proporcional = false, className }: PropsDoValor) {
+  const classes = [estilos.valor, 'valor', (destaque || proporcional) && estilos.proporcional, colorir && centavos > 0 && estilos.entrada, className]
     .filter(Boolean)
     .join(' ');
   // O sinal continua com o valor oculto: só a cor não pode distinguir entrada de saída.

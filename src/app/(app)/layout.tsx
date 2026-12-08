@@ -1,8 +1,9 @@
 import { Eye, EyeOff, LogOut, Plus } from 'lucide-react';
 import { redirect } from 'next/navigation';
-import { Botao, LinkDeBotao } from '@/componentes/botao';
+import { LinkDeBotao } from '@/componentes/botao';
 import { Marca } from '@/componentes/marca';
-import { IconeDoLink } from '@/componentes/pendente';
+import { BotaoDeEnvio, IconeDoLink } from '@/componentes/pendente';
+import { OuvinteDoTema } from '@/componentes/tema';
 import { TransicaoDaPagina } from '@/componentes/transicao/transicao-da-pagina';
 import { obterContexto } from '@/servidor/sessao';
 import { alternarValoresOcultos, sair } from './acoes-da-sessao';
@@ -39,16 +40,16 @@ export default async function LayoutDaAreaLogada({ children }: { children: React
           {/* A preferência vale para o app inteiro; daqui ela fica a um clique em qualquer tela. */}
           <div className={estilos.acoesDoUsuario}>
             <form action={alternarValoresOcultos}>
-              <Botao type="submit" variante="fantasma" pequeno>
+              <BotaoDeEnvio variante="fantasma" pequeno rotuloPendente={contexto.ocultarValores ? 'Mostrando…' : 'Ocultando…'}>
                 {contexto.ocultarValores ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
                 {contexto.ocultarValores ? 'Mostrar valores' : 'Ocultar valores'}
-              </Botao>
+              </BotaoDeEnvio>
             </form>
             <form action={sair}>
-              <Botao type="submit" variante="fantasma" pequeno>
+              <BotaoDeEnvio variante="fantasma" pequeno rotuloPendente="Saindo…">
                 <LogOut aria-hidden />
                 Sair
-              </Botao>
+              </BotaoDeEnvio>
             </form>
           </div>
         </div>
@@ -58,6 +59,7 @@ export default async function LayoutDaAreaLogada({ children }: { children: React
       </main>
       <NavegacaoInferior oculto={contexto.ocultarValores} />
       <AvisoDaAcao />
+      <OuvinteDoTema />
     </div>
   );
 }

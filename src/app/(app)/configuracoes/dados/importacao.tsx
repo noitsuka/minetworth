@@ -16,6 +16,7 @@ import { type MapeamentoDoCsv, lerCsv, mapearCsv } from '@/dominio/importacao/cs
 import { lerOfx } from '@/dominio/importacao/ofx';
 import type { TransacaoNaPrevia } from '@/servidor/casos-de-uso/dados';
 import { type Resposta, desfazer, importar, prepararPrevia } from './acoes';
+import { plural } from '../../texto';
 import estilos from './dados.module.css';
 
 export interface ContaDaImportacao {
@@ -43,8 +44,6 @@ interface Unidade {
 }
 const POR_TRANSACAO: Unidade = { nome: 'Transação', plural: 'transações' };
 const POR_LINHA: Unidade = { nome: 'Linha', plural: 'linhas' };
-
-const quantos = (n: number, um: string, varios: string) => `${n.toLocaleString('pt-BR')} ${n === 1 ? um : varios}`;
 
 /** Falha de rede ou do próprio Next (corpo grande demais, por exemplo) chega como exceção, não como resposta. */
 async function enviar<T>(chamada: () => Promise<Resposta<T>>): Promise<Resposta<T>> {
@@ -263,12 +262,12 @@ export function Importacao({
           {tituloDaEtapa('Importação concluída')}
           <Aviso tom="sucesso">
             {etapa.importadas > 0
-              ? `${quantos(etapa.importadas, 'lançamento entrou', 'lançamentos entraram')} em ${conta?.nome ?? 'sua conta'}.`
+              ? `${plural(etapa.importadas, 'lançamento entrou', 'lançamentos entraram')} em ${conta?.nome ?? 'sua conta'}.`
               : 'Nenhum lançamento novo entrou.'}
             {etapa.efetivadas > 0 &&
-              ` ${quantos(etapa.efetivadas, 'lançamento previsto passou', 'lançamentos previstos passaram')} a contar no saldo.`}
+              ` ${plural(etapa.efetivadas, 'lançamento a pagar ou a receber passou', 'lançamentos a pagar ou a receber passaram')} a contar no saldo.`}
             {etapa.ignoradas > 0 &&
-              ` ${quantos(etapa.ignoradas, 'transação já estava', 'transações já estavam')} na conta e ${etapa.ignoradas === 1 ? 'ficou' : 'ficaram'} de fora.`}
+              ` ${plural(etapa.ignoradas, 'transação já estava', 'transações já estavam')} na conta e ${etapa.ignoradas === 1 ? 'ficou' : 'ficaram'} de fora.`}
           </Aviso>
           {pendente && (
             <p role="status" className={estilos.nota}>
@@ -292,7 +291,7 @@ export function Importacao({
                 }
                 botaoPequeno={false}
                 titulo="Desfazer esta importação?"
-                descricao={`${quantos(etapa.importadas, 'lançamento sai', 'lançamentos saem')} de ${conta?.nome ?? 'sua conta'}, com os estornos ligados a eles. O que você editou neles depois da importação também sai.${etapa.efetivadas > 0 ? ' Os lançamentos previstos que ela confirmou continuam confirmados.' : ''}`}
+                descricao={`${plural(etapa.importadas, 'lançamento sai', 'lançamentos saem')} de ${conta?.nome ?? 'sua conta'}, com os estornos ligados a eles. O que você editou neles depois da importação também sai.${etapa.efetivadas > 0 ? ' Os pagamentos e recebimentos que ela confirmou continuam confirmados.' : ''}`}
               >
                 {(fechar) => (
                   <form
@@ -464,8 +463,8 @@ function Colunas({
       )}
 
       <p role="status" className={estilos.contagem}>
-        {quantos(leitura.transacoes.length, 'transação reconhecida', 'transações reconhecidas')}
-        {leitura.erros.length > 0 && `; ${quantos(leitura.erros.length, 'linha não pôde ser lida', 'linhas não puderam ser lidas')}`}.
+        {plural(leitura.transacoes.length, 'transação reconhecida', 'transações reconhecidas')}
+        {leitura.erros.length > 0 && `; ${plural(leitura.erros.length, 'linha não pôde ser lida', 'linhas não puderam ser lidas')}`}.
       </p>
       <ListaDeErros erros={leitura.erros} unidade={POR_LINHA.nome} />
 
@@ -487,7 +486,7 @@ function Colunas({
 }
 
 const MOTIVOS: Record<Exclude<TransacaoNaPrevia['situacao'], 'nova'>, { etiqueta: string; texto: string; tom: 'marca' | 'previsto' | 'atencao' }> = {
-  prevista: { etiqueta: 'Previsto', texto: 'Confirma um lançamento pendente desta conta, que passa a contar no saldo.', tom: 'marca' },
+  prevista: { etiqueta: 'Confirma um lançamento', texto: 'Ele estava a pagar ou a receber nesta conta e passa a contar no saldo.', tom: 'marca' },
   duplicada: { etiqueta: 'Já está na conta', texto: 'Igual a um lançamento que já existe nesta conta.', tom: 'previsto' },
   credito_no_cartao: { etiqueta: 'Fica de fora', texto: 'Crédito no cartão: pagamento de fatura ou estorno.', tom: 'atencao' },
 };
@@ -559,15 +558,15 @@ function Previa({
     >
       {titulo}
       <p className={estilos.contagem}>
-        {quantos(previa.length, 'transação', 'transações')} para {conta?.nome ?? 'a conta escolhida'}: {quantos(novas, 'nova', 'novas')}
-        {previstas > 0 && `, ${quantos(previstas, 'confirma', 'confirmam')} ${previstas === 1 ? 'um lançamento previsto' : 'lançamentos previstos'}`}
-        {duplicadas > 0 && `, ${quantos(duplicadas, 'já está', 'já estão')} na conta`}
-        {creditos > 0 && `, ${quantos(creditos, 'crédito', 'créditos')} no cartão`}.
+        {plural(previa.length, 'transação', 'transações')} para {conta?.nome ?? 'a conta escolhida'}: {plural(novas, 'nova', 'novas')}
+        {previstas > 0 && `, ${plural(previstas, 'confirma', 'confirmam')} ${previstas === 1 ? 'um lançamento a pagar ou a receber' : 'lançamentos a pagar ou a receber'}`}
+        {duplicadas > 0 && `, ${plural(duplicadas, 'já está', 'já estão')} na conta`}
+        {creditos > 0 && `, ${plural(creditos, 'crédito', 'créditos')} no cartão`}.
       </p>
       {erros.length > 0 && (
         <Aviso
           tom="atencao"
-          titulo={quantos(erros.length, `${unidade.nome.toLowerCase()} do arquivo não pôde ser lida`, `${unidade.plural} do arquivo não puderam ser lidas`)}
+          titulo={plural(erros.length, `${unidade.nome.toLowerCase()} do arquivo não pôde ser lida`, `${unidade.plural} do arquivo não puderam ser lidas`)}
         >
           <ListaDeErros erros={erros} unidade={unidade.nome} />
         </Aviso>
@@ -602,7 +601,7 @@ function Previa({
           </Botao>
           {selecionaveis.length > 0 && (
             <Botao type="submit" disabled={selecionadas.length === 0} pendente={pendente} rotuloPendente="Importando…">
-              Importar {quantos(selecionadas.length, 'lançamento', 'lançamentos')}
+              Importar {plural(selecionadas.length, 'lançamento', 'lançamentos')}
             </Botao>
           )}
         </div>

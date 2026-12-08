@@ -1,15 +1,20 @@
-import { Plus, Repeat } from 'lucide-react';
+import { ListPlus, Plus, Repeat, Wallet } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { BarraDeProgresso, CabecalhoDaPagina, EscolhaPorLink, Etiqueta, PontoDeCor, Secao, Vazio } from '@/componentes/basicos';
 import { LinkDeBotao } from '@/componentes/botao';
 import { Linha, Lista, TabelaDeValores } from '@/componentes/lista';
 import { Valor } from '@/componentes/valor';
+import { ehContaDoDiaADia } from '@/dominio/contas';
 import { formatarDataCurta } from '@/dominio/datas';
 import { formatarPercentual } from '@/dominio/dinheiro';
 import { FREQUENCIAS } from '@/dominio/recorrencia';
+import { listarContas } from '@/servidor/casos-de-uso/contas';
 import { listarRecorrencias, type ResumoDaRecorrencia } from '@/servidor/casos-de-uso/recorrencias';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
+import { GradeDeContasFixas } from '../../boas-vindas/passos';
+import { GRADE_DO_APP } from '../../boas-vindas/sugestoes';
+import { adicionarVarias } from './acoes';
 import estilos from './contas-fixas.module.css';
 import { ehAproximada, resumirContasFixas, SITUACOES, situacaoEfetiva } from './regras';
 
@@ -24,7 +29,7 @@ const FILTROS = [
 
 type Filtro = (typeof FILTROS)[number]['valor'];
 
-/** O que cada série mostra na tabela (desktop) e na lista (celular), escrito uma vez. */
+/** O que cada conta fixa mostra na tabela (desktop) e na lista (celular), escrito uma vez. */
 function partesDaSerie(s: ResumoDaRecorrencia, hoje: string, oculto: boolean) {
   const situacao = situacaoEfetiva(s, hoje);
   const receita = s.tipo === 'receita';
@@ -143,10 +148,13 @@ export default async function PaginaDeContasFixas({ searchParams }: { searchPara
   const { hoje, ocultarValores: oculto } = await obterContexto();
   const pedido = (await searchParams).situacao;
   const filtro: Filtro = FILTROS.find((f) => f.valor === pedido)?.valor ?? 'todas';
-  const series = await noEscopoDoUsuario(listarRecorrencias);
+  const { series, contas } = await noEscopoDoUsuario(async (escopo) => ({
+    series: await listarRecorrencias(escopo),
+    contas: (await listarContas(escopo)).filter((c) => ehContaDoDiaADia(c.tipo)).map(({ id, nome }) => ({ id, nome })),
+  }));
 
   const nova = (
-    <LinkDeBotao href="/contas-fixas/nova">
+    <LinkDeBotao href="/contas-fixas/nova" variante={series.length > 0 ? 'primario' : 'secundario'}>
       <Plus aria-hidden />
       Nova conta fixa
     </LinkDeBotao>
@@ -155,7 +163,17 @@ export default async function PaginaDeContasFixas({ searchParams }: { searchPara
     <CabecalhoDaPagina
       titulo="Contas fixas"
       descricao="O que se repete, como aluguel, contas da casa, assinaturas e salário, entra sozinho na projeção do saldo."
-      acoes={series.length > 0 && nova}
+      acoes={
+        <>
+          {series.length > 0 && contas.length > 0 && (
+            <LinkDeBotao href="/contas-fixas/varias" variante="secundario">
+              <ListPlus aria-hidden />
+              Adicionar várias
+            </LinkDeBotao>
+          )}
+          {nova}
+        </>
+      }
     />
   );
 
@@ -163,10 +181,19 @@ export default async function PaginaDeContasFixas({ searchParams }: { searchPara
     return (
       <>
         {cabecalho}
-        <Secao>
-          <Vazio icone={Repeat} titulo="Nenhuma conta fixa ainda" nivel={2} acao={nova}>
-            Cada uma aparece no painel antes de vencer, sem lançar de novo todo mês.
-          </Vazio>
+        <Secao
+          titulo="Comece pelas mais comuns"
+          rotuloId="mais-comuns"
+          descricao="Valor e dia de cada uma. As outras, como escola ou academia, entram por Nova conta fixa."
+          className={estilos.larguraDoFormulario}
+        >
+          {contas.length === 0 ? (
+            <Vazio icone={Wallet} titulo="Cadastre uma conta primeiro" link={{ href: '/contas/nova', rotulo: 'Nova conta' }}>
+              Estas contas fixas saem de uma conta do dia a dia, como a corrente. Para uma paga no cartão, use Nova conta fixa.
+            </Vazio>
+          ) : (
+            <GradeDeContasFixas contas={contas} itens={GRADE_DO_APP} acao={adicionarVarias} rotulo="Adicionar contas fixas" noApp />
+          )}
         </Secao>
       </>
     );
@@ -208,7 +235,7 @@ export default async function PaginaDeContasFixas({ searchParams }: { searchPara
                 <BarraDeProgresso
                   tom="consumo"
                   proporcao={resumo.proporcao}
-                  rotulo="Parte das receitas fixas tomada pelas despesas fixas"
+                  rotulo="Quanto das receitas fixas vai para as despesas fixas"
                   texto={`${formatarPercentual(resumo.proporcao)} das receitas fixas`}
                 />
                 <p className={estilos.detalhe}>
@@ -227,23 +254,26 @@ export default async function PaginaDeContasFixas({ searchParams }: { searchPara
             )}
           </div>
         </div>
-        {resumo.temAproximadas && <p className={estilos.nota}>As semanais e as a cada 15 dias entram pela média de um ano de 365 dias.</p>}
+        {resumo.temAproximadas && <p className={estilos.nota}>Contas semanais e de 15 em 15 dias entram pela média do ano.</p>}
       </Secao>
 
-      <EscolhaPorLink
-        rotulo="Filtrar por situação"
-        // Escolha sem nenhuma conta fixa não filtra nada: só fica a que está escolhida.
-        opcoes={FILTROS.filter((f) => f.valor === 'todas' || f.valor === filtro || naSituacao(f.valor).length > 0).map((f) => ({
-          href: f.href,
-          rotulo: (
-            <>
-              {f.rotulo}
-              <span className={estilos.contagem}>{naSituacao(f.valor).length}</span>
-            </>
-          ),
-          atual: f.valor === filtro,
-        }))}
-      />
+      {/* Com uma situação só, "Todas" e ela contam o mesmo: o filtro some, salvo quando um link já filtrou. */}
+      {(filtro !== 'todas' || FILTROS.filter((f) => f.valor !== 'todas' && naSituacao(f.valor).length > 0).length > 1) && (
+        <EscolhaPorLink
+          rotulo="Filtrar por situação"
+          // Escolha sem nenhuma conta fixa não filtra nada: só fica a que está escolhida.
+          opcoes={FILTROS.filter((f) => f.valor === 'todas' || f.valor === filtro || naSituacao(f.valor).length > 0).map((f) => ({
+            href: f.href,
+            rotulo: (
+              <>
+                {f.rotulo}
+                <span className={estilos.contagem}>{naSituacao(f.valor).length}</span>
+              </>
+            ),
+            atual: f.valor === filtro,
+          }))}
+        />
+      )}
 
       <div className={estilos.secoes}>
         {(['despesa', 'receita'] as const).map((tipo) => {

@@ -19,7 +19,7 @@ function oQueE({ tipo, interna, compras, parcela, totalDeParcelas, recorrenciaId
 
 function situacao({ tipo, valor, efetivado }: Evento): string {
   if (tipo === 'fatura') return efetivado || valor === 0 ? 'paga' : 'a pagar';
-  if (tipo === 'transferencia') return efetivado ? '' : 'pendente';
+  if (tipo === 'transferencia') return efetivado ? '' : 'agendada';
   if (valor > 0) return efetivado ? 'recebido' : 'a receber';
   return efetivado ? 'pago' : 'a pagar';
 }

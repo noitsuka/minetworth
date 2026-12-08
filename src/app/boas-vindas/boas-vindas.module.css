@@ -40,6 +40,24 @@
   color: var(--texto-terciario);
 }
 
+/* "Passo 2 de 4" à esquerda e "Terminar depois" à direita, na altura do alvo de toque. */
+.passoAtual {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-3);
+  min-height: var(--alvo-minimo);
+}
+
+.notaDoProgresso {
+  font-weight: 400;
+}
+
+/* Na pergunta do cartão ainda não há campo para perder. */
+.cartao:has(.pergunta) .notaDoProgresso {
+  display: none;
+}
+
 .cartao h1 {
   font-size: var(--tamanho-titulo-pagina);
 }
@@ -74,6 +92,30 @@
 .nota {
   font-size: var(--tamanho-pequeno);
   color: var(--texto-terciario);
+}
+
+.pergunta {
+  display: grid;
+  gap: var(--espaco-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pergunta legend {
+  padding: 0;
+  margin-bottom: var(--espaco-3);
+  font-weight: 650;
+}
+
+.respostas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-3);
+}
+
+.respostas > * {
+  min-width: 8rem;
 }
 
 .tabelaDeContas {
@@ -158,7 +200,13 @@
   text-decoration: none;
 }
 
-.voltar:hover {
+@media (hover: hover) {
+  .voltar:hover {
+    color: var(--texto);
+  }
+}
+
+.voltar:active {
   color: var(--texto);
 }
 

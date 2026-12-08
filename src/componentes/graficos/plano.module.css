@@ -21,9 +21,13 @@
   padding-top: var(--espaco-2);
 }
 
-/* Rótulo acima do plano, como o "Hoje" do saldo. */
-.area[data-marca-no-topo] {
-  padding-top: calc(var(--tamanho-legenda) * 1.4 + 2px + var(--espaco-2));
+/* Nas linhas, os valores ficam dentro do plano: o de cima, acima da linha do topo, pede 18 px de respiro. */
+.area[data-sem-calha] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'plano'
+    'tempo';
+  padding-top: 18px;
 }
 
 @media (min-width: 900px) {
@@ -32,11 +36,11 @@
   }
 }
 
-/* Largura mínima de "R$ 10 mil": os planos dos gráficos de uma mesma tela começam na mesma vertical. */
+/* Largura mínima de "R$ 10 mil": os planos das colunas de uma mesma tela começam na mesma vertical. */
 .eixoDeValores {
   grid-area: valores;
   position: relative;
-  min-width: 3.25rem;
+  min-width: var(--grafico-calha);
   font-size: var(--tamanho-legenda);
   line-height: 1;
   color: var(--texto-terciario);
@@ -57,6 +61,31 @@
   height: 0;
   translate: none;
   visibility: hidden;
+}
+
+/* Texto sobre linhas e grade: o contorno da superfície por trás das letras as separa do que passa embaixo. */
+.valoresNoPlano span,
+.nota {
+  -webkit-text-stroke: var(--grafico-halo) var(--superficie);
+  paint-order: stroke fill;
+}
+
+.valoresNoPlano {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.valoresNoPlano span {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% - var(--y) + 4px);
+  font-size: var(--tamanho-legenda);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--texto-terciario);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .plano {
@@ -113,13 +142,25 @@
   white-space: nowrap;
 }
 
-/* O "hoje" da projeção e o dia 1 do saldo abrem o eixo, alinhados ao começo do plano; o último dia fecha, alinhado ao fim. */
+/* O primeiro dia abre o eixo, alinhado ao começo do plano; o último fecha, alinhado ao fim. */
 .marcaDoTempo[data-inicio] {
   translate: 0 0;
 }
 
 .marcaDoTempo[data-fim] {
   translate: -100% 0;
+}
+
+.marcaDoTempo[data-hoje] {
+  font-weight: 800;
+  color: var(--texto);
+}
+
+/* Perto do "hoje", ou um mês sim e outro não em mais de seis: no gráfico estreito, encostariam. */
+@container (width < 560px) {
+  .marcaDoTempo[data-some-no-estreito] {
+    visibility: hidden;
+  }
 }
 
 .legenda {
@@ -135,8 +176,17 @@
 
 .legenda li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--espaco-2);
+  gap: 0 var(--espaco-2);
+}
+
+/* Sem lugar ao lado do nome, o valor desce inteiro para a linha de baixo, sem partir o nome nem a data. */
+.valorDaLegenda {
+  font-weight: 800;
+  color: var(--texto);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* Desenhada com borda, não com fundo: em cores forçadas a borda vira a cor do texto e continua visível. */
@@ -160,6 +210,74 @@
 
 .chave[data-amostra='tracejado'] {
   border-top-style: dashed;
+}
+
+.chave[data-amostra='parcial'] {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--cor);
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--cor) var(--grafico-parcial), var(--superficie));
+}
+
+/* Nota no plano, presa ao ponto em --x e --y: à direita ou à esquerda dele, embaixo, em cima ou ao lado
+   do meio (a cota do livre para gastar). Um lugar por faixa de largura do gráfico (LARGURAS_DO_PLANO em
+   notas.ts): --e liga ou desliga, --s afasta 8 px para baixo (1), para cima (−1) ou nada, e --d desloca a
+   nota pela altura dela. */
+.nota {
+  position: absolute;
+  display: var(--e0);
+  top: calc(var(--y) + var(--s0) * 8px);
+  translate: 0 var(--d0);
+  left: calc(var(--x) + 6px);
+  font-size: var(--tamanho-legenda);
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--texto-secundario);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* O contexto pode vir em duas linhas, para a nota estreitar perto da borda do plano. */
+.nota > span {
+  white-space: pre;
+}
+
+.nota strong {
+  font-size: var(--tamanho-pequeno);
+  font-weight: 800;
+  color: var(--texto);
+  font-variant-numeric: tabular-nums;
+}
+
+.nota[data-lado='esquerda'] {
+  left: auto;
+  right: calc(100% - var(--x) + 6px);
+  text-align: end;
+}
+
+@container (min-width: 300px) {
+  .nota {
+    display: var(--e1);
+    top: calc(var(--y) + var(--s1) * 8px);
+    translate: 0 var(--d1);
+  }
+}
+
+@container (min-width: 480px) {
+  .nota {
+    display: var(--e2);
+    top: calc(var(--y) + var(--s2) * 8px);
+    translate: 0 var(--d2);
+  }
+}
+
+@container (min-width: 800px) {
+  .nota {
+    display: var(--e3);
+    top: calc(var(--y) + var(--s3) * 8px);
+    translate: 0 var(--d3);
+  }
 }
 
 .detalhes {
@@ -213,6 +331,17 @@
 
   .chave[data-amostra='bloco'][data-serie='1'] {
     border-width: 1px;
+  }
+
+  .chave[data-amostra='parcial'] {
+    background: Canvas;
+    border-style: dashed;
+  }
+
+  /* O contorno da superfície viraria um borrão claro em volta do texto no tema do sistema. */
+  .valoresNoPlano span,
+  .nota {
+    -webkit-text-stroke-color: Canvas;
   }
 
   .chave[data-amostra='bloco'][data-serie='2'] {

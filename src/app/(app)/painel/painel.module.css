@@ -1,69 +1,38 @@
-/* O seletor de mês centralizado no topo é o cabeçalho do painel (contrato da superfície). */
+/* Pesos do painel: 500 no texto, 600 em rótulos e nomes, 700 em valores e títulos, 800 nos dois números
+   da folha. Tamanhos só dos tokens. Os botões guardam o peso deles. */
+.painel {
+  font-weight: 500;
+}
+
+/* O mês centralizado é o título do painel; "Ocultar valores" fica na mesma linha, à direita. */
 .cabecalho {
-  display: flex;
-  justify-content: center;
-  margin-bottom: var(--espaco-6);
-}
-
-.grade {
   display: grid;
-  gap: var(--espaco-4);
-}
-
-/* À esquerda, o número, o mês e as categorias; à direita, o que vence e as contas, cada coluna no
-   próprio ritmo: "Contas e cartões" começa logo abaixo de "Vence em breve", e a sobra de altura vai
-   para a última linha, no pé da página, e não para um buraco entre duas seções. */
-@media (min-width: 1100px) {
-  .grade {
-    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
-    grid-template-rows: auto auto auto 1fr;
-    grid-template-areas:
-      'principal lateral'
-      'principal contas'
-      'numeros contas'
-      'categorias contas';
-    gap: var(--espaco-5);
-    align-items: start;
-  }
-
-  .principal {
-    grid-area: principal;
-  }
-
-  .lateral {
-    grid-area: lateral;
-    align-self: stretch;
-  }
-
-  .numeros {
-    grid-area: numeros;
-  }
-
-  .categorias {
-    grid-area: categorias;
-  }
-
-  .contas {
-    grid-area: contas;
-  }
-}
-
-.topoDoPrincipal {
-  display: flex;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--espaco-3);
+  margin-bottom: var(--espaco-5);
 }
 
-.rotuloDoNumero {
-  font-size: var(--tamanho-base);
-  font-weight: 650;
-  line-height: 1.5;
-  color: var(--texto-secundario);
+.cabecalho > :first-child {
+  grid-column: 2;
 }
 
-/* No celular o botão fica só com o ícone; o texto continua sendo o nome acessível. */
+.alternar {
+  grid-column: 3;
+  justify-self: end;
+}
+
+/* No celular o botão fica só com o ícone; o texto continua sendo o nome acessível. Fora do mês atual,
+   "Voltar para hoje" desce para baixo do mês: o botão fica na altura das setas, e não no meio das duas linhas. */
 @media (max-width: 639px) {
+  .alternar {
+    align-self: start;
+  }
+
+  .alternar button {
+    width: var(--alvo-minimo);
+    padding: 0;
+  }
+
   .rotuloDoAlternar {
     position: absolute;
     width: 1px;
@@ -74,24 +43,166 @@
   }
 }
 
-.numero {
-  margin: var(--espaco-1) 0 var(--espaco-3);
-  font-size: var(--tamanho-destaque);
-  font-weight: 800;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
+/* Abaixo de 372 px, o mês com as duas setas de 44 px ocupa a linha inteira: o botão desce para a linha
+   de baixo, à direita, e com espaço para o texto ele volta. */
+@media (max-width: 371px) {
+  .cabecalho {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cabecalho > :first-child,
+  .alternar {
+    grid-column: 1;
+  }
+
+  .cabecalho > :first-child {
+    justify-self: center;
+  }
+
+  .alternar button {
+    width: auto;
+    padding: 0 var(--espaco-3);
+  }
+
+  .rotuloDoAlternar {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+}
+
+.grade {
+  display: grid;
+  gap: var(--espaco-4);
+}
+
+/* A folha e os próximos passos na largura toda; depois vencimentos ao lado da evolução, e categorias
+   ao lado das contas. A ordem do código é a de leitura no celular. */
+@media (min-width: 1100px) {
+  .grade {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: var(--espaco-5);
+    align-items: start;
+  }
+
+  .folha,
+  .passos,
+  .larga {
+    grid-column: 1 / -1;
+  }
 }
 
 .negativo {
   color: var(--alerta);
 }
 
-/* A conta do número, como num extrato: rótulo à esquerda, valor alinhado à direita, resultado sob um fio. */
+.nota {
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-secundario);
+}
+
+.detalhe {
+  display: block;
+  font-size: var(--tamanho-pequeno);
+  font-weight: 500;
+  color: var(--texto-terciario);
+}
+
+/* ── A folha: hoje, o mês até agora e o que vem até o fim dele, fechando no livre para gastar ── */
+
+/* Duas classes: vence o respiro da Secao, que aqui fica em cada parte. */
+.folha.folha {
+  container-type: inline-size;
+  padding: 0;
+}
+
+.partes {
+  display: grid;
+}
+
+.parte {
+  min-width: 0;
+  padding: var(--espaco-5);
+}
+
+.parte + .parte {
+  border-top: 1px solid var(--borda);
+}
+
+.rotulo {
+  font-size: var(--tamanho-pequeno);
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--texto-secundario);
+}
+
+/* Quanto há nas contas: o único número em destaque da tela. */
+.saldo {
+  margin-top: var(--espaco-1);
+  font-size: var(--tamanho-destaque);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.hoje .nota {
+  max-width: 36ch;
+  margin-top: var(--espaco-2);
+}
+
+/* Recebido e gasto: números soltos, lado a lado, em algarismos proporcionais. */
+.figuras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: var(--espaco-4);
+  margin-top: var(--espaco-3);
+}
+
+.figuras > div {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+}
+
+.figuras dt {
+  font-size: var(--tamanho-pequeno);
+  font-weight: 600;
+  color: var(--texto-secundario);
+}
+
+.figuras dd {
+  font-size: var(--tamanho-titulo);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.comparacao {
+  margin-top: var(--espaco-3);
+}
+
+.comparacao :global(.lucide) {
+  display: inline;
+  width: 1em;
+  height: 1em;
+  margin-right: 2px;
+  vertical-align: -0.15em;
+  stroke-width: 2.5;
+}
+
+.subiu :global(.lucide) {
+  color: var(--atencao);
+}
+
+.desceu :global(.lucide) {
+  color: var(--entrada);
+}
+
+/* A conta até o fim do mês, como num extrato: rótulo à esquerda, valor à direita, um fio entre as linhas. */
 .conta {
   display: grid;
-  max-width: 26rem;
-  margin-bottom: var(--espaco-6);
-  color: var(--texto-secundario);
+  margin-top: var(--espaco-2);
 }
 
 .conta > div {
@@ -99,83 +210,296 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--espaco-4);
-  padding-block: 2px;
+  padding-block: var(--espaco-2);
+}
+
+.conta > div + div {
+  border-top: 1px solid var(--borda);
+}
+
+.conta dt {
+  color: var(--texto-secundario);
+}
+
+.conta .detalhe {
+  margin-top: 1px;
 }
 
 .conta dd {
-  color: var(--texto);
-  font-weight: 650;
-}
-
-/* "(28 de dez)" quebra inteiro, nunca entre o dia e o mês. */
-.semQuebra {
-  white-space: nowrap;
-}
-
-.conta .resultado {
-  margin-top: var(--espaco-1);
-  padding-top: var(--espaco-2);
-  border-top: 1px solid var(--borda);
-  color: var(--texto);
   font-weight: 700;
 }
 
-.resultado dd {
-  font-weight: 750;
+.conta .zerado dd {
+  color: var(--texto-terciario);
+  font-weight: 600;
+}
+
+/* O fecho: a faixa do livre para gastar na largura toda da folha. */
+.fecho {
+  min-width: 0;
+  padding: 0 var(--espaco-5) var(--espaco-3);
+}
+
+.livre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--espaco-3);
+  padding: var(--espaco-3) var(--espaco-4);
+  /* Transparente na tela; em cores forçadas, o fundo some e a borda marca a faixa. */
+  border: 1px solid transparent;
+  border-radius: var(--raio);
+  background: var(--marca-suave);
+}
+
+.rotuloDoLivre {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  font-size: var(--tamanho-base);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.rotuloDoLivre :global(.lucide) {
+  width: 1.1em;
+  height: 1.1em;
+  color: var(--alerta);
+}
+
+.valorDoLivre {
+  margin-left: auto;
+  font-size: var(--tamanho-titulo-pagina);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.livre.negativo {
+  background: var(--alerta-suave);
+}
+
+.livre.negativo .valorDoLivre {
+  color: var(--alerta);
 }
 
 .explicacao {
   max-width: 62ch;
-  margin-bottom: var(--espaco-6);
+  margin-block: var(--espaco-3) var(--espaco-2);
   color: var(--texto-secundario);
 }
 
-.conta + .explicacao {
-  margin-top: calc(var(--espaco-3) - var(--espaco-6));
+.comoECalculado {
+  margin-top: var(--espaco-1);
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-secundario);
 }
 
-/* Vence em breve: uma linha por conta, com o prazo embaixo do nome e a ação na ponta. A coluna da
-   ação tem sempre a largura do botão, para os valores ficarem alinhados com ou sem ele. */
-.totalAPagar {
+.comoECalculado p {
+  max-width: 62ch;
+  margin-bottom: var(--espaco-2);
+}
+
+/* Celular: tudo empilhado. A partir de 34 rem, hoje em cima e o mês ao lado da conta; a partir de
+   56 rem, as três partes lado a lado, separadas por um fio. Sem a conta (mês passado e futuro), hoje
+   e o mês ficam lado a lado. */
+@container (min-width: 34rem) {
+  .partes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .partes:has(.ate) .hoje,
+  .fecho {
+    grid-column: 1 / -1;
+  }
+
+  .ate,
+  .partes:not(:has(.ate)) .mes {
+    border-left: 1px solid var(--borda);
+  }
+
+  .partes:not(:has(.ate)) .mes {
+    border-top: 0;
+  }
+}
+
+@container (min-width: 56rem) {
+  .partes:has(.ate) {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.85fr) minmax(0, 1.25fr);
+  }
+
+  .partes:has(.ate) .hoje {
+    grid-column: auto;
+  }
+
+  .parte {
+    padding: var(--espaco-6) var(--espaco-6) var(--espaco-4);
+  }
+
+  .parte + .parte {
+    border-top: 0;
+    border-left: 1px solid var(--borda);
+  }
+
+  .fecho {
+    padding: 0 var(--espaco-6) var(--espaco-3);
+  }
+}
+
+/* Os details do painel: a seta gira ao abrir, como a do gráfico. */
+.comoECalculado summary,
+.mais summary {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-1);
+  min-height: var(--alvo-minimo);
+  font-size: var(--tamanho-pequeno);
+  font-weight: 600;
+  color: var(--texto-secundario);
+  list-style: none;
+  cursor: pointer;
+}
+
+.comoECalculado summary::-webkit-details-marker,
+.mais summary::-webkit-details-marker {
+  display: none;
+}
+
+.comoECalculado summary :global(.lucide),
+.mais summary :global(.lucide) {
+  width: 1.1em;
+  height: 1.1em;
+  transition: rotate var(--duracao-curta) var(--curva);
+}
+
+.comoECalculado[open] > summary :global(.lucide),
+.mais[open] > summary :global(.lucide) {
+  rotate: 90deg;
+}
+
+@media (hover: hover) {
+  .comoECalculado summary:hover,
+  .mais summary:hover {
+    color: var(--texto);
+  }
+}
+
+/* ── Próximos passos do primeiro dia ── */
+
+.listaDePassos {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--espaco-4);
+}
+
+.listaDePassos li {
+  display: grid;
+  gap: var(--espaco-2);
+  justify-items: start;
+}
+
+.listaDePassos h3 {
+  font-size: var(--tamanho-base);
+  font-weight: 700;
+}
+
+.listaDePassos p {
+  max-width: 52ch;
+  margin-top: 2px;
+  color: var(--texto-secundario);
+}
+
+.passos > .nota {
+  margin-top: var(--espaco-4);
+}
+
+@media (min-width: 900px) {
+  .listaDePassos {
+    grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+    gap: var(--espaco-6);
+  }
+}
+
+/* ── Vencimentos, agrupados por dia ── */
+
+.vencimentos {
+  container-type: inline-size;
+}
+
+.totalNoSubtitulo {
   color: var(--texto);
   font-weight: 700;
 }
 
-.proximos {
-  --coluna-da-acao: 36px;
+.dias {
   list-style: none;
   padding: 0;
   display: grid;
 }
 
-@media (pointer: coarse) {
-  .proximos {
-    --coluna-da-acao: var(--alvo-minimo);
-  }
+.dia {
+  padding-block: var(--espaco-3) var(--espaco-1);
 }
 
-.proximos li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto var(--coluna-da-acao);
-  grid-template-areas:
-    'oque valor acao'
-    'quando quando acao';
-  align-items: center;
-  column-gap: var(--espaco-3);
-  row-gap: 2px;
-  padding: var(--espaco-3) 0;
-}
-
-.proximos li + li {
+.dia + .dia {
   border-top: 1px solid var(--borda);
 }
 
-/* "Pagar fatura" é outro fluxo, com texto: vai para a linha do prazo, alinhado à direita. */
-.proximos li.comPagar {
+.dias > .dia:first-child {
+  padding-top: 0;
+}
+
+.quando {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--espaco-1);
+  font-size: var(--tamanho-pequeno);
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--texto-terciario);
+}
+
+/* Hoje e amanhã pedem atenção antes da data. */
+.logo {
+  color: var(--texto);
+  font-weight: 700;
+}
+
+.itens {
+  list-style: none;
+  padding: 0;
+  display: grid;
+}
+
+/* Nome, valor e a ação na ponta. A coluna da ação tem a largura do "Paguei", para os valores
+   ficarem alinhados com ou sem botão. */
+.item {
+  --coluna-da-acao: 5.75rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto var(--coluna-da-acao);
+  grid-template-areas: 'oque valor acao';
+  align-items: center;
+  column-gap: var(--espaco-3);
+  min-height: var(--alvo-minimo);
+  padding-block: 2px;
+}
+
+/* Fora do mês atual não há o que marcar: sem a coluna da ação, os valores encostam na borda. Duas
+   classes: vale também dentro da consulta de contêiner abaixo. */
+.semAcao .item {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'oque valor';
+}
+
+/* "Pagar fatura" é outro fluxo, com diálogo: vai para a linha de baixo, alinhado à direita. */
+.item.comPagar {
   grid-template-areas:
     'oque valor .'
-    'quando pagar pagar';
+    'pagar pagar pagar';
   row-gap: var(--espaco-1);
+  padding-bottom: var(--espaco-2);
 }
 
 /* Sem corte: duas faturas de cartões com nomes parecidos só se distinguem pelo nome inteiro. */
@@ -186,27 +510,10 @@
   font-weight: 600;
 }
 
-.quando {
-  grid-area: quando;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--espaco-1);
-  font-size: var(--tamanho-legenda);
-  font-weight: 600;
-  color: var(--texto-terciario);
-}
-
-/* Hoje e amanhã pedem atenção antes da data. */
-.proximo {
-  color: var(--texto-secundario);
-  font-weight: 750;
-}
-
-.valorDoPasso {
+.valorDoItem {
   grid-area: valor;
   justify-self: end;
-  font-weight: 650;
+  font-weight: 700;
 }
 
 /* O invólucro e o formulário não criam caixa: o botão vai para a coluna da ação e um erro ocupa a
@@ -218,6 +525,7 @@
 
 .marcar button {
   grid-area: acao;
+  justify-self: end;
 }
 
 .marcar [role='alert'] {
@@ -231,78 +539,76 @@
   justify-self: end;
 }
 
-.foraDaLista {
-  margin-top: var(--espaco-3);
-  padding-top: var(--espaco-3);
+/* No celular e na coluna estreita dos notebooks (de 1100 a cerca de 1400 px), o nome ficaria com uma ou
+   duas palavras por linha: o valor desce para baixo dele e o botão fica ao lado dos dois. */
+@container (max-width: 24rem) {
+  .item {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'oque acao'
+      'valor acao';
+    padding-block: var(--espaco-1);
+  }
+
+  .item.comPagar {
+    grid-template-areas:
+      'oque oque'
+      'valor valor'
+      'pagar pagar';
+  }
+
+  .valorDoItem {
+    justify-self: start;
+  }
+}
+
+.mais {
+  margin-top: var(--espaco-1);
   border-top: 1px solid var(--borda);
-  font-size: var(--tamanho-pequeno);
-  color: var(--texto-terciario);
 }
 
-/* O mês em números: duas colunas na coluna da esquerda, quatro quando a seção tem a largura toda. */
-.numeros {
-  container-type: inline-size;
+/* ── Evolução ── */
+
+.subtitulo {
+  margin-bottom: var(--espaco-2);
+  font-size: var(--tamanho-base);
+  font-weight: 700;
 }
 
-.indicadores {
+.subtitulo:not(:first-child) {
+  margin-top: var(--espaco-6);
+}
+
+.sobra {
+  list-style: none;
+  padding: 0;
   display: grid;
-  gap: var(--espaco-5) var(--espaco-6);
+  gap: var(--espaco-2);
 }
 
-@container (min-width: 18rem) {
-  .indicadores {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@container (min-width: 48rem) {
-  .indicadores {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-.indicadores div {
+.sobra li {
   display: grid;
-  gap: 2px;
-  align-content: start;
-}
-
-.indicadores dt {
-  font-size: var(--tamanho-pequeno);
-  font-weight: 650;
-  color: var(--texto-secundario);
-}
-
-.indicadores dd {
-  font-size: var(--tamanho-titulo);
-  font-weight: 750;
-}
-
-.indicadores .detalhe {
-  font-size: var(--tamanho-pequeno);
-  font-weight: 500;
-  color: var(--texto-terciario);
-}
-
-.comparacao {
-  display: flex;
+  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
   align-items: center;
-  gap: 2px;
+  gap: var(--espaco-3);
 }
 
-.comparacao :global(.lucide) {
-  width: 0.9em;
-  height: 0.9em;
-  stroke-width: 2.5;
+.sobra li > :first-child {
+  font-weight: 600;
 }
 
-.subiu {
-  color: var(--atencao);
+.sobra li > :last-child {
+  min-width: 7.5rem;
+  text-align: right;
+  font-weight: 700;
 }
 
-.desceu {
-  color: var(--entrada);
+.evolucao > .nota {
+  margin-top: var(--espaco-3);
+  color: var(--texto-terciario);
 }
+
+/* ── Gastos por categoria ── */
 
 .listaDeCategorias {
   list-style: none;
@@ -335,24 +641,14 @@
 }
 
 .listaDeCategorias li > :nth-child(2) {
-  font-weight: 650;
+  font-weight: 700;
 }
 
 .barra {
   grid-column: 1 / -1;
 }
 
-/* Contas e cartões */
-
-.total {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--espaco-3);
-  margin-top: var(--espaco-1);
-  padding: var(--espaco-3) 0 0 calc(10px + var(--espaco-3));
-  border-top: 1px solid var(--borda);
-  font-weight: 750;
-}
+/* ── Contas e cartões ── */
 
 /* Um bloco por cartão, com a mesma resposta ao ponteiro e ao foco das linhas de lista: o nome é o
    link, e o ::after estende o alvo para o bloco inteiro. */
@@ -360,7 +656,7 @@
   list-style: none;
   padding: 0;
   display: grid;
-  margin: var(--espaco-5) calc(var(--espaco-2) * -1) 0;
+  margin: var(--espaco-4) calc(var(--espaco-2) * -1) 0;
 }
 
 .cartao {
@@ -374,7 +670,7 @@
   transition: background-color var(--duracao-curta) var(--curva);
 }
 
-.cartao + .cartao::before {
+.cartao::before {
   content: '';
   position: absolute;
   inset-inline: var(--espaco-2);
@@ -382,8 +678,15 @@
   border-top: 1px solid var(--borda);
 }
 
-.cartao:has(.alvo:hover) {
+@media (hover: hover) {
+  .cartao:has(.alvo:hover) {
+    background: var(--superficie-sutil);
+  }
+}
+
+.cartao:has(.alvo:active) {
   background: var(--superficie-sutil);
+  transition-duration: 0s;
 }
 
 .cartao:has(.alvo:focus-visible) {
@@ -428,11 +731,6 @@
   color: var(--texto-terciario);
 }
 
-/* As faturas seguintes são texto corrido: quebram entre palavras, não entre o valor e a data. */
-.sobreOCartao .seguinte {
-  display: block;
-}
-
 .valorDoCartao {
   font-weight: 700;
 }
@@ -451,8 +749,22 @@
 }
 
 @media (forced-colors: active) {
+  .cartao:has(.alvo:active) {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+}
+
+@media (forced-colors: active) and (hover: hover) {
   .cartao:has(.alvo:hover) {
     outline: 1px solid CanvasText;
     outline-offset: -1px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comoECalculado summary :global(.lucide),
+  .mais summary :global(.lucide) {
+    transition-duration: 0ms;
   }
 }

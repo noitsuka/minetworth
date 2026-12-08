@@ -109,7 +109,7 @@
   padding: 0.1em 0.35em;
   border-radius: 4px;
   background: var(--superficie-sutil);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--fonte-mono);
   font-size: 0.85em;
   overflow-wrap: anywhere;
 }
@@ -142,16 +142,31 @@
   background: var(--superficie);
 }
 
+.rodape > div {
+  padding-block: var(--espaco-4);
+  font-size: var(--tamanho-pequeno);
+}
+
 .rodape nav {
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--espaco-5);
-  padding-block: var(--espaco-4);
-  font-size: var(--tamanho-pequeno);
+}
+
+/* A assinatura fica abaixo dos links, no tom do texto de apoio, como no rodapé da landing. */
+.rodape p {
+  color: var(--texto-terciario);
 }
 
 .rodape a {
   display: inline-flex;
   align-items: center;
+  gap: var(--espaco-1);
   min-height: var(--alvo-minimo);
+}
+
+/* Com a margem, o contorno de foco (2 px, afastado 2 px) não cobre o fim de "Feito por". */
+.rodape p a {
+  margin-inline-start: var(--espaco-1);
+  color: var(--texto-secundario);
 }

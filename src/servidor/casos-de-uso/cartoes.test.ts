@@ -81,7 +81,7 @@ describe('devolução de crédito', () => {
     const transferenciaId = await devolver(5000);
     const pernas = await como('2026-12-05', (e) => pernasDaTransferencia(e, transferenciaId));
     for (const perna of [pernas.entrada, pernas.saida]) {
-      await expect(como('2026-12-05', (e) => definirEfetivado(e, perna.id, false))).rejects.toThrow(/não fica pendente|pagas pela fatura/);
+      await expect(como('2026-12-05', (e) => definirEfetivado(e, perna.id, false))).rejects.toThrow(/não fica a receber|pagas pela fatura/);
     }
     expect(await saldos()).toEqual({ corrente: 100000 - 15000 + 5000, cartao: 0 });
   });

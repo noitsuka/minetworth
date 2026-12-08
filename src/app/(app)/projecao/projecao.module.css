@@ -72,9 +72,20 @@
   color: var(--previsto);
 }
 
+.periodo {
+  margin-top: var(--espaco-5);
+  font-size: var(--tamanho-pequeno);
+  font-weight: 650;
+  color: var(--texto);
+}
+
+.periodo + .indicadores {
+  margin-top: var(--espaco-2);
+}
+
 .indicadores {
   display: grid;
-  /* 8rem põe Entra e Sai lado a lado no celular, e o gráfico sobe para a primeira tela. */
+  /* 8rem põe A receber e A pagar lado a lado no celular, e o gráfico sobe para a primeira tela. */
   grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
   gap: var(--espaco-4);
   margin: var(--espaco-5) 0;
@@ -184,7 +195,7 @@
 /* Girar é movimento: com movimento reduzido a seta só troca de lado. */
 @media (prefers-reduced-motion: no-preference) {
   .mes summary :global(.lucide) {
-    transition: rotate var(--duracao-media) var(--curva);
+    transition: rotate var(--duracao-curta) var(--curva);
   }
 }
 

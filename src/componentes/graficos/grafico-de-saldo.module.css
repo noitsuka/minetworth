@@ -5,28 +5,17 @@
   stroke-linecap: round;
 }
 
-/* O que já aconteceu pesa mais que a previsão: 2,5 px contra 2. */
+/* O que já aconteceu pesa mais que a previsão. */
 .realizado {
   stroke: var(--marca);
-  stroke-width: 2.5;
+  stroke-width: var(--grafico-traco-principal);
 }
 
-/* Tracejado só aqui, onde realizado e previsto dividem o plano. */
+/* Tracejado só aqui, onde o saldo até hoje e o previsto dividem o plano. */
 .previsto {
   stroke: var(--previsto);
-  stroke-width: 2;
+  stroke-width: var(--grafico-traco);
   stroke-dasharray: 4 3;
-}
-
-/* Área chapada sob a linha, na cor da série; a do previsto, mais clara. */
-.areaRealizada {
-  fill: var(--marca);
-  fill-opacity: 0.12;
-}
-
-.areaPrevista {
-  fill: var(--previsto);
-  fill-opacity: 0.08;
 }
 
 .hoje {
@@ -34,28 +23,40 @@
   stroke-width: 1;
 }
 
-/* Pílula no topo da linha de hoje; rente à borda do plano, alinha pelo lado de dentro. */
-.marcaHoje {
+/* O reservado em metas, do zero até o total guardado: o dinheiro que não entra no livre para gastar. */
+.faixaDoReservado {
+  fill: var(--superficie-sutil);
+}
+
+.bordaDoReservado {
+  stroke: var(--borda-controle);
+  stroke-width: 1;
+  stroke-dasharray: 1 3;
+}
+
+/* Cota do livre para gastar: do topo do reservado até o dia mais apertado, com remates de 8 px. */
+.cota {
   position: absolute;
-  top: calc(var(--espaco-1) * -1);
   left: var(--x);
-  translate: -50% -100%;
-  padding: 1px var(--espaco-2);
-  border-radius: var(--raio-pilula);
-  background: var(--superficie-sutil);
-  font-size: var(--tamanho-legenda);
-  font-weight: 650;
-  line-height: 1.4;
-  color: var(--texto-secundario);
-  white-space: nowrap;
+  top: var(--de);
+  height: calc(var(--ate) - var(--de));
+  width: 9px;
+  translate: -50% 0;
+  box-sizing: border-box;
+  border-block: 1px solid var(--texto);
 }
 
-.marcaHoje[data-borda='inicio'] {
-  translate: 0 -100%;
+.cota::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 4px;
+  border-left: 1px solid var(--texto);
 }
 
-.marcaHoje[data-borda='fim'] {
-  translate: -100% -100%;
+.cota[data-alerta],
+.cota[data-alerta]::before {
+  border-color: var(--alerta);
 }
 
 /* Um dia só não forma linha: fica o ponto. */
@@ -69,37 +70,6 @@
   border-radius: 50%;
   background: var(--marca);
   box-shadow: 0 0 0 2px var(--superficie);
-}
-
-/* Valor do último dia, no fim da linha, alinhado à direita do plano; a mesma pílula do patrimônio e da projeção. */
-.rotuloFinal {
-  position: absolute;
-  left: var(--x);
-  translate: -100% 0;
-  bottom: calc(100% - var(--y) + 6px);
-  padding: 2px var(--espaco-2);
-  border-radius: var(--raio-pequeno);
-  background: var(--superficie-elevada);
-  box-shadow: var(--sombra-media);
-  font-size: var(--tamanho-legenda);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--texto);
-  white-space: nowrap;
-}
-
-.rotuloFinal[data-abaixo] {
-  top: calc(var(--y) + 6px);
-  bottom: auto;
-}
-
-.rotuloFinal[data-centro] {
-  translate: -50% 0;
-}
-
-/* O fim que repete o dia mais apertado fica só na largura em que o rótulo dele não aparece. */
-.rotuloFinal[data-so-no='largo'] {
-  display: none;
 }
 
 .destaque {
@@ -119,73 +89,16 @@
   border-color: var(--alerta);
 }
 
-/* Preso ao plano em qualquer x: no começo do mês ele começa no ponto, no fim termina nele; mais largo que o plano, quebra a linha. */
-.rotuloDoDestaque {
-  position: absolute;
-  left: var(--x);
-  top: calc(var(--y) + 9px);
-  translate: calc(var(--p) * -1%) 0;
-  width: max-content;
-  max-width: 100%;
-  padding: 2px var(--espaco-2);
-  border-radius: var(--raio-pequeno);
-  background: var(--superficie-elevada);
-  box-shadow: var(--sombra-media);
-  font-size: var(--tamanho-legenda);
-  font-weight: 650;
-}
-
-.rotuloDoDestaque[data-estreito='acima'] {
-  top: auto;
-  bottom: calc(100% - var(--y) + 9px);
-}
-
-.rotuloDoDestaque[data-estreito='nenhum'] {
-  display: none;
-}
-
-/* Com o gráfico a partir de 480 px, o plano tem ao menos PLANO_LARGO (400 px): vale o lugar calculado para ele. */
-@container (min-width: 480px) {
-  /* Com o atributo, para vencer as regras do celular acima (a container query não soma especificidade). */
-  .rotuloDoDestaque[data-largo] {
-    display: block;
-    top: calc(var(--y) + 9px);
-    bottom: auto;
-  }
-
-  .rotuloDoDestaque[data-largo='acima'] {
-    top: auto;
-    bottom: calc(100% - var(--y) + 9px);
-  }
-
-  .rotuloDoDestaque[data-largo='nenhum'] {
-    display: none;
-  }
-
-  .rotuloFinal[data-so-no='largo'] {
-    display: block;
-  }
-
-  .rotuloFinal[data-so-no='estreito'] {
-    display: none;
-  }
-}
-
 @media (forced-colors: active) {
   .realizado,
   .previsto,
-  .hoje {
+  .hoje,
+  .bordaDoReservado {
     stroke: CanvasText;
   }
 
-  /* A área é só corpo: sem ela, a linha em CanvasText diz tudo. */
-  .areaRealizada,
-  .areaPrevista {
-    display: none;
-  }
-
-  .marcaHoje {
-    border: 1px solid CanvasText;
+  .faixaDoReservado {
+    fill: none;
   }
 
   .pontoUnico {
@@ -199,10 +112,5 @@
     background: Canvas;
     border-color: CanvasText;
     box-shadow: 0 0 0 2px Canvas;
-  }
-
-  .rotuloDoDestaque,
-  .rotuloFinal {
-    border: 1px solid CanvasText;
   }
 }

@@ -23,8 +23,11 @@
   text-decoration: none;
 }
 
-.botao:active:not(:disabled, [aria-busy='true']) {
+/* O pendente que bloqueia o reenvio leva aria-disabled; o de um filtro (GET) aceita outro envio e responde
+   à pressão. O fundo da pressão (por variante, mais abaixo) entra sem transição; a escala mantém a sua. */
+.botao:active:not(:disabled, [aria-disabled='true']) {
   scale: var(--escala-pressao);
+  transition: scale var(--duracao-rapida) var(--curva);
 }
 
 .botao:disabled,
@@ -37,12 +40,20 @@
   cursor: progress;
 }
 
-/* Rótulo normal e rótulo pendente na mesma célula: o mais largo define a largura, e nada pula. */
-.pilha {
+/* Rótulo normal e rótulo pendente na mesma célula: o mais largo define a largura, e nada pula.
+   O .botao na frente vence regras de span do contêiner, como `.usuario span` da barra lateral, que
+   desmontavam a pilha (ícone numa linha, texto na outra, botão de 57 px). */
+.botao .pilha {
   display: inline-grid;
 }
 
-.pilha > span {
+.botao .pilha,
+.botao .pilha > span {
+  color: inherit;
+  overflow: visible;
+}
+
+.botao .pilha > span {
   grid-area: 1 / 1;
   display: inline-flex;
   align-items: center;
@@ -75,10 +86,27 @@
   }
 }
 
-/* Parado, um anel aberto parece quebrado: com movimento reduzido fica só o rótulo pendente. */
+/* Só ícone: o ícone fica até o anel aparecer e some enquanto ele entra, sem um vão vazio no meio.
+   Uma resposta rápida nem chega a trocar os dois. */
+.icone[aria-busy='true'] .pilha > [aria-hidden='true'] {
+  visibility: visible;
+  animation: sumir var(--duracao-curta) var(--curva) var(--atraso-pendente) forwards;
+}
+
+/* Parado, um anel aberto parece quebrado: com movimento reduzido o conteúdo esmaece no lugar do anel,
+   como o item de menu e o link que carregam. Vale também quando o rótulo pendente é igual ao normal
+   ("Paguei" do painel), que sem isso só perderia o ícone. No botão só com ícone, esmaece o ícone. */
 @media (prefers-reduced-motion: reduce) {
-  .indicador {
+  .botao .indicador {
     display: none;
+  }
+
+  .botao[aria-busy='true'] .pilha > :not([aria-hidden='true']) {
+    animation: esmaecer var(--duracao-curta) var(--curva) var(--atraso-pendente) forwards;
+  }
+
+  .icone[aria-busy='true'] .pilha > [aria-hidden='true'] {
+    animation-name: esmaecer;
   }
 }
 
@@ -103,13 +131,21 @@
   }
 }
 
+@keyframes sumir {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes esmaecer {
+  to {
+    opacity: 0.45;
+  }
+}
+
 .primario {
   background: var(--marca);
   color: var(--sobre-marca);
-}
-
-.primario:hover:not(:disabled) {
-  background: var(--marca-forte);
 }
 
 .secundario {
@@ -118,18 +154,9 @@
   color: var(--texto);
 }
 
-.secundario:hover:not(:disabled) {
-  background: var(--superficie-sutil);
-}
-
 .fantasma {
   background: transparent;
   color: var(--texto-secundario);
-}
-
-.fantasma:hover:not(:disabled) {
-  background: var(--superficie-sutil);
-  color: var(--texto);
 }
 
 .perigo {
@@ -138,7 +165,42 @@
   color: var(--alerta);
 }
 
-.perigo:hover:not(:disabled) {
+/* Só com mouse: no toque, o fundo do hover ficaria preso no último botão tocado. A pressão vale nos dois. */
+@media (hover: hover) {
+  .primario:hover:not(:disabled) {
+    background: var(--marca-forte);
+  }
+
+  .secundario:hover:not(:disabled) {
+    background: var(--superficie-sutil);
+  }
+
+  .fantasma:hover:not(:disabled) {
+    background: var(--superficie-sutil);
+    color: var(--texto);
+  }
+
+  .perigo:hover:not(:disabled) {
+    background: var(--alerta-suave);
+  }
+}
+
+/* O fundo do hover enquanto o dedo está no botão: com movimento reduzido a escala é 1, e no toque, sem o
+   realce do sistema (base.css), é a única resposta. */
+.primario:active:not(:disabled, [aria-disabled='true']) {
+  background: var(--marca-forte);
+}
+
+.secundario:active:not(:disabled, [aria-disabled='true']) {
+  background: var(--superficie-sutil);
+}
+
+.fantasma:active:not(:disabled, [aria-disabled='true']) {
+  background: var(--superficie-sutil);
+  color: var(--texto);
+}
+
+.perigo:active:not(:disabled, [aria-disabled='true']) {
   background: var(--alerta-suave);
 }
 

@@ -76,7 +76,8 @@ test.describe('com dados de exemplo', () => {
         '/planejamento/dividas',
         '/calendario',
         '/projecao?horizonte=3',
-        '/relatorios',
+        // Com Mais análises aberto: fechado, o details esconde do axe o patrimônio, as contas fixas e as faturas.
+        '/relatorios?analises=1',
         '/configuracoes',
         '/configuracoes/categorias',
         '/configuracoes/dados',
@@ -88,7 +89,7 @@ test.describe('com dados de exemplo', () => {
         ['/contas-fixas', '/contas-fixas/'],
       ] as const) {
         await page.goto(lista);
-        const detalhe = await page.locator(`main a[href^="${prefixo}"]:not([href*="/nova"]):not([href*="/novo"])`).first().getAttribute('href');
+        const detalhe = await page.locator(`main a[href^="${prefixo}"]:not([href*="/nova"]):not([href*="/novo"]):not([href*="/varias"])`).first().getAttribute('href');
         if (detalhe) caminhos.push(detalhe);
       }
       expect(caminhos.length, 'uma página de detalhe por lista').toBe(18);
@@ -99,4 +100,33 @@ test.describe('com dados de exemplo', () => {
       }
     });
   }
+
+  // O aviso com Desfazer é o único que leva o foco, e só pelo teclado: com o foco nele, ele não some.
+  // Desfeito, o foco volta ao item.
+  test('marcar como pago no painel avisa sem sair do lugar, leva o foco ao Desfazer e devolve o item', async ({ page }) => {
+    await page.goto('/entrar');
+    await page.getByLabel('E-mail').fill('exemplo@minetworth.test');
+    await page.getByLabel('Senha', { exact: true }).fill('exemplo local do minetworth');
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    await expect(page).toHaveURL(/\/painel/);
+
+    const vencimentos = page.getByRole('region', { name: 'Próximos vencimentos' });
+    const marcar = vencimentos.getByRole('button', { name: /^Paguei: marcar .+ como pago$/ }).first();
+    test.skip((await marcar.count()) === 0, 'Nada a pagar no resto do mês nos dados de exemplo.');
+    const nome = (await marcar.getAttribute('aria-label'))!.replace(/^Paguei: marcar (.+) como pago$/, '$1');
+    await marcar.focus();
+    const rolagem = await page.evaluate(() => scrollY);
+    await page.keyboard.press('Enter');
+
+    const aviso = page.getByRole('status').filter({ hasText: `Marcado como pago: “${nome}”.` });
+    await expect(aviso).toBeVisible();
+    await expect(aviso.getByRole('button', { name: 'Desfazer' })).toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toBe(rolagem);
+    await expect(page).toHaveURL(/\/painel$/);
+    await semViolacoesGraves(page, 'painel com o aviso de pago');
+
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('status').filter({ hasText: `Desfeito. “${nome}” continua a pagar.` })).toBeVisible();
+    await expect(vencimentos.getByRole('button', { name: `Paguei: marcar ${nome} como pago` })).toBeFocused();
+  });
 });

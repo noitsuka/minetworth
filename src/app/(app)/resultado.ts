@@ -21,5 +21,5 @@ export function falha(erro: unknown, valores?: Record<string, string>): EstadoDo
   // Redirecionamentos do Next também chegam aqui como exceção e precisam seguir adiante.
   if (erro && typeof erro === 'object' && 'digest' in erro && String((erro as { digest: unknown }).digest).startsWith('NEXT_')) throw erro;
   registrarFalha('acao', erro);
-  return { ok: false, erro: 'Não foi possível salvar agora. Tente de novo em instantes.', valores };
+  return { ok: false, erro: 'Não foi possível salvar agora. Tente de novo. Se o erro continuar, volte mais tarde.', valores };
 }

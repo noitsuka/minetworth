@@ -23,6 +23,7 @@ import { ArquivarOuExcluir } from '../../contas/arquivar-ou-excluir';
 import { ConfirmacaoComErro } from '../../contas/confirmacao-com-erro';
 import { contasDoUsuario, tituloDaConta } from '../../contas/contas-do-usuario';
 import c from '../../contas/contas.module.css';
+import { situacaoDoLancamento } from '../../lancamentos/situacao';
 import { levarSaldo } from '../acoes';
 import estilos from '../cartoes.module.css';
 import { contasParaPagar, EtiquetaDaFatura, nomeDaFatura, quandoDaFatura } from '../fatura';
@@ -197,7 +198,7 @@ export default async function PaginaDoCartao({
           </dl>
           {escolhida.previsto > 0 && (
             <p className={estilos.nota}>
-              O total inclui <Valor centavos={escolhida.previsto} oculto={oculto} /> de cobranças previstas, como assinaturas que ainda não foram cobradas.
+              O total inclui <Valor centavos={escolhida.previsto} oculto={oculto} /> de cobranças agendadas, como assinaturas que ainda não foram cobradas.
             </p>
           )}
           {abatidoNaSeguinte > 0 && (
@@ -230,7 +231,7 @@ export default async function PaginaDoCartao({
                     </>
                   }
                   titulo={`Levar o saldo para a fatura de ${seguinte}?`}
-                  descricao={`${oculto ? 'O saldo restante' : `O saldo de ${textoDoValor(escolhida.saldo)}`} sai desta fatura e entra na de ${seguinte}; a dívida total não muda. Os juros que o banco cobrar, lance como despesa no cartão.`}
+                  descricao={`${oculto ? 'O saldo restante' : `O saldo de ${textoDoValor(escolhida.saldo)}`} sai desta fatura e entra na de ${seguinte}; a dívida total não muda. Lance como despesa no cartão os juros que o banco cobrar.`}
                   confirmar="Levar saldo"
                   varianteDoBotao="secundario"
                   varianteDoConfirmar="primario"
@@ -251,6 +252,7 @@ export default async function PaginaDoCartao({
                 const editar = `/lancamentos/${item.id}?voltar=${voltar}`;
                 // Fora do parcelamento, a compra com data futura ainda não aconteceu: não há o que estornar.
                 const aEstornar = item.parcelamentoId !== null || item.data <= hoje ? -item.valor - (estornado.get(item.id) ?? 0) : 0;
+                const situacao = situacaoDoLancamento({ ...item, fatura: escolhida.fatura }, hoje);
                 return (
                   <Linha
                     key={item.id}
@@ -262,7 +264,7 @@ export default async function PaginaDoCartao({
                       <>
                         <Valor centavos={item.valor} sinal="sempre" colorir oculto={oculto} className={item.efetivado ? undefined : c.previsto} />
                         {item.estornoDeId && <Etiqueta tom="marca">Estorno</Etiqueta>}
-                        {!item.efetivado && <Etiqueta tom="previsto">{item.tipo === 'transferencia' ? 'Agendado' : 'Prevista'}</Etiqueta>}
+                        {situacao && <Etiqueta tom={situacao.tom}>{situacao.rotulo}</Etiqueta>}
                       </>
                     }
                     acoes={

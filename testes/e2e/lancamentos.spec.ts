@@ -1,18 +1,30 @@
+import type { Page } from '@playwright/test';
 import { cadastrarEEntrar, expect, ipDeTeste, novoEmail, test } from './apoio';
 
 test.describe.configure({ mode: 'serial' });
+
+/** Do passo 2 das boas-vindas direto ao painel: a conta principal já existe. */
+async function terminarDepois(pagina: Page) {
+  await pagina.getByRole('button', { name: 'Terminar depois' }).click();
+  await expect(pagina).toHaveURL(/\/painel/);
+}
 
 test('boas-vindas completas, despesa, compra parcelada, edição e exclusão', async ({ page }) => {
   await cadastrarEEntrar(page, novoEmail('lancamentos'), { pularBoasVindas: false });
 
   // Passo 2: renda
-  await page.getByLabel('Valor líquido').fill('4.300,00');
+  await page.getByLabel('Quanto cai na conta').fill('4.300,00');
   await page.getByLabel('Dia em que cai').fill('5');
   await page.getByRole('button', { name: 'Continuar' }).click();
-  // Passo 3: uma conta fixa
+  // Passo 3: uma conta fixa; o dia vem vazio e é pedido junto com o valor
   await page.getByRole('group', { name: 'Aluguel' }).getByLabel('Valor').fill('1.450,00');
   await page.getByRole('button', { name: 'Continuar' }).click();
-  // Passo 4: cartão
+  await expect(page.getByRole('group', { name: 'Aluguel' }).getByText('Informe o dia.')).toBeVisible();
+  await page.getByRole('group', { name: 'Aluguel' }).getByLabel('Dia').fill('10');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  // Passo 4: cartão, depois da pergunta
+  await page.getByRole('button', { name: 'Sim' }).click();
+  await expect(page.getByLabel('Nome do cartão')).toBeFocused();
   await page.getByLabel('Nome do cartão').fill('Cartão de teste');
   await page.getByLabel('Limite total').fill('5.000,00');
   await page.getByLabel('Melhor dia de compra').fill('3');
@@ -75,7 +87,8 @@ test('boas-vindas completas, despesa, compra parcelada, edição e exclusão', a
 
 test('isolamento: ninguém abre o lançamento de outra pessoa pelo endereço', async ({ browser }) => {
   const ana = await browser.newPage({ extraHTTPHeaders: { 'x-forwarded-for': ipDeTeste() } });
-  await cadastrarEEntrar(ana, novoEmail('ana'));
+  await cadastrarEEntrar(ana, novoEmail('ana'), { pularBoasVindas: false });
+  await terminarDepois(ana);
   await ana.goto('/lancamentos/novo');
   await ana.getByLabel('Valor', { exact: true }).fill('10,00');
   await ana.getByLabel('Descrição').fill('Particular da Ana');
@@ -86,9 +99,47 @@ test('isolamento: ninguém abre o lançamento de outra pessoa pelo endereço', a
   const endereco = new URL(ana.url()).pathname;
 
   const bruno = await browser.newPage({ extraHTTPHeaders: { 'x-forwarded-for': ipDeTeste() } });
-  await cadastrarEEntrar(bruno, novoEmail('bruno'));
+  await cadastrarEEntrar(bruno, novoEmail('bruno'), { pularBoasVindas: false });
+  await terminarDepois(bruno);
   const resposta = await bruno.goto(endereco);
   expect(resposta?.status()).toBe(404);
   await bruno.goto('/lancamentos?busca=Particular');
   await expect(bruno.getByText('Nenhum lançamento com esses filtros')).toBeVisible();
+});
+
+test('filtro: reenvio durante o pendente, foco depois do envio e campos que seguem o endereço', async ({ page }) => {
+  await cadastrarEEntrar(page, novoEmail('filtro'));
+  await page.goto('/lancamentos');
+  const filtrar = page.getByRole('button', { name: 'Filtrar' });
+  const tipo = page.getByLabel('Tipo', { exact: true });
+  const busca = page.getByLabel('Buscar pela descrição');
+
+  // A primeira resposta demora: quem muda o tipo e filtra de novo não perde a escolha quando ela chega.
+  await page.route(/\/lancamentos\?.*tipo=despesa/, async (rota) => {
+    if (rota.request().headers()['rsc']) await new Promise((r) => setTimeout(r, 2_000));
+    await rota.continue();
+  });
+  await tipo.selectOption('despesa');
+  await filtrar.click();
+  await expect(filtrar).toHaveAttribute('aria-busy', 'true');
+  await expect(filtrar).not.toHaveAttribute('aria-disabled', 'true');
+  await tipo.selectOption('receita');
+  await filtrar.click();
+  await expect(page).toHaveURL(/tipo=receita/);
+  await expect(filtrar).not.toHaveAttribute('aria-busy', 'true');
+  await expect(tipo).toHaveValue('receita');
+  await expect(filtrar).toBeFocused();
+
+  // Enter na busca: o campo volta remontado com a query nova, e o foco volta a ele.
+  await busca.fill('mercado');
+  await busca.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Busca: “mercado”' })).toBeVisible();
+  await expect(busca).toBeFocused();
+
+  // Query trocada por link: o que foi digitado sem enviar não fica no campo.
+  await busca.fill('não enviado');
+  await page.getByRole('link', { name: 'Limpar', exact: true }).click();
+  await expect(page).toHaveURL(/\/lancamentos$/);
+  await expect(busca).toHaveValue('');
+  await expect(tipo).toHaveValue('');
 });

@@ -3,6 +3,7 @@ import { Manrope } from 'next/font/google';
 import { cookies } from 'next/headers';
 import '@/estilos/tokens.css';
 import '@/estilos/base.css';
+import { AUTOR } from './autor';
 
 const manrope = Manrope({ subsets: ['latin', 'latin-ext'], variable: '--fonte-manrope', display: 'swap' });
 
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
   description:
     'Controle financeiro pessoal: contas, cartões e faturas, contas fixas e a projeção do seu saldo dia a dia.',
   applicationName: 'MiNetworth',
+  authors: [{ name: AUTOR.nome, url: AUTOR.perfil }],
   formatDetection: { telephone: false, email: false, address: false },
 };
 

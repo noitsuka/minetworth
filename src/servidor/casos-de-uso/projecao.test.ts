@@ -117,7 +117,7 @@ describe('dadosDaProjecao', () => {
     await expect(arquivar(corrente)).rejects.toThrow(/saldo/);
     await expect(arquivar(reserva)).rejects.toThrow(/Academia/);
     await como('2026-12-04', (e) => excluirRecorrencia(e, serieId));
-    await expect(arquivar(reserva)).rejects.toThrow(/pendentes/);
+    await expect(arquivar(reserva)).rejects.toThrow(/a pagar, a receber ou com data futura/);
 
     await como('2026-12-04', (e) => pagarFatura(e, { cartaoId: cartao, fatura: '2026-12-01', contaId: corrente, valor: 200000, data: '2026-12-04' }));
     await arquivar(cartao);

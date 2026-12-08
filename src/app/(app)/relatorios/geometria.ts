@@ -2,9 +2,9 @@
  * Geometria das colunas: posições em % da altura do plano, vãos e cantos em px. A coluna
  * encolhe na largura sem esticar o raio nem o vão, e a altura acompanha a do plano.
  */
-/** Teto da largura de cada barra; abaixo dele, o CSS afina a coluna em proporção ao mês. */
-const BARRA = 32;
-/** Espaço da cor da superfície entre marcas que se tocam. */
+/** Teto da largura da barra, o mesmo de --grafico-barra; abaixo dele, o CSS afina a coluna em proporção ao mês. */
+export const BARRA = 24;
+/** Espaço da cor da superfície entre marcas que se tocam (--grafico-vao). */
 const VAO = 2;
 
 export interface Segmento {
@@ -20,28 +20,18 @@ export interface Segmento {
   ponta: 'cima' | 'baixo' | null;
 }
 
-/** Largura do grupo de barras de um mês, em px. */
-export function larguraDaColuna(series: number, empilhado: boolean): number {
-  return empilhado ? BARRA : series * BARRA + (series - 1) * VAO;
-}
-
 const arredondar = (n: number) => Math.round(n * 1000) / 1000;
 
 /**
- * Agrupado: uma barra por série, lado a lado. Empilhado: os positivos sobem do zero e os
- * negativos descem, com o vão entre os segmentos e só a ponta de fora arredondada.
- * Valor zero não desenha nada. `altura` dá a posição do valor em % a partir da base.
+ * Uma coluna por mês: os positivos sobem do zero e os negativos descem, na ordem das séries, com o vão
+ * entre os segmentos e só a ponta de fora arredondada. Assim receitas ficam acima do zero e despesas
+ * abaixo, e o que se tem fica acima do que se deve. Com os dois lados, o vão também separa os dois no
+ * zero: no patrimônio, da mesma cor, a coluna seria um bloco só. Valor zero não desenha nada. `altura`
+ * dá a posição do valor em % a partir da base.
  */
-export function segmentosDaColuna(valores: number[], empilhado: boolean, altura: (valor: number) => number): Segmento[] {
-  const zero = altura(0);
-  if (!empilhado) {
-    return valores.flatMap<Segmento>((valor, serie) =>
-      valor === 0
-        ? []
-        : [{ serie, de: arredondar(Math.min(zero, altura(valor))), ate: arredondar(Math.max(zero, altura(valor))), recuoDe: 0, recuoAte: 0, ponta: valor > 0 ? 'cima' : 'baixo' }],
-    );
-  }
+export function segmentosDaColuna(valores: number[], altura: (valor: number) => number): Segmento[] {
   const segmentos: Segmento[] = [];
+  const doisLados = valores.some((v) => v > 0) && valores.some((v) => v < 0);
   for (const sentido of [1, -1]) {
     const series = valores.flatMap((valor, serie) => (Math.sign(valor) === sentido ? [serie] : []));
     let acumulado = 0;
@@ -50,7 +40,7 @@ export function segmentosDaColuna(valores: number[], empilhado: boolean, altura:
       acumulado += valores[serie]!;
       const longe = altura(acumulado);
       const externo = k === series.length - 1;
-      const recuoPerto = k > 0 ? VAO / 2 : 0;
+      const recuoPerto = k > 0 || doisLados ? VAO / 2 : 0;
       const recuoLonge = externo ? 0 : VAO / 2;
       segmentos.push(
         sentido > 0
@@ -73,31 +63,29 @@ export function estiloDoSegmento({ de, ate, recuoDe, recuoAte, ponta }: Segmento
   return ponta === 'baixo' ? { top: `calc(${arredondar(100 - ate)}% + ${recuoAte}px)`, height } : { bottom: `calc(${de}% + ${recuoDe}px)`, height };
 }
 
+const inteiro = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
+const compacto = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 });
+
 /**
- * Contorno de cima da área sob uma linha reta entre meses: os valores presos no zero, com o ponto em que
- * cada trecho cruza o zero (`i` fracionário). Abaixo do zero fica só a faixa negativa, sem a área por cima.
+ * Valor da linha de resultado debaixo das colunas, em reais inteiros, como num extrato: "+5.140",
+ * "−456", "98,7 mi". `sinal` 'sempre' põe o "+" (o que sobrou); senão, só o "−". O que arredonda para
+ * zero fica "0", sem sinal. Com os valores ocultos, só o sinal: "+••••".
  */
-export function contornoAcimaDoZero(valores: number[]): { i: number; valor: number }[] {
-  return valores.flatMap((v, i) => {
-    const a = valores[i - 1];
-    const cruza = a !== undefined && a !== v && a < 0 !== v < 0;
-    return [...(cruza ? [{ i: i - 1 + a / (a - v), valor: 0 }] : []), { i, valor: Math.max(v, 0) }];
-  });
+export function resultadoCurto(centavos: number, sinal: 'sempre' | 'negativo', oculto = false): string {
+  const reais = Math.round(centavos / 100);
+  const prefixo = reais < 0 ? '−' : sinal === 'sempre' && reais > 0 ? '+' : '';
+  if (oculto) return `${prefixo}••••`;
+  const absoluto = Math.abs(reais);
+  return `${prefixo}${absoluto >= 1_000_000 ? compacto.format(absoluto) : inteiro.format(absoluto)}`;
 }
 
 /**
- * Onde escrever o último valor da linha: do lado oposto ao do último trecho, para não
- * cobri-lo. Com o ponto a menos de 18% da borda (32 px num plano de 180), falta espaço ali e ele vai para a esquerda,
- * salvo se o trecho for quase plano: à esquerda, o rótulo ficaria em cima dele, e do mesmo
- * lado do trecho ele passa rente ao ponto, longe do rótulo.
- * `topo` dá a posição em % a partir do topo do plano.
+ * Cor de cada cartão nas faturas: a do próprio cartão com até três de cores diferentes; senão, neutros
+ * da rampa ordinal, do mais forte ao mais fraco, porque dez cores não se separam duas a duas.
  */
-export function ladoDoRotuloFinal(valores: number[], topo: (valor: number) => number): 'acima' | 'abaixo' | 'esquerda' {
-  const ultimo = valores.at(-1) ?? 0;
-  const anterior = valores.at(-2) ?? ultimo;
-  const y = topo(ultimo);
-  const quasePlano = Math.abs(topo(anterior) - y) < 8;
-  if (ultimo >= anterior && y < 18) return quasePlano ? 'abaixo' : 'esquerda';
-  if (ultimo <= anterior && y > 82) return quasePlano ? 'acima' : 'esquerda';
-  return ultimo < anterior ? 'abaixo' : 'acima';
+export function coresDasFaturas(cores: string[]): string[] {
+  const neutros = cores.length > 3 || new Set(cores).size < cores.length;
+  return cores.map((cor, i) =>
+    neutros ? `color-mix(in oklab, var(--ordinal-1) ${Math.round(100 - (i * 100) / Math.max(cores.length - 1, 1))}%, var(--ordinal-3))` : `var(--cat-${cor})`,
+  );
 }

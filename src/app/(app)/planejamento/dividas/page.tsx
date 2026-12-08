@@ -9,13 +9,12 @@ import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { ConfirmacaoComErro } from '../../contas/confirmacao-com-erro';
 import { AcaoComErro } from '../../lancamentos/acao-com-erro';
 import { alternarEfetivado } from '../../lancamentos/acoes-rapidas';
+import { plural } from '../../texto';
 import { excluirDivida } from '../acoes';
 import { AcoesDaDivida, DialogoDeNovaDivida, DialogoDePagamento, DialogoDeSaldo } from '../formularios';
 import estilos from '../planejamento.module.css';
 
 export const metadata: Metadata = { title: 'Dívidas' };
-
-const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 /** Valor informado e estimativa nunca se confundem: etiqueta e texto dizem de onde veio o saldo. */
 const ORIGEM = {
@@ -185,12 +184,13 @@ function LinhaDaDivida({ divida: d, contas, hoje, oculto }: { divida: DividaResu
             </p>
             {proxima.data < hoje && (
               <Etiqueta tom="alerta" icone={CircleAlert}>
-                Atrasada
+                Em atraso
               </Etiqueta>
             )}
             <AcaoComErro acao={alternarEfetivado} campos={{ id: proxima.id, efetivado: 'sim' }} botao={{ variante: 'secundario', pequeno: true }}>
               <Check aria-hidden />
-              Paguei<span className="so-leitor"> a parcela de {d.credor}</span>
+              {/* Com a data: depois de pagar, o mesmo botão passa a pagar a parcela seguinte, e o nome anunciado muda junto. */}
+              Paguei<span className="so-leitor"> a parcela de {formatarDataCurta(proxima.data, hoje)} para {d.credor}</span>
             </AcaoComErro>
           </div>
         )}

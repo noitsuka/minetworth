@@ -11,16 +11,13 @@ import { listarCategorias } from '@/servidor/casos-de-uso/categorias';
 import { type OrcamentoDoMes, listarOrcamentosDoMes } from '@/servidor/casos-de-uso/orcamentos';
 import { gastosPorCategoria } from '@/servidor/casos-de-uso/relatorios';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
+import { capitalizar, plural } from '../texto';
 import { AcoesDoOrcamento, DialogoDeOrcamento } from './formularios';
 import estilos from './planejamento.module.css';
 
 export const metadata: Metadata = { title: 'Orçamentos' };
 
 const percentual = (proporcao: number) => formatarPercentual(percentualParaBaixo(proporcao));
-
-const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
-
-const capitalizar = (texto: string) => `${texto.charAt(0).toUpperCase()}${texto.slice(1)}`;
 
 /** Onde o mês está: o dia de hoje sobre os dias do mês, para o traço da barra. Fora do mês corrente, sem traço. */
 interface Ritmo {
@@ -37,7 +34,7 @@ function medidasDaBarra(planejado: number, gasto: number, pendente: number, ritm
   const sobre = (valor: number) => (planejado > 0 ? valor / planejado : 0);
   const texto = oculto
     ? `${percentual(sobre(gasto))} do planejado`
-    : `${textoDoValor(gasto)} de ${textoDoValor(planejado)}${pendente > 0 ? `, mais ${textoDoValor(pendente)} em contas pendentes` : ''}`;
+    : `${textoDoValor(gasto)} de ${textoDoValor(planejado)}${pendente > 0 ? `, mais ${textoDoValor(pendente)} em contas a pagar` : ''}`;
   return { tom: 'consumo' as const, proporcao: sobre(gasto), pendente: sobre(pendente), marca: tracoDoRitmo(planejado, gasto, pendente, ritmo), texto };
 }
 
@@ -150,6 +147,7 @@ function Resumo({ orcamentos, mes, hoje, ritmo, oculto }: { orcamentos: Orcament
   const depoisDeHoje = orcamentos.reduce((total, o) => total + o.depoisDeHoje, 0);
   const total = avaliarOrcamento(planejado, gasto, mes, hoje, depoisDeHoje);
   const estourados = orcamentos.filter((o) => o.avaliacao.nivel === 'estourado').length;
+  const comTraco = tracoDoRitmo(planejado, gasto, pendente, ritmo) !== undefined;
   return (
     <Secao className={estilos.resumo}>
       <dl className={estilos.numeros}>
@@ -173,12 +171,28 @@ function Resumo({ orcamentos, mes, hoje, ritmo, oculto }: { orcamentos: Orcament
         </div>
       </dl>
       <BarraDeProgresso rotulo={`Total planejado usado em ${formatarMes(mes)}`} {...medidasDaBarra(planejado, gasto, pendente, ritmo, oculto)} />
+      {/* A legenda diz o que cada marca da barra é; a frase abaixo fica só com o número. */}
+      {(comTraco || pendente > 0) && (
+        <ul className={estilos.legendaDaBarra} aria-label="Legenda da barra">
+          {comTraco && ritmo && (
+            <li>
+              <span className={estilos.amostraDoTraco} />
+              Hoje, dia {ritmo.dia} de {ritmo.dias}
+            </li>
+          )}
+          {pendente > 0 && (
+            <li>
+              <span className={estilos.amostraListrada} />
+              {oculto ? 'Contas a pagar' : `${textoDoValor(pendente)} em contas a pagar`}
+            </li>
+          )}
+        </ul>
+      )}
       <div className={estilos.rodapeDoResumo}>
         <p className={estilos.nota}>
           {percentual(total.consumido ?? 0)} do planejado
-          {ritmo && `, no dia ${ritmo.dia} de ${ritmo.dias}${tracoDoRitmo(planejado, gasto, pendente, ritmo) === undefined ? '' : ' (o traço na barra)'}`}.
-          {pendente > 0 && (oculto ? ' O trecho listrado são contas pendentes.' : ` O trecho listrado são ${textoDoValor(pendente)} em contas pendentes.`)} Só entram
-          as categorias com orçamento. Gastos pela data da compra, inclusive no cartão, descontados os estornos.
+          {ritmo && !comTraco && `, no dia ${ritmo.dia} de ${ritmo.dias}`}. Só entram as categorias com orçamento. Gastos pela data da compra, inclusive no
+          cartão, descontados os estornos.
         </p>
         {estourados > 0 && (
           <Etiqueta tom="alerta" icone={CircleAlert}>
@@ -245,7 +259,7 @@ function LinhaDoOrcamento({
           {o.previsto > 0 && (
             <>
               {' '}
-              Há mais <Valor centavos={o.previsto} oculto={oculto} /> em contas pendentes.
+              Há mais <Valor centavos={o.previsto} oculto={oculto} /> em contas a pagar.
             </>
           )}
         </p>

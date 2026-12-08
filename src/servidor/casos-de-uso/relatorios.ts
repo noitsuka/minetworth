@@ -1,6 +1,7 @@
 import 'server-only';
 import { type AnyColumn, type SQL, and, asc, between, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import { faturaAtual } from '@/dominio/cartao';
 import { TIPOS_DE_CONTA, ehContaDoDiaADia } from '@/dominio/contas';
 import { adicionarMesesAoMes, fimDoMes, primeiroDiaDoMes } from '@/dominio/datas';
 import { resumirDivida } from '@/dominio/planejamento';
@@ -280,6 +281,8 @@ export interface FaturaDoMes {
   cor: string;
   /** Como em listarFaturas: compras, encargos e ajustes menos estornos, inclusive cobranças previstas. */
   total: number;
+  /** A fatura que recebe as compras de hoje: o total ainda pode subir. */
+  aberta: boolean;
 }
 
 export interface FaturasDoMes {
@@ -288,10 +291,18 @@ export interface FaturasDoMes {
   faturas: FaturaDoMes[];
 }
 
-export async function faturasPorMes({ tx, usuarioId }: Escopo, periodo: Periodo): Promise<FaturasDoMes[]> {
+export async function faturasPorMes({ tx, usuarioId, hoje }: Escopo, periodo: Periodo): Promise<FaturasDoMes[]> {
   const mes = mesDa(lancamento.fatura);
   const linhas = await tx
-    .select({ mes, cartaoId: conta.id, nome: conta.nome, cor: conta.cor, total: sql<number>`-sum(${lancamento.valor})`.mapWith(Number) })
+    .select({
+      mes,
+      cartaoId: conta.id,
+      nome: conta.nome,
+      cor: conta.cor,
+      diaFechamento: conta.diaFechamento,
+      diaVencimento: conta.diaVencimento,
+      total: sql<number>`-sum(${lancamento.valor})`.mapWith(Number),
+    })
     .from(lancamento)
     .innerJoin(conta, eq(conta.id, lancamento.contaId))
     .where(
@@ -306,6 +317,13 @@ export async function faturasPorMes({ tx, usuarioId }: Escopo, periodo: Periodo)
   const porMes = Map.groupBy(linhas, (l) => l.mes);
   return mesesDo(periodo).map((m) => ({
     mes: m,
-    faturas: (porMes.get(m) ?? []).map(({ cartaoId, nome, cor, total }) => ({ cartaoId, nome, cor, total })),
+    faturas: (porMes.get(m) ?? []).map(({ cartaoId, nome, cor, total, diaFechamento, diaVencimento }) => ({
+      cartaoId,
+      nome,
+      cor,
+      total,
+      // Só cartão tem fatura, e cartão sempre tem os dois dias (conta_dias_do_cartao).
+      aberta: faturaAtual({ diaFechamento: diaFechamento!, diaVencimento: diaVencimento! }, hoje).slice(0, 7) === m,
+    })),
   }));
 }

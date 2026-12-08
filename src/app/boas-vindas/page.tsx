@@ -19,7 +19,7 @@ import { PassoDaConta, PassoDaRenda, PassoDasContasFixas, PassoDoCartao, Voltar 
 const TITULOS = [
   { titulo: 'Onde seu dinheiro fica?', texto: 'Comece pela conta que você mais usa. As outras podem entrar depois.' },
   { titulo: 'Quanto você recebe?', texto: 'Com a renda prevista, o painel calcula quanto sobra até o fim do mês.' },
-  { titulo: 'Contas de todo mês', texto: 'Aluguel, luz, internet: o que vence todo mês entra na projeção sozinho.' },
+  { titulo: 'Contas de todo mês', texto: 'Aluguel, energia, internet: cadastre uma vez e elas aparecem no painel antes de vencer, todo mês.' },
   { titulo: 'Cartão de crédito', texto: 'As compras do cartão chegam ao saldo pela fatura, no dia do vencimento.' },
   { titulo: 'Tudo pronto', texto: 'Confira o que foi cadastrado. Tudo pode ser editado depois.' },
 ];
@@ -106,8 +106,24 @@ export default async function PaginaDeBoasVindas({ searchParams }: Props) {
       </div>
       <section className={estilos.cartao} aria-labelledby="titulo">
         <div className={estilos.progresso}>
-          <span>{passo < 5 ? `Passo ${passo} de 4` : 'Resumo'}</span>
+          <div className={estilos.passoAtual}>
+            <span>{passo < 5 ? `Passo ${passo} de 4` : 'Resumo'}</span>
+            {/* Do passo 2 em diante a conta já existe: o resto pode ficar para depois, direto para o painel. */}
+            {passo > 1 && passo < 5 && (
+              <form action={concluir}>
+                <Botao type="submit" variante="fantasma" pequeno aria-describedby="nota-terminar-depois">
+                  Terminar depois
+                </Botao>
+              </form>
+            )}
+          </div>
           <BarraDeProgresso proporcao={Math.min(passo / 4, 1)} rotulo="Progresso das boas-vindas" />
+          {/* O botão fica fora do formulário do passo: o que foi digitado nele se perde, e a pessoa precisa saber antes. */}
+          {passo > 1 && passo < 5 && (
+            <p id="nota-terminar-depois" className={estilos.notaDoProgresso}>
+              Terminar depois não salva o que estiver preenchido neste passo.
+            </p>
+          )}
         </div>
         <header>
           {passo === 1 && <p className={estilos.saudacao}>Olá, {contexto.nome}.</p>}
@@ -136,9 +152,9 @@ export default async function PaginaDeBoasVindas({ searchParams }: Props) {
           </JaCadastrado>
         )}
         {passo === 1 && <PassoDaConta />}
-        {passo === 2 && <PassoDaRenda contas={contasSimples} />}
+        {passo === 2 && <PassoDaRenda contas={contasSimples} hoje={contexto.hoje} />}
         {passo === 3 && <PassoDasContasFixas contas={contasSimples} />}
-        {passo === 4 && <PassoDoCartao hoje={contexto.hoje} />}
+        {passo === 4 && <PassoDoCartao hoje={contexto.hoje} temCartao={cartoes.length > 0} />}
         {passo === 5 && (
           <form action={concluir} className={estilos.formulario}>
             <ul className={estilos.resumo}>

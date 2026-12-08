@@ -24,7 +24,9 @@ const impedirReenvio = (e: MouseEvent<HTMLButtonElement>) => e.preventDefault();
 /**
  * Com `pendente` (só em componente cliente), o botão ganha o estado de envio: o rótulo pendente
  * ocupa a mesma célula do rótulo normal, então a largura não muda; o botão segue focável, com
- * aria-busy, e um indicador de progresso aparece depois de --atraso-pendente.
+ * aria-busy, e um indicador de progresso aparece depois de --atraso-pendente. Só com ícone, o
+ * indicador toma o lugar do ícone e o rótulo pendente fica só para o leitor de tela. Com `reenviavel`
+ * (um filtro GET), o pendente aparece sem bloquear outro envio, que troca a navegação em curso.
  *
  *   <Botao type="submit" pendente={pendente} rotuloPendente="Salvando…">Salvar</Botao>
  */
@@ -37,18 +39,20 @@ export function Botao({
   type = 'button',
   pendente,
   rotuloPendente,
+  reenviavel,
   children,
   onClick,
   ...props
-}: Aparencia & ComponentProps<'button'> & { pendente?: boolean; rotuloPendente?: ReactNode }) {
+}: Aparencia & ComponentProps<'button'> & { pendente?: boolean; rotuloPendente?: ReactNode; reenviavel?: boolean }) {
+  const bloqueado = pendente && !reenviavel;
   return (
     <button
       {...props}
       type={type}
       className={classesDeBotao({ variante, pequeno, icone, largo }, className)}
       aria-busy={pendente || undefined}
-      aria-disabled={pendente || props['aria-disabled']}
-      onClick={pendente ? impedirReenvio : onClick}
+      aria-disabled={bloqueado || props['aria-disabled']}
+      onClick={bloqueado ? impedirReenvio : onClick}
     >
       {pendente === undefined ? (
         children
@@ -57,7 +61,7 @@ export function Botao({
           <span aria-hidden={pendente || undefined}>{children}</span>
           <span aria-hidden={!pendente || undefined}>
             <span className={estilos.indicador} />
-            {rotuloPendente ?? children}
+            {icone ? rotuloPendente && <span className="so-leitor">{rotuloPendente}</span> : (rotuloPendente ?? children)}
           </span>
         </span>
       )}

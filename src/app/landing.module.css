@@ -1,13 +1,14 @@
-/* A página é lida como um extrato: a abertura, depois uma linha por afirmação, cada uma provada por
-   um recorte da tela em tamanho real ao lado, sempre do mesmo lado, entre filetes. */
+/* A página é lida como um extrato: a abertura, depois uma linha por pergunta, cada uma respondida por
+   um recorte da tela em tamanho real, sempre do mesmo lado, entre filetes; no fim, a linha de total. */
 .pagina {
   --largura-da-pagina: var(--largura-conteudo);
   --respiro: var(--espaco-5);
+  /* A largura dos recortes de desktop (larguraPorDentro em scripts/capturas.ts). */
+  --largura-da-tela: 684px;
   min-height: 100dvh;
 }
 
-/* No desktop, o respiro do app: a coluna mede o mesmo que o conteúdo do app (1180 − 2 × 32 = 1116), a
-   largura do recorte da abertura, e os cartões dele ficam no alinhamento do texto e dos filetes. */
+/* No desktop, o respiro do app: a coluna mede o mesmo que o conteúdo do app (1180 − 2 × 32 = 1116). */
 @media (min-width: 1100px) {
   .pagina {
     --respiro: var(--espaco-8);
@@ -24,17 +25,10 @@
   padding: var(--espaco-5) var(--respiro);
 }
 
-.acessos {
-  display: flex;
-  align-items: center;
-  gap: var(--espaco-4);
-  font-weight: 650;
-}
-
 /* Links de texto: o sublinhado engrossa no hover (base.css) sem saltar; com movimento reduzido, troca seco. */
 @media (prefers-reduced-motion: no-preference) {
   .entrar,
-  .dados a,
+  .fechamento a,
   .rodape a {
     transition: text-decoration-thickness var(--duracao-curta) var(--curva);
   }
@@ -44,14 +38,8 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--alvo-minimo);
+  font-weight: 650;
   color: var(--texto);
-}
-
-/* Em 320 px não cabem marca, Entrar e Criar conta; a abertura repete a entrada em "Já tenho conta". */
-@media (max-width: 359px) {
-  .entrar {
-    display: none;
-  }
 }
 
 .recado {
@@ -66,61 +54,81 @@
   padding: var(--espaco-10) var(--respiro) 0;
 }
 
-.abertura h1 {
-  max-width: 18ch;
-  font-size: var(--tamanho-destaque);
-  font-weight: 800;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-}
-
-.abertura > p {
-  margin-top: var(--espaco-5);
-  max-width: 46ch;
-  font-size: var(--tamanho-medio);
-  color: var(--texto-secundario);
-}
-
-.chamadas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espaco-3);
-  margin-top: var(--espaco-6);
-}
-
-.abertura .letraMiuda {
-  margin-top: var(--espaco-4);
-  font-size: var(--tamanho-pequeno);
-  color: var(--texto-terciario);
-}
-
-.abertura .letraMiuda,
-.abertura .rotulo {
-  max-width: none;
-}
-
-/* Uma vez, acima da primeira imagem, na mesma posição em todas as larguras. */
-.abertura .rotulo {
-  margin-top: var(--espaco-12);
-  font-size: var(--tamanho-legenda);
-  font-weight: 650;
-  color: var(--texto-terciario);
-}
-
-.abertura .recorte {
-  margin-top: var(--espaco-2);
-}
-
 @media (min-width: 1100px) {
   .abertura {
     padding-top: var(--espaco-12);
   }
 }
 
+/* Só aqui o título passa do tamanho de destaque do app: chega a 64 px no desktop, em duas linhas. */
+.abertura h1 {
+  font-size: clamp(2.25rem, 1.2rem + 3.6vw, 4rem);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.lide {
+  margin-top: var(--espaco-6);
+  max-width: 52ch;
+  font-size: var(--tamanho-medio);
+  color: var(--texto-secundario);
+}
+
+/* A letra miúda fica ao lado do botão que ela qualifica; abaixo dele quando não cabe. */
+.acao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-3) var(--espaco-5);
+  margin-top: var(--espaco-6);
+}
+
+.letraMiuda {
+  max-width: 46ch;
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-terciario);
+}
+
+.linhas {
+  max-width: var(--largura-da-pagina);
+  margin: var(--espaco-12) auto 0;
+  padding: 0 var(--respiro);
+}
+
+/* Uma vez, acima da primeira tela. */
+.rotulo {
+  padding-bottom: var(--espaco-2);
+  font-size: var(--tamanho-legenda);
+  font-weight: 650;
+  color: var(--texto-terciario);
+}
+
+/* Só row-gap: no desktop a linha é subgrid e um column-gap aqui trocaria o vão de .linhas. */
+.linha {
+  display: grid;
+  row-gap: var(--espaco-5);
+  padding-block: var(--espaco-10);
+  border-top: 1px solid var(--borda);
+}
+
+.texto h2 {
+  font-size: var(--tamanho-titulo-pagina);
+  text-wrap: balance;
+}
+
+.texto p {
+  margin-top: var(--espaco-3);
+  max-width: 44ch;
+  color: var(--texto-secundario);
+}
+
 .recorte {
   display: block;
 }
 
+/* Os recortes de desktop são a superfície de um cartão do app; esta moldura faz o cartão. */
 .recorte img {
   max-width: 100%;
   height: auto;
@@ -132,16 +140,33 @@
   background: var(--superficie-sutil);
 }
 
-/* Os recortes de desktop são a superfície de um cartão do app, e a moldura acima faz o cartão. O da
-   abertura já traz dois cartões sobre o fundo do app, o mesmo da landing: fica sem moldura. */
-.abertura .recorte img {
-  outline: 0;
-  border-radius: 0;
-  box-shadow: none;
+/* O único movimento da página: a primeira tela assenta ao carregar. Só transform, para não atrasar a
+   pintura da imagem. Com movimento reduzido, os tokens zeram deslocamento e escala e fica um esmaecer curto. */
+.primeira img {
+  animation: assentar var(--duracao-longa) var(--curva) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .primeira img {
+    animation-name: esmaecer;
+  }
+}
+
+@keyframes assentar {
+  from {
+    translate: 0 var(--deslocamento-longo);
+    scale: var(--escala-entrada);
+  }
+}
+
+@keyframes esmaecer {
+  from {
+    opacity: 0;
+  }
 }
 
 /* No celular o recorte foi tirado numa janela de 390 px, com o respiro do próprio app: vai de borda a
-   borda, entre dois filetes, e o texto fica do tamanho que tem no app. */
+   borda, entre dois filetes, e o de baixo separa a linha seguinte, a 40 px do título dela. */
 @media (max-width: 480px) {
   .recorte {
     margin-inline: calc(-1 * var(--respiro));
@@ -154,142 +179,89 @@
     border-radius: 0;
     box-shadow: none;
   }
-}
 
-/* O único movimento da página: a tela da abertura assenta ao carregar. Só transform, para não
-   atrasar a pintura da imagem; os tokens zeram o deslocamento e a escala com movimento reduzido. */
-@media (prefers-reduced-motion: no-preference) {
-  .abertura .recorte img {
-    animation: assentar var(--duracao-longa) var(--curva) both;
-  }
-}
-
-@keyframes assentar {
-  from {
-    translate: 0 var(--deslocamento-longo);
-    scale: var(--escala-entrada);
-  }
-}
-
-.provas {
-  max-width: var(--largura-da-pagina);
-  margin: var(--espaco-12) auto 0;
-  padding: 0 var(--respiro);
-}
-
-/* Só row-gap: no desktop a linha é subgrid e um column-gap aqui trocaria o vão de .provas. */
-.prova {
-  display: grid;
-  row-gap: var(--espaco-5);
-  padding-block: var(--espaco-10);
-  border-top: 1px solid var(--borda);
-}
-
-.textoDaProva h2 {
-  font-size: var(--tamanho-titulo-pagina);
-}
-
-.textoDaProva p {
-  margin-top: var(--espaco-3);
-  max-width: 44ch;
-  color: var(--texto-secundario);
-}
-
-/* No celular, o filete de baixo do recorte já separa a linha seguinte, a 40 px do título dela. */
-@media (max-width: 480px) {
-  .provas {
-    margin-top: 0;
-  }
-
-  .prova:has(> .recorte) {
+  .linha:has(> .recorte) {
     padding-bottom: 0;
   }
 
-  .prova:first-child,
-  .prova:has(> .recorte) + .prova {
+  .linha:has(> .recorte) + .linha {
     border-top: 0;
   }
 }
 
-/* As linhas dividem as mesmas duas colunas: a da direita tem a largura dos recortes de desktop,
-   que já saem do script no tamanho em que aparecem. O texto acompanha a imagem na rolagem. */
-@media (min-width: 1100px) {
-  .provas {
+.modulos > div {
+  padding-block: var(--espaco-3);
+  border-top: 1px solid var(--borda);
+}
+
+.modulos > div:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.modulos dt {
+  font-weight: 700;
+}
+
+.modulos dd {
+  color: var(--texto-secundario);
+}
+
+@media (min-width: 640px) {
+  .modulos > div {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: 13rem minmax(0, 1fr);
+    column-gap: var(--espaco-6);
+  }
+}
+
+/* A linha de total do extrato: filete cheio na cor do texto e a ação no lugar do valor. */
+.fechamento {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-4) var(--espaco-6);
+  padding-block: var(--espaco-6) var(--espaco-12);
+  border-top: 1px solid var(--texto);
+}
+
+.fechamento > p:first-child {
+  max-width: 40ch;
+  font-size: var(--tamanho-medio);
+  font-weight: 650;
+}
+
+.fechamento .letraMiuda {
+  flex-basis: 100%;
+  max-width: none;
+}
+
+/* No desktop as linhas dividem as mesmas duas colunas: a da direita tem a largura dos recortes. O
+   texto acompanha a tela na rolagem. */
+@media (min-width: 1100px) {
+  .linhas {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--largura-da-tela);
     column-gap: var(--espaco-12);
   }
 
-  .prova {
+  .rotulo,
+  .linha,
+  .fechamento {
     grid-column: 1 / -1;
+  }
+
+  .linha {
     grid-template-columns: subgrid;
     padding-block: var(--espaco-12);
   }
 
-  .textoDaProva {
+  .texto {
     position: sticky;
     top: var(--espaco-8);
     align-self: start;
   }
-}
-
-/* Texto e tabela ocupam a coluna sem alargá-la: quem dá a largura são os recortes. */
-.dados,
-.fechamento {
-  contain: inline-size;
-}
-
-.dados table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.dados th,
-.dados td {
-  padding: var(--espaco-3) var(--espaco-4) var(--espaco-3) 0;
-  border-bottom: 1px solid var(--borda);
-  text-align: left;
-  vertical-align: top;
-}
-
-.dados thead th {
-  padding-top: 0;
-  font-size: var(--tamanho-pequeno);
-  font-weight: 650;
-  color: var(--texto-secundario);
-}
-
-.dados tbody th {
-  width: 34%;
-  font-weight: 700;
-}
-
-.dados tbody th span {
-  display: block;
-  font-size: var(--tamanho-pequeno);
-  font-weight: 500;
-  color: var(--texto-terciario);
-}
-
-.dados td {
-  color: var(--texto-secundario);
-}
-
-.dados p {
-  margin-top: var(--espaco-5);
-  max-width: 62ch;
-  color: var(--texto-secundario);
-}
-
-.fechamento {
-  display: grid;
-  justify-items: start;
-  gap: var(--espaco-5);
-}
-
-.fechamento p {
-  max-width: 44ch;
-  color: var(--texto-secundario);
 }
 
 .rodape {
@@ -297,24 +269,33 @@
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--espaco-3);
+  gap: 0 var(--espaco-4);
   /* O filete tem a largura do texto, como os das linhas acima. */
   width: min(100% - 2 * var(--respiro), var(--largura-da-pagina) - 2 * var(--respiro));
   margin: 0 auto;
-  padding: var(--espaco-6) 0 var(--espaco-8);
+  padding: var(--espaco-5) 0 var(--espaco-8);
   border-top: 1px solid var(--borda);
   font-size: var(--tamanho-pequeno);
   color: var(--texto-terciario);
 }
 
+.rodape p,
 .rodape nav {
   display: flex;
-  gap: var(--espaco-4);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--espaco-4);
 }
 
 .rodape a {
   display: inline-flex;
   align-items: center;
+  gap: var(--espaco-1);
   min-height: var(--alvo-minimo);
   color: var(--texto-secundario);
+}
+
+/* O contorno de foco (2 px, afastado 2 px) cobriria o fim de "Feito por". */
+.rodape p a {
+  margin-inline-start: var(--espaco-1);
 }

@@ -17,7 +17,7 @@ export default function ErroDaAplicacao({ error, retry }: { error: unknown; retr
         <header>
           <h1 id="titulo-do-erro">Algo deu errado</h1>
           <p>
-            A página não abriu por um erro do app. Tente de novo em instantes.
+            A página não abriu por um erro do app. Tente de novo. Se o erro continuar, volte mais tarde.
             {codigo && (
               <>
                 {' '}

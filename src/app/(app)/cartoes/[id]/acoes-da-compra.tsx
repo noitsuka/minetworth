@@ -79,7 +79,7 @@ export function AcoesDaCompra({
       {aberta === 'cancelamento' && parcelamentoId && (
         <Folha
           titulo="Cancelar parcelas futuras?"
-          descricao="As parcelas desta compra na fatura aberta e nas seguintes saem das faturas, e o limite volta a ficar livre. As de faturas já fechadas continuam; para elas, use Estornar. Os estornos das parcelas canceladas saem junto. Se algum deles está numa fatura já fechada, ela perde o crédito e pode voltar a ter saldo a pagar. O total do cartão não aumenta: a parcela estornada também sai."
+          descricao="As parcelas desta compra na fatura aberta e nas próximas saem do cartão, e o limite volta a ficar livre. As de faturas já fechadas continuam; para elas, use Estornar. Se uma parcela cancelada tinha estorno, ele sai junto sem aumentar o total do cartão, e a fatura fechada em que ele estava pode voltar a ter saldo a pagar."
           aoFechar={aoFechar}
         >
           {(fechar) => <CancelamentoDasParcelas parcelamentoId={parcelamentoId} volta={volta} aoCancelar={fechar} />}

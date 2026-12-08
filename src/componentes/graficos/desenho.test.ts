@@ -2,14 +2,13 @@ import { createElement, isValidElement, type ReactElement, type ReactNode } from
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { GraficoDaProjecao, type SerieDoGrafico } from '@/app/(app)/projecao/grafico-da-projecao';
-import { GraficoDeColunas, GraficoDeLinha } from '@/app/(app)/relatorios/graficos';
-import { adicionarDias, adicionarMesesAoMes, diferencaEmDias, separarData } from '@/dominio/datas';
-import { textoDoValor } from '../valor';
-import { GraficoDeSaldo, lugarDoRotuloFinal, type PontoDoGrafico } from './grafico-de-saldo';
+import { GraficoDeColunas, TabelaPorMes } from '@/app/(app)/relatorios/graficos';
+import { adicionarDias, adicionarMesesAoMes, diferencaEmDias } from '@/dominio/datas';
+import { GraficoDeSaldo, type PontoDoGrafico } from './grafico-de-saldo';
 import { LeituraDoGrafico, type PontoDaLeitura } from './leitura-do-grafico';
-import { ALTURAS_DO_PLANO, PLANO_ESTREITO, PLANO_LARGO } from './plano';
+import { ALTURAS_DO_PLANO, caixaDaNota, cruzam, LARGURAS_DO_PLANO, medirNota, type Retangulo, retanguloDaCaixa, type Vertical } from './notas';
 
-// Casos de desenho com dados sintéticos: nada de NaN, nada fora do plano, eixo coerente.
+// Casos de desenho com dados sintéticos: nada de NaN, nada fora do plano, eixo coerente, notas que não se cruzam.
 
 const VALOR_NA_TELA = /R\$\s?\d/;
 
@@ -28,9 +27,9 @@ function leituraDe(no: ReactNode): PontoDaLeitura[] | null {
   return leituraDe(elemento.props.children);
 }
 
-/** Toda posição escrita em % no HTML (--x, --y, bottom, left, width), para conferir que fica no plano. */
+/** Toda posição escrita em % no HTML (--x, --y, a cota, bottom, left, width), para conferir que fica no plano. */
 function porcentagens(html: string): number[] {
-  return [...html.matchAll(/(?:--x|--y|bottom|left|width):\s*(?:calc\()?(-?[\d.]+)%/g)].map((m) => Number(m[1]));
+  return [...html.matchAll(/(?:--x|--y|--de|--ate|bottom|left|width):\s*(?:calc\()?(-?[\d.]+)%/g)].map((m) => Number(m[1]));
 }
 
 function conferir(html: string, pontos: PontoDaLeitura[] | null) {
@@ -64,14 +63,15 @@ function eixoCoerente(html: string) {
   expect(marcas.length).toBeGreaterThanOrEqual(2);
   expect(marcas[0]!.texto).toMatch(/^R\$/);
   expect(marcas.filter((m) => m.texto.startsWith('R$'))).toHaveLength(1);
+  // O zero sempre no eixo, sem distorcer a escala.
   expect(marcas.some((m) => /^(R\$ )?0(,00)?$/.test(m.texto))).toBe(true);
   expect(marcas[0]!.y).toBeCloseTo(0);
   expect(marcas.at(-1)!.y).toBeCloseTo(100);
 }
 
-/** Trechos das linhas de saldo (M, H e V), lidos do próprio desenho: [x1, y1, x2, y2]. */
+/** Trechos das linhas de saldo (M, H e V), lidos do próprio desenho, e a cota do livre para gastar: [x1, y1, x2, y2]. */
 function trechos(html: string): [number, number, number, number][] {
-  return [...html.matchAll(/<path d="([^"]+)" class="[^"]*_(?:realizado|previsto|cenario)_/g)].flatMap((m) => {
+  const linhas = [...html.matchAll(/<path d="([^"]+)" class="[^"]*_(?:realizado|previsto|cenario)_/g)].flatMap((m) => {
     let [px, py] = [0, 0];
     return [...m[1]!.matchAll(/([MHV])([\d.-]+)(?:,([\d.-]+))?/g)].flatMap(([, c, a, b]): [number, number, number, number][] => {
       const antes = [px, py];
@@ -81,291 +81,269 @@ function trechos(html: string): [number, number, number, number][] {
       return c === 'M' ? [] : [[antes[0]!, antes[1]!, px, py]];
     });
   });
+  const cota = html.match(/_cota_[^"]*"(?: data-alerta="true")? style="--x:([\d.]+)%;--de:([\d.]+)%;--ate:([\d.]+)%"/);
+  return cota ? [...linhas, [Number(cota[1]), Number(cota[2]), Number(cota[1]), Number(cota[3])]] : linhas;
+}
+
+interface NotaNoHtml {
+  lado: 'direita' | 'esquerda';
+  x: number;
+  y: number;
+  lugares: (Vertical | null)[];
+  valor?: string;
+  contexto?: string;
+}
+
+/** Notas escritas no plano, com o lugar de cada uma por faixa de largura, lido das variáveis do estilo. */
+function notasDe(html: string): NotaNoHtml[] {
+  return [
+    ...html.matchAll(/class="_nota_\w+" data-lado="(\w+)" style="([^"]+)" aria-hidden="true">(?:<strong>([^<]*)<\/strong>)?(?:<span>([^<]*)<\/span>)?<\/span>/g),
+  ].map(([, lado, estilo, valor, contexto]) => {
+    const v = (nome: string) => estilo!.match(new RegExp(`${nome}:\\s*([^;]+)`))?.[1]?.trim();
+    return {
+      lado: lado as NotaNoHtml['lado'],
+      x: parseFloat(v('--x')!),
+      y: parseFloat(v('--y')!),
+      lugares: LARGURAS_DO_PLANO.map((_, f) => (v(`--e${f}`) === 'none' ? null : v(`--s${f}`) === '1' ? 'abaixo' : v(`--s${f}`) === '-1' ? 'acima' : 'centro')),
+      valor: valor?.replace(/\s/g, ' '),
+      // A quebra de linha fica: ela muda o tamanho da nota.
+      contexto: contexto?.replace(/[^\S\n]/g, ' '),
+    };
+  });
+}
+
+/** Retângulo da nota em % do plano de `largura` por `altura` px, como o CSS a desenha. */
+function retanguloDaNota(n: NotaNoHtml, vertical: Vertical, largura: number, altura: number): Retangulo {
+  return retanguloDaCaixa(caixaDaNota({ x: n.x, y: n.y, lado: n.lado, verticais: [], ...medirNota(n.valor, n.contexto) }, vertical), largura, altura);
+}
+
+/** Em cada faixa de largura e altura do plano, cada nota visível fica no plano e não cruza linha, cota nem outra nota. */
+function notasSemCruzar(html: string) {
+  const notas = notasDe(html);
+  LARGURAS_DO_PLANO.forEach((largura, f) => {
+    for (const altura of ALTURAS_DO_PLANO) {
+      const visiveis = notas.flatMap((n) => (n.lugares[f] ? [{ n, r: retanguloDaNota(n, n.lugares[f]!, largura, altura) }] : []));
+      for (const [i, { n, r }] of visiveis.entries()) {
+        const onde = `${largura}x${altura}: ${n.valor ?? ''} ${n.contexto ?? ''}`;
+        expect(r.esquerda, onde).toBeGreaterThanOrEqual(-0.001);
+        expect(r.direita, onde).toBeLessThanOrEqual(100.001);
+        expect(r.topo, onde).toBeGreaterThanOrEqual(-0.001);
+        expect(r.base, onde).toBeLessThanOrEqual(100.001);
+        for (const [x1, y1, x2, y2] of trechos(html)) {
+          const cruza = Math.max(x1, x2) > r.esquerda && Math.min(x1, x2) < r.direita && Math.max(y1, y2) > r.topo && Math.min(y1, y2) < r.base;
+          expect(cruza, `${onde} sobre o trecho ${[x1, y1, x2, y2]}`).toBe(false);
+        }
+        for (const outra of visiveis.slice(i + 1)) expect(cruzam(r, outra.r), `${onde} sobre ${outra.n.contexto}`).toBe(false);
+      }
+    }
+  });
+  return notas;
 }
 
 const diasDoMes = (n: number, saldo: (i: number) => number, realizadosAte = Math.floor(n / 3)): PontoDoGrafico[] =>
   Array.from({ length: n }, (_, i) => ({ data: adicionarDias('2026-12-01', i), saldo: saldo(i), realizado: i <= realizadosAte }));
 
+/** Como o painel manda o mês atual: até hoje, e de hoje em diante o previsto, com hoje duas vezes. */
+const doPainel = (n: number, saldo: (i: number) => number, hoje: number): PontoDoGrafico[] => {
+  const dias = diasDoMes(n, saldo, n);
+  return [...dias.slice(0, hoje + 1), ...dias.slice(hoje).map((p) => ({ ...p, realizado: false }))];
+};
+
+/**
+ * Dezembro parecido com o da conta de exemplo: R$ 8.810,28 no dia 1, salário no dia 5, hoje dia 7, três
+ * contas (R$ 3.575,91) no dia 10 e o dia mais apertado no dia 28, a R$ 9.341,57.
+ */
+const dezembro = doPainel(31, (i) => (i < 4 ? 881028 : i < 9 ? 1401028 : i < 14 ? 1043437 : i < 19 ? 1010000 : i < 27 ? 970000 : 934157), 6);
+const contasDoDia10 = [
+  { data: '2026-12-10', descricao: 'Aluguel', valor: -200000 },
+  { data: '2026-12-10', descricao: 'Condomínio', valor: -100000 },
+  { data: '2026-12-10', descricao: 'Fatura do Cartão principal', valor: -57591 },
+];
+const apertado = { data: '2026-12-28', saldo: 934157, rotulo: 'Dia mais apertado' };
+const saldo = (props: Partial<Parameters<typeof GraficoDeSaldo>[0]> = {}) =>
+  renderToStaticMarkup(
+    createElement(GraficoDeSaldo, {
+      pontos: dezembro,
+      hoje: '2026-12-07',
+      rotulo: 'Saldo',
+      legenda: true,
+      destaque: apertado,
+      reservado: 270000,
+      livreParaGastar: 934157 - 270000,
+      movimentos: contasDoDia10,
+      ...props,
+    }),
+  );
+
 describe('saldo do mês', () => {
   const casos: [string, PontoDoGrafico[]][] = [
     ['um dia', diasDoMes(1, () => 50000)],
     ['mês inteiro', diasDoMes(31, (i) => 880000 + (i > 4 ? 520000 : 0) - i * 3000)],
-    ['valores altos', diasDoMes(31, (i) => 9_900_000_000 - i * 1_000_000)],
-    ['centavos', diasDoMes(31, (i) => 1 + (i % 7) * 14)],
+    ['valores altos', diasDoMes(31, (i) => 9_870_000_000 - i * 1_000_000)],
+    ['centavos', diasDoMes(31, (i) => 12 + (i % 7) * 50)],
     ['negativo', diasDoMes(31, (i) => 200000 - i * 15000)],
     ['tudo zero', diasDoMes(31, () => 0)],
+    ['muitos movimentos', diasDoMes(31, (i) => 500000 + ((i * 7919) % 13) * 20000 - i * 9000)],
   ];
   it.each(casos)('%s', (_, pontos) => {
     const props = { pontos, hoje: pontos[Math.floor(pontos.length / 3)]!.data, rotulo: 'Saldo', legenda: true };
     const html = renderToStaticMarkup(createElement(GraficoDeSaldo, props));
     conferir(html, leituraDe(GraficoDeSaldo(props)));
     eixoCoerente(html);
+    notasSemCruzar(html);
+    // Três intervalos na grade das linhas, e nenhuma área pintada sob elas.
+    expect(eixo(html).length).toBeLessThanOrEqual(5);
+    expect([...html.matchAll(/<path[^>]*class="([^"]*)"/g)].map((m) => m[1]).every((c) => /_(realizado|previsto)_/.test(c!))).toBe(true);
   });
 
-  it('centavos ganham duas casas no eixo', () => {
-    const html = renderToStaticMarkup(createElement(GraficoDeSaldo, { pontos: diasDoMes(31, (i) => 1 + (i % 7) * 14), rotulo: 'Saldo' }));
-    expect(eixo(html).map((m) => m.texto)).toContain('0,50');
+  it('valores pequenos: marcas em reais e, com passo abaixo de R$ 1, duas casas', () => {
+    const marcas = (saldo: (i: number) => number) => eixo(renderToStaticMarkup(createElement(GraficoDeSaldo, { pontos: diasDoMes(31, saldo), rotulo: 'Saldo' }))).map((m) => m.texto);
+    expect(marcas((i) => 12 + (i % 7) * 50)).toEqual(['R$ 4', '2', '0']);
+    expect(marcas((i) => 1 + (i % 7) * 14)).toEqual(['R$ 1,00', '0,50', '0,00']);
   });
 
-  it('o saldo do fim do mês fica rente ao último ponto e sai de cima do rótulo do dia mais apertado', () => {
-    // Sem destaque: embaixo, porque a linha chega de cima no último quarto.
-    expect(lugarDoRotuloFinal([35, 35, 38])).toEqual({ y: 38, abaixo: true });
-    expect(lugarDoRotuloFinal([40, 38])).toEqual({ y: 38, abaixo: false });
-    // Painel de 4/12/2026 a 390 px: R$ 9.341,57 no fim, R$ 9.700,00 antes e o dia mais apertado a R$ 8.810,28,
-    // num eixo até R$ 15 mil. Embaixo do fim, cobriria o rótulo do destaque; vai para cima do trecho.
-    const y = (reais: number) => ((15000 - reais) / 15000) * 100;
-    expect(lugarDoRotuloFinal([y(9700), y(9700), y(9341.57)], [{ y: y(8810.28), acima: false }])).toEqual({ y: y(9700), abaixo: false });
-    // Sem lugar perto do ponto que não cruze o destaque: o rótulo sai.
-    expect(lugarDoRotuloFinal([10, 90, 50], [{ y: 52, acima: false }])).toBeNull();
-    // Destaque em cima do ponto a 90% e fim do mês a 72%: a 320 px o rótulo do destaque tem duas linhas
-    // e sobe até 64,4%, então a posição rente (58,7% a 68,7%) o cruzaria.
-    expect(lugarDoRotuloFinal([72], [{ y: 90, acima: true }])).not.toEqual({ y: 72, abaixo: false });
+  it('o previsto de hoje desce no meio do dia de hoje; sem ele, o degrau fica no dia do primeiro previsto', () => {
+    const caminhoPrevisto = (pontos: PontoDoGrafico[]) => renderToStaticMarkup(createElement(GraficoDeSaldo, { pontos, hoje: '2026-12-07', rotulo: 'Saldo' })).match(/<path d="([^"]+)" class="_previsto_/)![1]!;
+    // Hoje com uma conta em atraso: o previsto do fim do dia já é menor que o saldo de agora.
+    const comAtraso = doPainel(31, (i) => (i < 6 ? 900000 : 800000), 6).map((p, i, l) => (p.data === '2026-12-07' && !p.realizado && l[i - 1]?.data === p.data ? { ...p, saldo: 700000 } : p));
+    const meioDeHoje = ((6.5 / 31) * 100).toFixed(2);
+    expect(caminhoPrevisto(comAtraso).startsWith(`M${meioDeHoje},20H${meioDeHoje}V30`)).toBe(true);
+    // Sem o ponto previsto de hoje, a ligação vai até o fim de hoje e o degrau fica no dia 8.
+    const semHoje = diasDoMes(31, (i) => (i < 7 ? 900000 : 400000), 6);
+    expect(caminhoPrevisto(semHoje)).toMatch(new RegExp(`^M${((7 / 31) * 100).toFixed(2)},`));
   });
 
-  describe('nenhum degrau atravessa o saldo do fim do mês, nem no plano mais estreito (186 px por 180)', () => {
-    /** Retângulo do rótulo final em % do plano, ou null se ele não aparece. */
-    function retanguloDoRotulo(html: string) {
-      const r = html.match(/style="--x:\s*100%;--y:\s*([\d.]+)%"( data-abaixo="true")?>([^<]+)<\/span>/);
-      if (!r) return null;
-      const y = Number(r[1]);
-      const [de, ate] = r[2] ? [y + 6 / 1.8, y + 28 / 1.8] : [y - 28 / 1.8, y - 6 / 1.8];
-      return { x: 100 - ((r[3]!.length * 6.5 + 16) / 186) * 100, de, ate };
-    }
-    const salario = (dia: number) => diasDoMes(31, (i) => 500000 - i * 7000 + (i >= dia - 1 ? 680000 : 0), 6);
-    const negativo = diasDoMes(31, (i) => 180000 - i * 14000 + (i > 20 ? 300000 : 0), 3);
-    const casos: [string, PontoDoGrafico[], number?][] = [
-      ['salário no dia 30, fim a 3% do topo', salario(30), 27],
-      ['salário no dia 29', salario(29), 27],
-      ['fica negativo, com o degrau do dia 22', negativo, 20],
-      ['centavos em serra', diasDoMes(31, (i) => 1 + (i % 7) * 14)],
-    ];
-    it.each(casos)('%s', (_, pontos, apertado) => {
-      const destaque = apertado === undefined ? null : { data: pontos[apertado]!.data, saldo: pontos[apertado]!.saldo, rotulo: 'Dia mais apertado' };
-      const html = renderToStaticMarkup(createElement(GraficoDeSaldo, { pontos, hoje: pontos[6]!.data, rotulo: 'Saldo', destaque }));
-      const rotulo = retanguloDoRotulo(html);
-      if (!rotulo) return;
-      for (const [x1, y1, x2, y2] of trechos(html)) {
-        const cruza = Math.max(x1, x2) > rotulo.x && Math.max(y1, y2) > rotulo.de && Math.min(y1, y2) < rotulo.ate;
-        expect(cruza, `trecho ${[x1, y1, x2, y2]} sob o rótulo ${JSON.stringify(rotulo)}`).toBe(false);
-      }
+  it('o caminho tem um degrau por mudança de saldo, não um por dia', () => {
+    const html = renderToStaticMarkup(createElement(GraficoDeSaldo, { pontos: dezembro, rotulo: 'Saldo' }));
+    const comandos = [...html.matchAll(/<path d="([^"]+)"/g)].map((m) => m[1]!.match(/V/g)?.length ?? 0);
+    // Até hoje: o salário. Previsto: 10, 15, 20 e 28 de dezembro.
+    expect(comandos).toEqual([1, 4]);
+  });
+
+  describe('a régua do livre para gastar', () => {
+    it('faixa do reservado sobre o zero, cota do topo dela até o dia mais apertado e a nota com o número do cartão', () => {
+      const html = saldo();
+      expect(html).toMatch(/_faixaDoReservado_/);
+      const [, de, ate] = html.match(/_cota_\w+" style="--x:[\d.]+%;--de:([\d.]+)%;--ate:([\d.]+)%"/)!.map(Number);
+      // Eixo de 0 a R$ 15 mil: o dia mais apertado a R$ 9.341,57 e o topo do reservado a R$ 2.700,00.
+      expect(de).toBeCloseTo(((1_500_000 - 934157) / 1_500_000) * 100);
+      expect(ate).toBeCloseTo(((1_500_000 - 270000) / 1_500_000) * 100);
+      const notas = notasSemCruzar(html);
+      expect(notas.find((n) => n.contexto === 'livre para gastar')).toMatchObject({ valor: 'R$ 6.641,57', lugares: ['centro', 'centro', 'centro', 'centro'] });
+      expect(notas.find((n) => n.contexto?.startsWith('Guardado em metas'))?.contexto).toBe('Guardado em metas · R$ 2.700,00');
+      expect(html).toMatch(/Guardado em metas, R\$\s2\.700,00; livre para gastar, R\$\s6\.641,57\./);
     });
 
-    it('com a linha descendo até o fim, o rótulo continua embaixo do último ponto', () => {
-      const html = renderToStaticMarkup(createElement(GraficoDeSaldo, { pontos: diasDoMes(31, (i) => 900000 - i * 10000), rotulo: 'Saldo' }));
-      expect(retanguloDoRotulo(html)).not.toBeNull();
-      expect(html).toMatch(/data-abaixo="true">R\$/);
-    });
-  });
-
-  it('o fim do mês com o mesmo valor do dia mais apertado não repete o rótulo', () => {
-    const comFim = (fim: number) => {
-      const pontos = diasDoMes(31, (i) => (i < 25 ? 900000 - i * 10000 : i === 30 ? fim : 650000));
-      return renderToStaticMarkup(
-        createElement(GraficoDeSaldo, { pontos, rotulo: 'Saldo', destaque: { data: pontos[25]!.data, saldo: 650000, rotulo: 'Dia mais apertado: R$ 6.500,00' } }),
-      );
-    };
-    const rotuloFinal = /style="--x:\s*100%;--y:\s*[\d.]+%"(?: data-abaixo="true")?>R\$/;
-    expect(comFim(650000)).not.toMatch(rotuloFinal);
-    expect(comFim(660000)).toMatch(rotuloFinal);
-  });
-
-  it('o fim que repete o dia mais apertado só sai na largura em que o rótulo dele aparece', () => {
-    const comDestaqueEm = (pontos: PontoDoGrafico[], dia: number) =>
-      renderToStaticMarkup(
-        createElement(GraficoDeSaldo, { pontos, rotulo: 'Saldo', destaque: { data: pontos[dia]!.data, saldo: pontos[dia]!.saldo, rotulo: 'Dia mais apertado: R$ 0,00' } }),
-      );
-    const lugares = (html: string) => html.match(/data-estreito="(\w+)" data-largo="(\w+)"/)!.slice(1);
-    const rotuloFinal = (html: string) => html.match(/class="[^"]*_rotuloFinal_[^"]*"( data-so-no="(\w+)")? style/);
-    // Patamar rente à base até o fim do mês: o rótulo do destaque não tem lugar em largura nenhuma, e o do fim fica nas duas.
-    const patamar = comDestaqueEm(diasDoMes(31, (i) => (i < 14 ? 900000 - i * 55000 : 120000)), 14);
-    expect(lugares(patamar)).toEqual(['nenhum', 'nenhum']);
-    expect(rotuloFinal(patamar)).not.toBeNull();
-    expect(rotuloFinal(patamar)![2]).toBeUndefined();
-    // No fundo do plano o rótulo do destaque só cabe no gráfico largo: o do fim fica só no estreito.
-    const fundo = comDestaqueEm(diasDoMes(31, (i) => (i < 5 ? 400000 : 0)), 20);
-    expect(lugares(fundo)).toEqual(['nenhum', 'acima']);
-    expect(rotuloFinal(fundo)?.[2]).toBe('estreito');
-  });
-
-  describe('o rótulo do dia mais apertado não cobre nenhuma linha, no celular (186 px) nem no gráfico largo (400 px)', () => {
-    /** Lugar e retângulo do rótulo em % do plano de `largura` por `alturaDoPlano` px, como o CSS o desenha; null se não aparece. */
-    function retanguloDoDestaque(html: string, variante: 'estreito' | 'largo', alturaDoPlano = 180) {
-      const r = html.match(/style="--x:\s*([\d.]+)%;--y:\s*([\d.]+)%;--p:\s*([\d.]+)" data-estreito="(\w+)" data-largo="(\w+)">([^<]+)<\/span>/);
-      expect(r, 'rótulo do destaque no HTML').not.toBeNull();
-      const [x, y, lugar, texto] = [Number(r![1]), Number(r![2]), variante === 'estreito' ? r![4]! : r![5]!, r![6]!];
-      if (lugar === 'nenhum') return { lugar, ret: null };
-      const largura = variante === 'estreito' ? PLANO_ESTREITO : PLANO_LARGO;
-      const fracao = Math.min(1, (texto.length * 7 + 16) / largura);
-      const px = 100 / alturaDoPlano;
-      const altura = (4 + 18 * Math.ceil((texto.length * 7) / (largura - 16))) * px;
-      const [de, ate] = lugar === 'abaixo' ? [y + 9 * px, y + 9 * px + altura] : [y - 9 * px - altura, y - 9 * px];
-      return { lugar, ret: { esquerda: x * (1 - fracao), direita: x * (1 - fracao) + fracao * 100, de, ate } };
-    }
-    function semCruzar(html: string) {
-      for (const variante of ['estreito', 'largo'] as const) {
-        const { ret } = retanguloDoDestaque(html, variante);
-        if (!ret) continue;
-        expect(ret.de).toBeGreaterThanOrEqual(0);
-        expect(ret.ate).toBeLessThanOrEqual(100.001);
-        for (const [x1, y1, x2, y2] of trechos(html)) {
-          const cruza = Math.max(x1, x2) > ret.esquerda && Math.min(x1, x2) < ret.direita && Math.max(y1, y2) > ret.de && Math.min(y1, y2) < ret.ate;
-          expect(cruza, `${variante}: trecho ${[x1, y1, x2, y2]} sob ${JSON.stringify(ret)}`).toBe(false);
-        }
-      }
-    }
-    const saldoCom = (pontos: PontoDoGrafico[], dia: number) =>
-      renderToStaticMarkup(
-        createElement(GraficoDeSaldo, {
-          pontos,
-          hoje: pontos[2]!.data,
-          rotulo: 'Saldo',
-          destaque: { data: pontos[dia]!.data, saldo: pontos[dia]!.saldo, rotulo: `Dia mais apertado: R$ ${(pontos[dia]!.saldo / 100).toFixed(2)}` },
-        }),
-      );
-    const projecaoCom = (hoje: string, ate: string, pontos: { data: string; saldo: number }[], outra?: { data: string; saldo: number }[]) => {
-      const menor = pontos.reduce((a, b) => (b.saldo < a.saldo ? b : a));
-      return renderToStaticMarkup(
-        createElement(GraficoDaProjecao, {
-          hoje,
-          ate,
-          series: [{ nome: 'Projeção', pontos, estilo: 'previsto' }, ...(outra ? [{ nome: 'Com as hipóteses', pontos: outra, estilo: 'cenario' as const }] : [])],
-          destaque: { ...menor, rotulo: `Dia mais apertado: R$ ${(menor.saldo / 100).toFixed(2)}` },
-          oculto: false,
-          descricao: 'Saldo previsto.',
-        }),
-      );
-    };
-    // Doze meses parecidos com os da conta exemplo: o mês desce até o salário, e cada salário sobe o patamar.
-    const hoje = '2026-12-04';
-    const dozeMeses = Array.from({ length: 120 }, (_, k) => ({ data: adicionarDias(hoje, k * 3), saldo: 1500000 - ((k * 3) % 30) * 20000 + Math.floor((k * 3) / 30) * 250000 }));
-    const negativo = diasDoMes(31, (i) => 180000 - i * 14000 + (i > 20 ? 300000 : 0), 3);
-
-    it('doze meses da projeção', () => semCruzar(projecaoCom(hoje, '2027-11-30', dozeMeses)));
-    it('doze meses com a outra linha passando abaixo do mínimo da projeção', () =>
-      semCruzar(projecaoCom(hoje, '2027-11-30', dozeMeses, dozeMeses.map((p, k) => ({ ...p, saldo: p.saldo - 300000 + (k % 7) * 90000 })))));
-    it('saldo que fica negativo, com o degrau do dia 22', () => semCruzar(saldoCom(negativo, 20)));
-    it('mínimo isolado no meio de um mês plano', () => semCruzar(saldoCom(diasDoMes(31, (i) => (i === 20 ? 100000 : 400000)), 20)));
-
-    it('no mínimo isolado, o rótulo sai no celular, onde tomaria o plano inteiro, e fica embaixo no largo', () => {
-      // Eixo de 0 a R$ 4.000: o menor saldo, R$ 1.000, fica a 75% da altura, e o resto do mês no topo.
-      const html = saldoCom(diasDoMes(31, (i) => (i === 20 ? 100000 : 400000)), 20);
-      expect(retanguloDoDestaque(html, 'estreito').lugar).toBe('nenhum');
-      expect(retanguloDoDestaque(html, 'largo').lugar).toBe('abaixo');
+    it('a maior queda depois de hoje vira nota, com as contas do dia', () => {
+      const queda = notasSemCruzar(saldo()).find((n) => n.valor?.startsWith('−'));
+      expect(queda).toMatchObject({ valor: '−R$ 3.575,91', contexto: '10 de dez · 3 contas' });
+      // No plano estreito, a nota da cota vem primeiro e ocupa o lugar de baixo: a queda sobe para cima da linha.
+      expect(queda!.lugares).toEqual(['acima', 'acima', 'abaixo', 'abaixo']);
+      // A nota é aria-hidden: o leitor de tela ouve a queda no resumo.
+      expect(saldo().match(/<figcaption[^>]*>([^<]*)<\/figcaption>/)![1]!.replace(/\s/g, ' ')).toContain('Maior queda prevista, −R$ 3.575,91 em 10 de dez, 3 contas.');
     });
 
-    it('no fundo do plano, com o trecho sob o rótulo plano, ele sobe para cima do ponto', () => {
-      const pontos = diasDoMes(31, (i) => (i < 5 ? 400000 : 0));
-      const html = saldoCom(pontos, 20);
-      expect(retanguloDoDestaque(html, 'largo').lugar).toBe('acima');
-      // No celular o rótulo tomaria o plano inteiro, e o começo do mês, lá no alto, passaria por ele.
-      expect(retanguloDoDestaque(html, 'estreito').lugar).toBe('nenhum');
-      // Na projeção o destaque é o primeiro mínimo: R$ 1,00 no resto do mês o deixa no dia 20.
-      const projecao = projecaoCom(pontos[0]!.data, pontos[30]!.data, pontos.map(({ data, saldo }, i) => ({ data, saldo: i === 20 ? 0 : saldo || 100 })));
-      expect(retanguloDoDestaque(projecao, 'largo').lugar).toBe('acima');
+    it('no máximo duas notas, além do nome da faixa', () => {
+      expect(notasDe(saldo()).filter((n) => !n.contexto?.startsWith('Guardado')).length).toBeLessThanOrEqual(2);
     });
 
-    describe('nem o valor no fim das linhas do simulador, que só aparece no gráfico largo', () => {
-      /** Pílulas do fim das linhas em % do plano largo mais estreito (400 px) de `alturaDoPlano` px: chave, vão, valor e respiro. */
-      function rotulosFinais(html: string, alturaDoPlano = 180) {
-        const px = 100 / alturaDoPlano;
-        return [...html.matchAll(/_rotuloFinal_[^"]*" style="--y:\s*([\d.]+)%"( data-abaixo="true")?>.*?<\/span>([^<]+)<\/span>/g)].map((r) => {
-          const y = Number(r[1]);
-          const [de, ate] = r[2] ? [y + 6 * px, y + 28 * px] : [y - 28 * px, y - 6 * px];
-          return { texto: r[3]!, esquerda: 100 - ((r[3]!.length * 7 + 40) / PLANO_LARGO) * 100, direita: 100, de, ate };
-        });
-      }
-      /** O círculo de 10 px do dia mais apertado, no mesmo plano. */
-      function pontoDoDestaque(html: string, alturaDoPlano: number) {
-        const p = html.match(/_destaque_[^"]*" style="--x:\s*([\d.]+)%;--y:\s*([\d.]+)%"/);
-        expect(p, 'ponto do destaque no HTML').not.toBeNull();
-        const [x, y, raio] = [Number(p![1]), Number(p![2]), 5];
-        return { esquerda: x - (raio / PLANO_LARGO) * 100, direita: x + (raio / PLANO_LARGO) * 100, de: y - (raio / alturaDoPlano) * 100, ate: y + (raio / alturaDoPlano) * 100 };
-      }
-      type Retangulo = { esquerda: number; direita: number; de: number; ate: number };
-      const cruzam = (a: Retangulo, b: Retangulo) => a.esquerda < b.direita && b.esquerda < a.direita && a.de < b.ate && b.de < a.ate;
-      const queSobe = (data: string) => 300000 + (31 - separarData(data).dia) * 20000 + separarData(data).mes * 1000;
-      const queDesce = (data: string) => 1500000 - separarData(data).dia * 15000;
-      /** O simulador marca o dia mais apertado do cenário: a projeção `base` com cada movimento do seu dia em diante. */
-      const simulador = (ate: string, movimentos: [string, number][], base = queSobe) => {
-        const hoje = '2026-12-07';
-        const projecao = Array.from({ length: diferencaEmDias(hoje, ate) + 1 }, (_, i) => {
-          const data = adicionarDias(hoje, i);
-          return { data, saldo: base(data) };
-        });
-        const cenario = projecao.map((p) => ({ ...p, saldo: p.saldo + movimentos.reduce((soma, [dia, valor]) => soma + (p.data >= dia ? valor : 0), 0) }));
-        const menor = cenario.reduce((a, b) => (b.saldo < a.saldo ? b : a));
-        const html = renderToStaticMarkup(
-          createElement(GraficoDaProjecao, {
-            hoje,
-            ate,
-            series: [
-              { nome: 'Projeção', pontos: projecao, estilo: 'previsto' },
-              { nome: 'Com as hipóteses', pontos: cenario, estilo: 'cenario' },
-            ],
-            destaque: { ...menor, rotulo: `Dia mais apertado: ${textoDoValor(menor.saldo)}` },
-            oculto: false,
-            descricao: 'Saldo dia a dia.',
-          }),
-        );
-        return { html, menor: textoDoValor(menor.saldo) };
-      };
-      const casos: [string, string, [string, number][], ((data: string) => number)?][] = [
-        ...['2026-12-31', '2027-02-28'].flatMap((ate) =>
-          [-800000, -500000, -300000, -150000, 500000, 1050000].flatMap((valor) =>
-            Array.from({ length: 8 }, (_, k): [string, string, [string, number][]] => [`até ${ate}, movimento de ${valor} em ${adicionarDias(ate, -k)}`, ate, [[adicionarDias(ate, -k), valor]]]),
-          ),
-        ),
-        // A 220 px: o rótulo do destaque embaixo do ponto e o do fim em cima do dele, a menos de 15 px a 180, se cruzavam.
-        ['receita de R$ 8.000,00 em 22/12 num mês que desce', '2026-12-31', [['2026-12-22', 800000]], queDesce],
-        // O fim do cenário, embaixo da linha, ficava sob o ponto do dia mais apertado, pintado depois e por cima do valor.
-        ['gasto de R$ 9.000,00 em 29/12 e receita de R$ 2.500,00 no último dia', '2026-12-31', [['2026-12-29', -900000], ['2026-12-31', 250000]]],
-      ];
+    it('livre negativo: a cota em alerta e a nota diz quanto falta para as metas', () => {
+      // R$ 10.000,00 até o dia 20, R$ 4.000,00 dali em diante, e R$ 8.000,00 reservados.
+      const pontos = diasDoMes(31, (i) => (i < 20 ? 1_000_000 : 400000), 6);
+      const html = saldo({ pontos, destaque: { data: pontos[20]!.data, saldo: 400000, rotulo: 'Dia mais apertado' }, reservado: 800000, livreParaGastar: -400000 });
+      expect(html).toMatch(/_cota_\w+" data-alerta="true"/);
+      const nota = notasSemCruzar(html).find((n) => n.contexto === 'faltam para as metas');
+      expect(nota?.valor).toBe('R$ 4.000,00');
+      expect(nota!.lugares.some((l) => l !== null)).toBe(true);
+    });
 
-      it.each(casos)('%s', (_, ate, movimentos, base) => {
-        const { html, menor } = simulador(ate, movimentos, base);
-        // O plano largo tem 180 px de altura e, a partir de 900 px de tela, 220.
-        for (const altura of ALTURAS_DO_PLANO) {
-          const { ret } = retanguloDoDestaque(html, 'largo', altura);
-          const ponto = pontoDoDestaque(html, altura);
-          const finais = rotulosFinais(html, altura);
-          for (const [i, f] of finais.entries()) {
-            expect(f.de, `${f.texto} dentro do plano`).toBeGreaterThanOrEqual(0);
-            expect(f.ate, `${f.texto} dentro do plano`).toBeLessThanOrEqual(100.001);
-            for (const outro of finais.slice(i + 1)) expect(cruzam(f, outro), `${altura} px: ${f.texto} sob ${outro.texto}`).toBe(false);
-            expect(cruzam(f, ponto), `${altura} px: ${f.texto} sob o ponto ${JSON.stringify(ponto)}`).toBe(false);
-            if (!ret) continue;
-            // O valor do dia mais apertado já está escrito no rótulo dele.
-            expect(f.texto, 'fim que repete o destaque').not.toBe(menor);
-            expect(cruzam(f, { esquerda: ret.esquerda, direita: ret.direita, de: ret.de, ate: ret.ate }), `${altura} px: ${f.texto} sob ${JSON.stringify(ret)}`).toBe(false);
-          }
-        }
-      });
+    it('faltando para as metas na conta de exemplo, a nota fica embaixo do dia mais apertado, onde a linha não passa', () => {
+      // O reservado passa do dia mais apertado, e a linha antes dele passa pelo meio da cota.
+      const html = saldo({ reservado: 1_200_000, livreParaGastar: 934157 - 1_200_000 });
+      expect(html).toMatch(/_cota_\w+" data-alerta="true"/);
+      const nota = notasSemCruzar(html).find((n) => n.contexto === 'faltam para as metas');
+      expect(nota).toMatchObject({ valor: 'R$ 2.658,43', lugares: ['abaixo', 'abaixo', 'abaixo', 'abaixo'] });
+      expect(nota!.y).toBeCloseTo(((1_500_000 - 934157) / 1_500_000) * 100);
+    });
 
-      it('o gasto no último dia leva a linha do cenário ao dia mais apertado: o fim dela sai e o rótulo do destaque fica', () => {
-        const { html, menor } = simulador('2026-12-31', [['2026-12-31', -150000]]);
-        expect(retanguloDoDestaque(html, 'largo').lugar).not.toBe('nenhum');
-        expect(rotulosFinais(html).map((f) => f.texto)).not.toContain(menor);
-      });
+    it('sem a régua (o painel sem reservado e livre), o dia mais apertado ganha nota, antes da queda', () => {
+      const html = saldo({ reservado: undefined, livreParaGastar: null });
+      expect(html).not.toMatch(/_cota_|_faixaDoReservado_/);
+      const notas = notasSemCruzar(html);
+      expect(notas.map((n) => [n.valor, n.contexto])).toEqual([
+        ['R$ 9.341,57', 'dia mais apertado · 28 de dez'],
+        ['−R$ 3.575,91', '10 de dez · 3 contas'],
+      ]);
+      // Embaixo do ponto a partir da tela de 390; no plano de 236 px, embaixo cruza o rótulo "5 mil" e em cima, a linha.
+      expect(notas[0]!.lugares).toEqual([null, 'abaixo', 'abaixo', 'abaixo']);
+      // Com os valores ocultos, a nota diz só o que o ponto é.
+      expect(notasDe(saldo({ reservado: undefined, livreParaGastar: null, oculto: true }))[0]).toMatchObject({ valor: undefined, contexto: 'dia mais apertado · 28 de dez' });
+    });
+
+    it('a linha de hoje conta como obstáculo: o nome da faixa que a cruzaria não aparece', () => {
+      const faixa = notasDe(saldo()).find((n) => n.contexto?.startsWith('Guardado'))!;
+      // No plano de 236 px, o nome com o valor vai da borda direita até antes da linha de hoje (dia 7, a 21%).
+      expect(faixa.lugares[0]).toBeNull();
+      expect(faixa.lugares.slice(1).every((l) => l === 'acima')).toBe(true);
+    });
+
+    it('sem reservado: sem faixa, e a cota sai do zero', () => {
+      const html = saldo({ reservado: 0, livreParaGastar: 934157 });
+      expect(html).not.toMatch(/_faixaDoReservado_/);
+      expect(html).toMatch(/_cota_\w+" style="--x:[\d.]+%;--de:[\d.]+%;--ate:100%"/);
+    });
+
+    it('cota curta: só a linha, e o número fica no cartão', () => {
+      // R$ 9.000,00 reservados: a cota vai de R$ 9.000,00 a R$ 9.341,57, uns 4 px.
+      const html = saldo({ reservado: 900000, livreParaGastar: 34157 });
+      expect(html).toMatch(/_cota_/);
+      expect(notasDe(html).find((n) => n.contexto === 'livre para gastar')).toBeUndefined();
+    });
+
+    it('mês passado: só o saldo até hoje, sem régua e sem notas de previsão', () => {
+      const novembro = Array.from({ length: 30 }, (_, i) => ({ data: adicionarDias('2026-11-01', i), saldo: 900000 - i * 1000, realizado: true }));
+      const html = saldo({ pontos: novembro, hoje: undefined, destaque: null, livreParaGastar: null });
+      expect(html).not.toMatch(/_cota_|_faixaDoReservado_|_nota_/);
+      // Mês fechado: o saldo não é "até hoje", nem na leitura nem na tabela, e a tabela fica sem a situação.
+      expect(html).not.toMatch(/até hoje|Situação/i);
+      const nomes = leituraDe(GraficoDeSaldo({ pontos: novembro, rotulo: 'Saldo' }))!.flatMap((p) => p.series.map((s) => s.nome));
+      expect(new Set(nomes)).toEqual(new Set(['Saldo']));
+    });
+
+    it('a maior queda no dia mais apertado não vira uma segunda nota', () => {
+      const pontos = diasDoMes(31, (i) => (i < 20 ? 1_000_000 : 400000), 6);
+      const html = saldo({ pontos, destaque: { data: pontos[20]!.data, saldo: 400000, rotulo: 'Dia mais apertado' }, reservado: 0, livreParaGastar: 400000 });
+      expect(notasDe(html).filter((n) => n.valor?.startsWith('−'))).toHaveLength(0);
+    });
+
+    it('um dia só no mês: o ponto, sem degrau e sem nota de queda', () => {
+      const html = saldo({ pontos: [{ data: '2026-12-31', saldo: 50000, realizado: true }], hoje: '2026-12-31', destaque: null, livreParaGastar: null });
+      expect(html).toMatch(/_pontoUnico_/);
+      expect(html).not.toMatch(/<path|_nota_/);
     });
   });
 
-  it('o rótulo do dia mais apertado leva o x do ponto em --p, que o prende ao plano em qualquer dia', () => {
-    const pontos = diasDoMes(31, (i) => 900000 + Math.abs(i - 15) * 1000);
-    const html = renderToStaticMarkup(
-      createElement(GraficoDeSaldo, { pontos, hoje: pontos[2]!.data, rotulo: 'Saldo', destaque: { data: pontos[15]!.data, saldo: pontos[15]!.saldo, rotulo: 'Dia mais apertado: R$ 9.000,00' } }),
-    );
-    const rotulo = html.match(/style="--x:\s*([\d.]+)%;--y:\s*[\d.]+%;--p:\s*([\d.]+)"[^>]*>Dia mais apertado/);
-    expect(rotulo).not.toBeNull();
-    expect(Number(rotulo![2])).toBeCloseTo(Number(rotulo![1]));
-    expect(Number(rotulo![2])).toBeCloseTo(50);
+  it('no mês atual, o saldo que já aconteceu se chama "Até hoje" na leitura e na tabela', () => {
+    expect(saldo()).toMatch(/até hoje/);
+    expect(leituraDe(GraficoDeSaldo({ pontos: dezembro, hoje: '2026-12-07', rotulo: 'Saldo' }))![0]!.series[0]!.nome).toBe('Até hoje');
   });
 
-  it('valores ocultos somem do desenho, da legenda e do resumo', () => {
-    const pontos = diasDoMes(31, (i) => 200000 - i * 15000);
-    const html = renderToStaticMarkup(
-      createElement(GraficoDeSaldo, { pontos, hoje: pontos[5]!.data, oculto: true, rotulo: 'Saldo', destaque: { data: pontos[30]!.data, saldo: -250000, rotulo: 'Dia mais apertado' } }),
-    );
+  it('"hoje" vai no eixo do tempo, em negrito, e o primeiro dia abre o eixo', () => {
+    const eixoDoTempo = saldo().match(/_eixoDoTempo_[^>]*>(.*?)<\/div>/)![1]!;
+    expect(eixoDoTempo).toMatch(/data-hoje="true">hoje</);
+    expect(eixoDoTempo).toMatch(/data-inicio="true"[^>]*>1 de dez</);
+  });
+
+  it('valores ocultos somem do desenho, das notas e do resumo; o que cada nota é continua', () => {
+    const html = saldo({ oculto: true });
     expect(html).not.toMatch(VALOR_NA_TELA);
+    const contextos = notasDe(html).map((n) => n.contexto);
+    expect(contextos).toContain('livre para gastar');
+    expect(contextos).toContain('Guardado em metas');
+    expect(notasDe(html).every((n) => n.valor === undefined)).toBe(true);
+    // O resumo para o leitor de tela diz o que as notas dizem, sem os números.
+    const resumo = html.match(/<figcaption[^>]*>([^<]*)<\/figcaption>/)![1]!.replace(/\s/g, ' ');
+    expect(resumo).toBe('Saldo. Dia mais apertado, 28 de dez. Maior queda prevista em 10 de dez, 3 contas.');
   });
 
   it('com os valores ocultos, a leitura dos três gráficos recebe só o sinal de cada número', () => {
@@ -383,7 +361,17 @@ describe('saldo do mês', () => {
       { nome: 'Com as hipóteses', pontos: pontos.map(({ data, saldo }) => ({ data, saldo: saldo - 50000 })), estilo: 'cenario' },
     ];
     soSinais(leituraDe(GraficoDaProjecao({ hoje: pontos[0]!.data, ate: pontos[30]!.data, series, oculto: true, descricao: 'Saldo previsto.' })));
-    const colunas = { rotulo: 'Colunas', meses: ['2026-11', '2026-12'], series: [{ nome: 'Receitas', cor: 'var(--entrada)', valores: [520000, 0] }, { nome: 'Despesas', cor: 'var(--borda-controle)', valores: [-31460, 480000] }], oculto: true, children: null };
+    const colunas = {
+      rotulo: 'Colunas',
+      meses: ['2026-11', '2026-12'],
+      series: [
+        { nome: 'Receitas', cor: 'var(--entrada)', valores: [520000, 0] },
+        { nome: 'Despesas', cor: 'var(--saida)', valores: [-474425, -31460] },
+      ],
+      resultado: { nome: 'Sobrou', sinal: 'sempre' as const },
+      oculto: true,
+      children: null,
+    };
     soSinais(leituraDe(GraficoDeColunas(colunas)));
     // Sem ocultar, os valores continuam inteiros.
     expect(leituraDe(GraficoDeSaldo({ pontos, rotulo: 'Saldo' }))![0]!.series[0]!.valor).toBe(200000);
@@ -391,12 +379,13 @@ describe('saldo do mês', () => {
 });
 
 describe('projeção', () => {
-  const hoje = '2026-12-04';
+  const hoje = '2026-12-07';
   const serie = (ate: string, passo: number, saldo: (i: number) => number): SerieDoGrafico['pontos'] => {
     const pontos = [];
     for (let i = 0, d = hoje; d <= ate; i += passo, d = adicionarDias(hoje, i)) pontos.push({ data: d, saldo: saldo(i) });
     return pontos;
   };
+  const fimDoMes = dezembro.slice(6).filter((p, i, l) => i === 0 || p.saldo !== l[i - 1]!.saldo).map(({ data, saldo }) => ({ data, saldo }));
 
   it('um dia só (hoje é o último do período)', () => {
     const props = { hoje: '2026-12-31', ate: '2026-12-31', series: [{ nome: 'Previsto', pontos: [{ data: '2026-12-31', saldo: 120000 }], estilo: 'previsto' as const }], oculto: false, descricao: 'Saldo previsto.' };
@@ -405,7 +394,28 @@ describe('projeção', () => {
     expect(leituraDe(GraficoDaProjecao(props))).toHaveLength(1);
   });
 
-  it('doze meses, duas séries, com saldo negativo: um ponto de leitura por dia', () => {
+  it('fim do mês: o dia mais apertado e a maior queda como notas, sem faixas de mês', () => {
+    const html = renderToStaticMarkup(
+      createElement(GraficoDaProjecao, {
+        hoje,
+        ate: '2026-12-31',
+        series: [{ nome: 'Previsto', pontos: fimDoMes, estilo: 'previsto' }],
+        destaque: { data: '2026-12-28', saldo: 934157 },
+        movimentos: contasDoDia10,
+        oculto: false,
+        descricao: 'Saldo previsto.',
+      }),
+    );
+    const notas = notasSemCruzar(html);
+    expect(notas.map((n) => [n.valor, n.contexto])).toEqual([
+      ['R$ 9.341,57', 'dia mais apertado · 28 de dez'],
+      ['−R$ 3.575,91', '10 de dez · 3 contas'],
+    ]);
+    expect(html).not.toMatch(/_zebra_/);
+    eixoCoerente(html);
+  });
+
+  it('doze meses, duas séries, com saldo negativo: um ponto de leitura por dia e faixas alternadas por mês', () => {
     const ate = '2027-11-30';
     const props = {
       hoje,
@@ -422,88 +432,265 @@ describe('projeção', () => {
     const leitura = leituraDe(GraficoDaProjecao(props))!;
     conferir(html, leitura);
     eixoCoerente(html);
-    expect(leitura).toHaveLength(362);
+    notasSemCruzar(html);
+    expect(leitura).toHaveLength(diferencaEmDias(hoje, ate) + 1);
     expect(leitura[0]!.nota!.map((n) => n.replace(/\s/g, ' '))).toEqual(['+R$ 5.200,00 Salário']);
     expect(leitura[0]!.detalhes).toEqual([{ nome: 'Diferença', valor: -50000, sinal: 'sempre' }]);
-    // Os pontos de fim de mês saem em horizontes longos.
+    // Doze meses, de dezembro a novembro: seis faixas, nos meses pares a partir de janeiro, e nenhum ponto de fim de mês.
+    expect(html.match(/_zebra_/g)).toHaveLength(6);
     expect(html).not.toMatch(/fimDoMes/);
   });
 
-  it('valores ocultos somem também dos rótulos no fim das linhas', () => {
-    const ate = '2027-02-28';
-    const props = {
-      hoje,
-      ate,
-      series: [
-        { nome: 'Projeção', pontos: serie(ate, 10, () => 900000), estilo: 'previsto' as const },
-        { nome: 'Com as hipóteses', pontos: serie(ate, 10, () => 100000), estilo: 'cenario' as const },
-      ],
-      oculto: true,
-      descricao: 'Saldo dia a dia.',
+  describe('simulador', () => {
+    /** A projeção `base` e o cenário com cada movimento do seu dia em diante, com o dia mais apertado do cenário. */
+    const simulador = (ate: string, movimentos: [string, number][], base = (i: number) => 1_400_000 - (i % 30) * 15000, oculto = false) => {
+      const projecao = Array.from({ length: diferencaEmDias(hoje, ate) + 1 }, (_, i) => ({ data: adicionarDias(hoje, i), saldo: base(i) }));
+      const cenario = projecao.map((p) => ({ ...p, saldo: p.saldo + movimentos.reduce((soma, [dia, valor]) => soma + (p.data >= dia ? valor : 0), 0) }));
+      const menor = cenario.reduce((a, b) => (b.saldo < a.saldo ? b : a));
+      const props = {
+        hoje,
+        ate,
+        series: [
+          { nome: 'Projeção', pontos: projecao, estilo: 'previsto' as const },
+          { nome: 'Com as hipóteses', pontos: cenario, estilo: 'cenario' as const },
+        ],
+        destaque: menor,
+        oculto,
+        descricao: 'Saldo dia a dia.',
+      };
+      return { html: renderToStaticMarkup(createElement(GraficoDaProjecao, props)), leitura: leituraDe(GraficoDaProjecao(props))! };
     };
-    expect(renderToStaticMarkup(createElement(GraficoDaProjecao, props))).not.toMatch(VALOR_NA_TELA);
-  });
 
-  it('o resumo para o leitor de tela chama o menor saldo de dia mais apertado, como o resto da tela', () => {
-    const ate = '2027-02-28';
-    const props = {
-      hoje,
-      ate,
-      series: [
-        { nome: 'Projeção', pontos: serie(ate, 10, (i) => 900000 - i * 1000), estilo: 'previsto' as const },
-        { nome: 'Com as hipóteses', pontos: serie(ate, 10, (i) => 800000 - i * 1000), estilo: 'cenario' as const },
-      ],
-      oculto: false,
-      descricao: 'Saldo dia a dia.',
-    };
-    const resumo = renderToStaticMarkup(createElement(GraficoDaProjecao, props)).match(/<figcaption[^>]*>([^<]*)<\/figcaption>/)![1]!;
-    expect(resumo).not.toMatch(/menor saldo/i);
-    expect(resumo.match(/dia mais apertado, R\$/g)).toHaveLength(2);
+    it('o cenário em tinta, a projeção tracejada, a diferença pintada e os saldos finais na legenda', () => {
+      const { html } = simulador('2027-02-28', [['2026-12-10', -1_200_000]]);
+      expect(html).toMatch(/_cenario_\w+" data-principal="true"/);
+      expect(html).toMatch(/_previsto_\w+" data-tracejado="true"/);
+      expect(html).toMatch(/<path d="[^"]+Z" class="_diferenca_/);
+      const legenda = [...html.matchAll(/<\/span>([^<]+)<strong class="_valorDaLegenda_\w+">([^<]+)<\/strong>/g)].map((m) => [m[1], m[2]!.replace(/\s/g, ' ')]);
+      expect(legenda).toEqual([
+        ['Projeção', 'R$ 10.550,00 em 28 de fev de 2027'],
+        ['Com as hipóteses', '−R$ 1.450,00 em 28 de fev de 2027'],
+      ]);
+      expect(html).not.toMatch(/rotuloFinal/);
+    });
+
+    it('quando fica negativo, a nota diz o dia e o saldo do fim dele', () => {
+      const { html } = simulador('2027-02-28', [['2026-12-10', -1_500_000]]);
+      const negativo = notasSemCruzar(html).find((n) => n.contexto?.startsWith('fica negativo'));
+      expect(negativo).toMatchObject({ contexto: 'fica negativo\nem 10 de dez', valor: '−R$ 1.450,00' });
+      expect(negativo!.lugares.some((l) => l !== null)).toBe(true);
+    });
+
+    it('conta de exemplo em três meses, com um gasto de R$ 12.000,00 hoje: a nota de quando fica negativo aparece no gráfico do desktop', () => {
+      // Salário no dia 5, três contas no dia 10 e o resto até o dia 28, como na conta de exemplo.
+      const doDia: Record<string, number> = { '05': 520000, '10': -357591, '15': -33437, '20': -40000, '28': -35843 };
+      const saldos = [1401028];
+      for (let i = 1; i < diferencaEmDias(hoje, '2027-02-28') + 1; i++) saldos.push(saldos[i - 1]! + (doDia[adicionarDias(hoje, i).slice(8)] ?? 0));
+      const { html } = simulador('2027-02-28', [[hoje, -1_200_000]], (i) => saldos[i]!);
+      const notas = notasSemCruzar(html);
+      const negativo = notas.find((n) => n.contexto?.startsWith('fica negativo'));
+      expect(negativo).toMatchObject({ valor: '−R$ 1.565,63', contexto: 'fica negativo\nem 10 de dez' });
+      // Acima do ponto, a partir de 480 px. Abaixo disso, entre o ponto (dia 10, rente à borda) e a subida de janeiro
+      // sobram uns 85 px, e embaixo estão o ponto do dia mais apertado e o rótulo "−10 mil": não cabe, e o Aviso diz o mesmo.
+      expect(negativo!.lugares).toEqual([null, null, 'acima', 'acima']);
+      // No celular fica o dia mais apertado, embaixo do ponto dele.
+      expect(notas.find((n) => n.contexto?.startsWith('dia mais apertado'))!.lugares).toEqual([null, 'abaixo', 'abaixo', 'abaixo']);
+    });
+
+    // Gastos e receitas de vários tamanhos nos últimos dias, no mês e em três meses: nenhuma nota cruza linha ou outra nota.
+    const casos = ['2026-12-31', '2027-02-28'].flatMap((ate) =>
+      [-800000, -300000, 500000, 1050000].flatMap((valor) => Array.from({ length: 6 }, (_, k): [string, string, number] => [ate, adicionarDias(ate, -k * 3), valor])),
+    );
+    it.each(casos)('até %s, movimento em %s de %i', (ate, dia, valor) => {
+      const { html } = simulador(ate, [[dia, valor]]);
+      notasSemCruzar(html);
+      expect(notasDe(html).length).toBeLessThanOrEqual(2);
+    });
+
+    it('parcelas: a diferença cresce uma parcela por mês e para depois da última', () => {
+      // Dez parcelas de R$ 300,00 no dia 10, de dezembro a setembro.
+      const parcelas = Array.from({ length: 10 }, (_, k): [string, number] => [`${adicionarMesesAoMes('2026-12', k)}-10`, -30000]);
+      const { leitura } = simulador('2027-11-30', parcelas, () => 1_000_000);
+      const diferenca = (data: string) => leitura[diferencaEmDias(hoje, data)]!.detalhes![0]!.valor;
+      expect(diferenca('2026-12-09')).toBe(0);
+      expect(diferenca('2026-12-10')).toBe(-30000);
+      expect(diferenca('2027-01-10')).toBe(-60000);
+      expect(diferenca('2027-09-10')).toBe(-300000);
+      expect(diferenca('2027-11-30')).toBe(-300000);
+    });
+
+    it('valores ocultos somem das notas e da legenda; o que cada nota é continua', () => {
+      const { html } = simulador('2027-02-28', [['2026-12-10', -1_500_000]], undefined, true);
+      expect(html).not.toMatch(VALOR_NA_TELA);
+      expect(html).not.toMatch(/_valorDaLegenda_/);
+      expect(notasDe(html).map((n) => n.contexto)).toContain('fica negativo\nem 10 de dez');
+      const resumo = html.match(/<figcaption[^>]*>([^<]*)<\/figcaption>/)![1]!;
+      expect(resumo).toMatch(/ Projeção: dia mais apertado em \d+ de \w+\. /);
+      expect(resumo).toContain(' Com as hipóteses: fica negativo em 10 de dez.');
+    });
+
+    it('o resumo para o leitor de tela chama o menor saldo de dia mais apertado, como o resto da tela', () => {
+      const resumo = simulador('2027-02-28', [['2026-12-10', -300000]]).html.match(/<figcaption[^>]*>([^<]*)<\/figcaption>/)![1]!;
+      expect(resumo).not.toMatch(/menor saldo/i);
+      expect(resumo.match(/dia mais apertado, R\$/g)).toHaveLength(2);
+    });
   });
 });
 
 describe('colunas dos relatórios', () => {
   const meses = (n: number) => Array.from({ length: n }, (_, i) => adicionarMesesAoMes('2026-01', i));
-  const casos: [string, number, number[][], boolean][] = [
-    ['doze meses agrupados', 12, [Array.from({ length: 12 }, (_, i) => 500000 + i * 10000), Array.from({ length: 12 }, (_, i) => 300000 - i * 1000)], false],
-    ['um mês zerado no meio', 6, [[100, 200, 0, 400, 500, 600], [50, 50, 0, 50, 50, 50]], false],
-    ['estorno maior que o gasto', 4, [[100000, 0, 50000, 20000], [-30000, -80000, 10000, 0]], true],
-    ['oito cartões', 6, Array.from({ length: 8 }, (_, k) => Array.from({ length: 6 }, (_, i) => (i + k) * 1000)), true],
-    ['meio real ao lado de cinquenta mil', 3, [[50, 5_000_000, 70], [5_000_000, 50, 0]], false],
-    ['tudo zero', 3, [[0, 0, 0], [0, 0, 0]], false],
+  const colunas = (props: Partial<Parameters<typeof GraficoDeColunas>[0]> & { meses: string[]; series: Parameters<typeof GraficoDeColunas>[0]['series'] }) => {
+    const completas = { rotulo: 'Colunas', resultado: { nome: 'Total' }, oculto: false, children: null, ...props };
+    return { html: renderToStaticMarkup(createElement(GraficoDeColunas, completas)), leitura: leituraDe(GraficoDeColunas(completas)) };
+  };
+
+  const casos: [string, number, number[][]][] = [
+    ['doze meses espelhados', 12, [Array.from({ length: 12 }, (_, i) => 500000 + i * 10000), Array.from({ length: 12 }, (_, i) => -(300000 - i * 1000))]],
+    ['meses sem registro no meio', 6, [[100, 200, 0, 0, 500, 600], [50, 50, 0, 0, 50, 50]]],
+    ['estorno maior que o gasto', 4, [[100000, 0, 50000, 20000], [-30000, -80000, 10000, 0]]],
+    ['oito cartões', 6, Array.from({ length: 8 }, (_, k) => Array.from({ length: 6 }, (_, i) => (i + k) * 1000))],
+    ['meio real ao lado de cinquenta mil', 3, [[50, 5_000_000, 70], [5_000_000, 50, 0]]],
+    ['valores altos', 3, [[9_870_000_000, 1, 500_000_000], [-100, -9_000_000_000, 0]]],
+    ['tudo zero', 3, [[0, 0, 0], [0, 0, 0]]],
   ];
-  it.each(casos)('%s', (_, n, valores, empilhado) => {
-    const props = {
-      rotulo: 'Colunas',
+  it.each(casos)('%s', (_, n, valores) => {
+    const { html, leitura } = colunas({
       meses: meses(n),
       series: valores.map((v, k) => ({ nome: `Série ${k}`, cor: 'var(--entrada)', valores: v })),
-      empilhado,
       parcial: { mes: meses(n).at(-1)!, nota: 'até hoje' },
-      oculto: false,
-      children: null,
-    };
-    const html = renderToStaticMarkup(createElement(GraficoDeColunas, props));
-    const leitura = leituraDe(GraficoDeColunas(props));
+    });
     conferir(html, leitura);
     eixoCoerente(html);
     expect(leitura).toHaveLength(n);
     expect(leitura!.at(-1)!.titulo).toMatch(/até hoje$/);
     // A altura de uma barra nunca é negativa: o mínimo é 0 ou 2 px.
     expect(html).not.toMatch(/height:max\(-/);
-    // Mais de seis meses: a forma em linhas existe para o contêiner estreito.
+    // Uma linha de resultado por mês, e a lista por mês para o contêiner estreito com mais de seis.
+    expect(html.match(/_resultado_\w+" aria-hidden="true">(.*?)<\/div>/)![1]!.match(/<span>/g)).toHaveLength(n);
     expect(html.includes('<ol')).toBe(n > 6);
   });
 
+  it('receitas acima do zero e despesas abaixo, na mesma coluna e na mesma escala', () => {
+    const { html } = colunas({
+      meses: ['2026-11', '2026-12'],
+      series: [
+        { nome: 'Receitas', cor: 'var(--entrada)', valores: [520000, 400000] },
+        { nome: 'Despesas', cor: 'var(--saida)', valores: [-260000, -31460] },
+      ],
+      resultado: { nome: 'Sobrou', sinal: 'sempre' },
+    });
+    const barras = [...html.matchAll(/_barra_\w+" data-ponta="(cima|baixo)"(?: data-negativo="true")? data-serie="(\d)" style="[^"]*height:max\(2px, calc\(([\d.]+)%/g)].map((m) => ({ ponta: m[1], serie: m[2], altura: Number(m[3]) }));
+    expect(barras.map((b) => [b.ponta, b.serie])).toEqual([
+      ['cima', '0'],
+      ['baixo', '1'],
+      ['cima', '0'],
+      ['baixo', '1'],
+    ]);
+    // Sem distorcer: R$ 5.200,00 de receita tem o dobro da altura de R$ 2.600,00 de despesa.
+    expect(barras[0]!.altura / barras[1]!.altura).toBeCloseTo(2);
+    expect(html.match(/_resultado_\w+" aria-hidden="true">(.*?)<\/div>/)![1]!.replace(/\s/g, ' ')).toBe('<span>+2.600</span><span>+3.685</span>');
+  });
+
+  it('com os valores ocultos, a linha de resultado e o resumo mostram só o sinal', () => {
+    const { html } = colunas({
+      meses: ['2026-11', '2026-12'],
+      series: [{ nome: 'Receitas', cor: 'x', valores: [520000, -400000] }],
+      resultado: { nome: 'Sobrou', sinal: 'sempre' },
+      oculto: true,
+    });
+    expect(html).not.toMatch(VALOR_NA_TELA);
+    expect(html).toContain('<span>+••••</span><span>−••••</span>');
+  });
+
+  it('só o mês que não terminou fica claro com contorno, com o item na legenda', () => {
+    const { html } = colunas({ meses: meses(3), series: [{ nome: 'Despesas', cor: 'x', valores: [1, 2, 3] }], parcial: { mes: meses(3)[2]!, nota: 'até hoje' } });
+    expect(html.match(/_barra_\w+" data-parcial="true"/g)).toHaveLength(1);
+    expect(html).toMatch(/style="--mes:2"><span class="_barra_\w+" data-parcial="true"/);
+    expect(html).toMatch(/data-amostra="parcial"[^>]*><\/span>Mar, até hoje/);
+    expect(html).toMatch(/mar<small>até hoje<\/small>/);
+  });
+
+  it('fatura aberta é do cartão: só o segmento dele fica claro, com o nome dele na legenda e na leitura', () => {
+    const { html, leitura } = colunas({
+      meses: meses(3),
+      series: [
+        { nome: 'Cartão principal', cor: 'var(--cat-azul)', valores: [100, 200, 144591] },
+        { nome: 'Cartão da loja', cor: 'var(--cat-roxo)', valores: [50, 60, 36390] },
+      ],
+      parcial: { mes: meses(3)[2]!, nota: 'fatura aberta', series: [1] },
+    });
+    expect([...html.matchAll(/_barra_\w+"( data-parcial="true")?[^>]*data-serie="(\d)"/g)].map((m) => [m[2], !!m[1]])).toEqual([
+      ['0', false],
+      ['1', false],
+      ['0', false],
+      ['1', false],
+      ['0', false],
+      ['1', true],
+    ]);
+    expect(html).toMatch(/data-amostra="parcial"[^>]*style="--cor:var\(--cat-roxo\)"[^>]*><\/span>Cartão da loja, fatura aberta/);
+    // O mês não é todo parcial: nada no eixo nem no título.
+    expect(html).not.toMatch(/<small>/);
+    expect(leitura!.at(-1)!.titulo).toBe('março de 2026');
+    expect(leitura!.at(-1)!.series.map((s) => s.nome)).toEqual(['Cartão da loja, fatura aberta', 'Cartão principal']);
+    // Na tabela, só a célula do cartão aberto.
+    const tabela = renderToStaticMarkup(
+      createElement(TabelaPorMes, {
+        titulo: 'Faturas',
+        colunas: [{ nome: 'Cartão principal' }, { nome: 'Cartão da loja' }],
+        linhas: [{ mes: '2026-03', valores: [144591, 36390], notas: [undefined, 'aberta'] }],
+        oculto: false,
+        mesAtual: '2026-03',
+        notaDoMesAtual: null,
+      }),
+    );
+    expect([...tabela.matchAll(/<td>(.*?)<\/td>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, '').replace(/\s/g, ' '))).toEqual(['R$ 1.445,91', 'R$ 363,90 (aberta)']);
+  });
+
+  it('na leitura, a ordem do desenho no mês: receitas, em cima, antes das despesas', () => {
+    const { leitura } = colunas({
+      meses: ['2026-11', '2026-12'],
+      series: [
+        { nome: 'Receitas', cor: 'var(--entrada)', valores: [520000, 0] },
+        { nome: 'Despesas', cor: 'var(--saida)', valores: [-474425, -31460] },
+      ],
+    });
+    expect(leitura!.map((p) => p.series.map((s) => s.nome))).toEqual([
+      ['Receitas', 'Despesas'],
+      ['Receitas', 'Despesas'],
+    ]);
+  });
+
+  it('patrimônio: o que se tem e o que se deve em colunas, o líquido em linha, e o mês atual como posição de hoje', () => {
+    const { html, leitura } = colunas({
+      meses: meses(4),
+      series: [
+        { nome: 'Contas e investimentos', legenda: 'Contas e investimentos, acima do zero', cor: 'var(--contexto)', valores: [1_000_000, 900000, 800000, 700000] },
+        { nome: 'Cartões e dívidas', legenda: 'Cartões e dívidas, abaixo do zero', cor: 'var(--contexto)', valores: [-200000, -1_000_000, -300000, -100000] },
+      ],
+      resultado: { nome: 'Líquido' },
+      linha: { nome: 'Patrimônio líquido' },
+      parcial: { mes: meses(4)[3]!, nota: 'hoje' },
+    });
+    conferir(html, leitura);
+    // A soma de um mês negativa: o zero vira limite, com a faixa de alerta.
+    expect(html).toMatch(/_faixaNegativa_/);
+    // O mês atual não é soma incompleta: sem o estilo parcial nas colunas, com o ponto vazado na linha.
+    expect(html).not.toMatch(/_barra_\w+" data-parcial/);
+    expect(html.match(/_ponto_\w+" data-parcial="true"/g)).toHaveLength(1);
+    expect(html).toMatch(/<\/span>Contas e investimentos, acima do zero<\/li>/);
+    expect(leitura![0]!.series.map((s) => s.nome)).toEqual(['Contas e investimentos', 'Cartões e dívidas']);
+    expect(html.match(/_resultado_\w+" aria-hidden="true">(.*?)<\/div>/)![1]!.replace(/\s/g, ' ')).toBe('<span>8.000</span><span>−1.000</span><span>5.000</span><span>6.000</span>');
+    // Halo da superfície embaixo da linha, que cruza as colunas.
+    expect(html).toMatch(/class="_halo_\w+"[^>]*><\/path><path[^>]*class="_linha_/);
+  });
+
+  it('abaixo do zero nas colunas é despesa ou estorno: sem a faixa de alerta', () => {
+    const { html } = colunas({ meses: meses(3), series: [{ nome: 'Despesas', cor: 'x', valores: [100000, -30000, 50000] }] });
+    expect(html).not.toMatch(/faixaNegativa/);
+  });
+
   it('em cores forçadas, três séries seguidas têm três padrões, na barra, na chave do resumo e na linha por mês', () => {
-    const props = {
-      rotulo: 'Colunas',
-      meses: meses(8),
-      series: Array.from({ length: 4 }, (_, k) => ({ nome: `Série ${k}`, cor: 'x', valores: Array.from({ length: 8 }, () => 1000) })),
-      empilhado: true,
-      oculto: false,
-      children: null,
-    };
-    const html = renderToStaticMarkup(createElement(GraficoDeColunas, props));
+    const { html } = colunas({ meses: meses(8), series: Array.from({ length: 4 }, (_, k) => ({ nome: `Série ${k}`, cor: 'x', valores: Array.from({ length: 8 }, () => 1000) })) });
     const padroes = (classe: RegExp) => [...html.matchAll(new RegExp(`${classe.source}[^>]*data-serie="(\\d)"`, 'g'))].map((m) => m[1]);
     // A pilha de um mês, a legenda e a pilha deitada do contêiner estreito, na ordem das séries; a quarta repete a primeira.
     expect(padroes(/class="[^"]*_barra_[^"]*"/).slice(0, 4)).toEqual(['0', '1', '2', '0']);
@@ -511,53 +698,43 @@ describe('colunas dos relatórios', () => {
     expect([...html.matchAll(/<span data-serie="(\d)" style="flex-grow/g)].map((m) => m[1]).slice(0, 4)).toEqual(['0', '1', '2', '0']);
   });
 
-  it('abaixo do zero nas colunas é estorno: sem a faixa de alerta, que fica para o saldo e o patrimônio', () => {
-    const props = { rotulo: 'Colunas', meses: meses(3), series: [{ nome: 'Despesas', cor: 'x', valores: [100000, -30000, 50000] }], oculto: false, children: null };
-    expect(renderToStaticMarkup(createElement(GraficoDeColunas, props))).not.toMatch(/faixaNegativa/);
-    const linha = { rotulo: 'Patrimônio', meses: meses(3), valores: [100000, -30000, 50000], oculto: false, children: null };
-    expect(renderToStaticMarkup(createElement(GraficoDeLinha, linha))).toMatch(/faixaNegativa/);
-  });
-
-  describe('eixo dos meses', () => {
+  describe('densidade', () => {
     const rotulos = (de: string, n: number, atual: string) => {
       const m = Array.from({ length: n }, (_, i) => adicionarMesesAoMes(de, i));
-      const props = { rotulo: 'Colunas', meses: m, series: [{ nome: 'Despesas', cor: 'x', valores: m.map(() => 1) }], parcial: { mes: atual, nota: 'até hoje' }, oculto: false, children: null };
-      const eixo = renderToStaticMarkup(createElement(GraficoDeColunas, props)).match(/eixoDosMeses[^>]*>(.*?)<\/div>/)![1]!;
-      return [...eixo.matchAll(/<span>([^<]*)(?:<small>([^<]*)<\/small>)?<\/span>/g)].map((r) => [r[1]!.replace(/\s/g, ' '), r[2] ?? '']);
+      const { html } = colunas({ meses: m, series: [{ nome: 'Despesas', cor: 'x', valores: m.map(() => 1) }], parcial: { mes: atual, nota: 'até hoje' } });
+      const eixoDosMeses = html.match(/eixoDosMeses[^>]*>(.*?)<\/div>/)![1]!;
+      return {
+        html,
+        meses: [...eixoDosMeses.matchAll(/<span( data-alterna="true")?>([^<]*)(?:<small>([^<]*)<\/small>)?<\/span>/g)].map((r) => [r[2]!.replace(/\s/g, ' '), r[3] ?? '', !!r[1]] as const),
+      };
     };
 
     it('janeiro como mês atual: o ano vai junto do mês ("jan 27") e a segunda linha fica só com "até hoje"', () => {
-      expect(rotulos('2026-08', 6, '2027-01')).toEqual([['ago 26', ''], ['set', ''], ['out', ''], ['nov', ''], ['dez', ''], ['jan 27', 'até hoje']]);
+      expect(rotulos('2026-08', 6, '2027-01').meses.map(([m, n]) => [m, n])).toEqual([['ago 26', ''], ['set', ''], ['out', ''], ['nov', ''], ['dez', ''], ['jan 27', 'até hoje']]);
     });
 
-    it('doze meses a partir de dezembro: o ano fica só no janeiro seguinte, para "dez 25" não encostar em "jan 26"', () => {
-      const r = rotulos('2025-12', 12, '2026-11');
-      expect(r.slice(0, 3)).toEqual([['dez', ''], ['jan 26', ''], ['fev', '']]);
-      expect(r.at(-1)).toEqual(['nov', 'até hoje']);
+    it('doze meses: um mês sim e outro não sai no gráfico estreito, sempre com o atual, e a linha de resultado só a partir de 640 px', () => {
+      const { html, meses: r } = rotulos('2025-12', 12, '2026-11');
+      expect(r.slice(0, 3).map(([m]) => m)).toEqual(['dez', 'jan 26', 'fev']);
+      expect(r.at(-1)).toEqual(['nov', 'até hoje', false]);
+      expect(r.filter(([, , alterna]) => alterna)).toHaveLength(6);
+      expect(html).toMatch(/data-resultado="640"/);
+    });
+
+    it('quatro meses: legenda ao lado quando couber e linha de resultado a partir de 260 px, fora do gráfico de 236 px da tela de 320', () => {
+      const { html } = rotulos('2026-09', 4, '2026-12');
+      expect(html).toMatch(/_corpo_\w+" style="--meses:4" data-lateral="4"/);
+      expect(html).toMatch(/data-resultado="260"/);
+    });
+
+    it('três meses: linha de resultado sempre, com uns 58 px por mês já na tela de 320', () => {
+      expect(rotulos('2026-10', 3, '2026-12').html).toMatch(/data-resultado="sempre"/);
     });
   });
 
   it('um mês só: os totais, sem plano', () => {
-    const props = { rotulo: 'Colunas', meses: ['2026-12'], series: [{ nome: 'Receitas', cor: 'x', valores: [100] }], oculto: false, children: null };
-    const html = renderToStaticMarkup(createElement(GraficoDeColunas, props));
+    const { html } = colunas({ meses: ['2026-12'], series: [{ nome: 'Receitas', cor: 'x', valores: [100] }] });
     expect(html).toContain('O gráfico aparece a partir de dois meses com registros.');
     expect(html).not.toMatch(/aria-roledescription/);
-  });
-
-  it('patrimônio negativo e mês atual vazado', () => {
-    const props = {
-      rotulo: 'Patrimônio',
-      meses: meses(5),
-      valores: [-500000, -420000, -300000, -350000, -120000],
-      composicao: [{ nome: 'Contas', valores: [1, 2, 3, 4, 5] }],
-      parcial: { mes: meses(5).at(-1)!, nota: 'hoje' },
-      oculto: false,
-      children: null,
-    };
-    const html = renderToStaticMarkup(createElement(GraficoDeLinha, props));
-    conferir(html, leituraDe(GraficoDeLinha(props)));
-    eixoCoerente(html);
-    expect(html).toContain('data-parcial="true"');
-    expect(leituraDe(GraficoDeLinha(props))![0]!.detalhes).toEqual([{ nome: 'Contas', valor: 1 }]);
   });
 });

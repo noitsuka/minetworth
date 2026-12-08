@@ -1,42 +1,35 @@
 {
   "painel": {
     "desktop": [
-      1116,
-      623
-    ],
-    "celular": [
-      390,
-      614
-    ]
-  },
-  "lancamento": {
-    "desktop": [
       684,
-      475
+      395
     ],
     "celular": [
       390,
-      586
-    ]
+      408
+    ],
+    "resposta": "Livre para gastar até 31 de dezembro: R$ 6.641,57."
   },
   "projecao": {
     "desktop": [
       684,
-      695
+      1014
     ],
     "celular": [
       390,
-      496
-    ]
+      1292
+    ],
+    "resposta": "6x de R$ 600,00 no Cartão da loja. Dia mais apertado: R$ 8.741,57, em 28 de dezembro."
   },
   "calendario": {
     "desktop": [
       684,
-      382
+      381
     ],
     "celular": [
       390,
       404
-    ]
+    ],
+    "resposta": "Quinta-feira, 10 de dezembro. Saem R$ 3.575,91."
   }
 }

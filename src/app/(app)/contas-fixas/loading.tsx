@@ -7,7 +7,7 @@ export default function CarregandoContasFixas() {
       <CabecalhoDaPagina
         titulo="Contas fixas"
         descricao="O que se repete, como aluguel, contas da casa, assinaturas e salário, entra sozinho na projeção do saldo."
-        acoes={<AcoesReservadas rotulos={['Nova conta fixa']} />}
+        acoes={<AcoesReservadas rotulos={['Adicionar várias', 'Nova conta fixa']} />}
       />
     </Carregamento>
   );

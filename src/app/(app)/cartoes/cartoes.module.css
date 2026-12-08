@@ -167,17 +167,29 @@
   inset: 0;
 }
 
-.linkDaFatura:hover {
-  text-decoration: underline;
-}
-
 .linkDaFatura[aria-current='page'] {
   color: var(--marca);
   font-weight: 750;
 }
 
-.faturas tbody tr:has(.linkDaFatura:hover) > * {
+@media (hover: hover) {
+  .linkDaFatura:hover {
+    text-decoration: underline;
+  }
+
+  .faturas tbody tr:has(.linkDaFatura:hover) > * {
+    background: var(--superficie-sutil);
+  }
+}
+
+/* O sublinhado também marca o toque em cores forçadas, que apagam o fundo da linha. */
+.linkDaFatura:active {
+  text-decoration: underline;
+}
+
+.faturas tbody tr:has(.linkDaFatura:active) > * {
   background: var(--superficie-sutil);
+  transition-duration: 0s;
 }
 
 /* O link encosta no começo da região que rola, que cortaria o lado esquerdo do anel: ele vai para

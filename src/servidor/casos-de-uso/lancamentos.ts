@@ -51,7 +51,6 @@ export interface FiltroDeLancamentos {
   tipo?: 'receita' | 'despesa' | 'transferencia';
   situacao?: 'efetivados' | 'pendentes';
   busca?: string;
-  etiqueta?: string;
   limite?: number;
 }
 
@@ -95,7 +94,6 @@ export async function listarLancamentos(
         filtro.situacao === 'efetivados' ? eq(lancamento.efetivado, true) : undefined,
         filtro.situacao === 'pendentes' ? and(eq(lancamento.efetivado, false), isNull(lancamento.fatura)) : undefined,
         busca ? ilike(lancamento.descricao, `%${busca}%`) : undefined,
-        filtro.etiqueta ? sql`${lancamento.etiquetas} @> array[${filtro.etiqueta}]::text[]` : undefined,
       ),
     )
     .orderBy(desc(lancamento.data), desc(lancamento.criadoEm), desc(lancamento.id))
@@ -243,7 +241,7 @@ export interface EdicaoDeLancamento {
 /** Despesa paga com estorno não volta a pendente: o estorno continuaria no saldo, dinheiro que não existe. */
 async function exigirSemEstorno(escopo: Escopo, id: string): Promise<void> {
   if (await totalEstornado(escopo, id)) {
-    throw new ErroDeNegocio('Esta despesa tem estorno. Para marcá-la como pendente, exclua o estorno antes.');
+    throw new ErroDeNegocio('Esta despesa tem estorno. Para ela voltar a ficar a pagar, exclua o estorno antes.');
   }
 }
 
@@ -380,11 +378,11 @@ export async function definirEfetivado(
   // Pendente, o pagamento devolveria a dívida ao cartão com a fatura ainda paga, e a rotina diária o efetivaria de novo.
   const pernas = atual.transferenciaId && !efetivado ? await pernasDaTransferencia(escopo, atual.transferenciaId) : null;
   if (pernas?.entrada.fatura) {
-    throw new ErroDeNegocio('Pagamento de fatura não fica pendente: a data diz se ele já foi feito. Para agendar, mude a data; se não houve pagamento, exclua.');
+    throw new ErroDeNegocio('Pagamento de fatura não volta a ficar a pagar: a data diz se ele já foi feito. Para agendar, mude a data; se não houve pagamento, exclua.');
   }
   // A perna da conta numa devolução de crédito não é do cartão, mas mudaria as duas.
   if (pernas?.saida.fatura) {
-    throw new ErroDeNegocio('Devolução de crédito do cartão não fica pendente: a data diz quando o dinheiro voltou. Se não houve devolução, exclua.');
+    throw new ErroDeNegocio('Devolução de crédito do cartão não fica a receber: a data diz quando o dinheiro voltou. Se não houve devolução, exclua.');
   }
 
   const alvo = atual.transferenciaId ? eq(lancamento.transferenciaId, atual.transferenciaId) : eq(lancamento.id, id);

@@ -154,12 +154,24 @@
   inset: 0;
 }
 
-.linkDaSerie:hover {
+@media (hover: hover) {
+  .linkDaSerie:hover {
+    text-decoration: underline;
+  }
+
+  .comoTabela tbody tr:has(.linkDaSerie:hover) > * {
+    background: var(--superficie-sutil);
+  }
+}
+
+/* O sublinhado também marca o toque em cores forçadas, que apagam o fundo da linha. */
+.linkDaSerie:active {
   text-decoration: underline;
 }
 
-.comoTabela tbody tr:has(.linkDaSerie:hover) > * {
+.comoTabela tbody tr:has(.linkDaSerie:active) > * {
   background: var(--superficie-sutil);
+  transition-duration: 0s;
 }
 
 .valorNaTabela > :first-child {
@@ -262,6 +274,64 @@
 }
 
 .formulario {
+  display: grid;
+  gap: var(--espaco-5);
+}
+
+/* Frequência, forma de pagamento, data final e observações: o mesmo recolhido do novo lançamento. */
+.maisOpcoes {
+  border-block: 1px solid var(--borda);
+}
+
+.maisOpcoes[open] {
+  padding-bottom: var(--espaco-5);
+}
+
+.maisOpcoes > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-2);
+  min-height: var(--alvo-minimo);
+  padding-block: var(--espaco-2);
+  font-weight: 650;
+  list-style: none;
+  cursor: pointer;
+}
+
+.maisOpcoes > summary::-webkit-details-marker {
+  display: none;
+}
+
+.maisOpcoes > summary small {
+  display: block;
+  font-size: var(--tamanho-pequeno);
+  font-weight: 500;
+  color: var(--texto-secundario);
+}
+
+.maisOpcoes > summary :global(.lucide) {
+  flex: none;
+  color: var(--texto-secundario);
+}
+
+/* Girar é movimento: com movimento reduzido a seta só troca de lado. */
+@media (prefers-reduced-motion: no-preference) {
+  .maisOpcoes > summary :global(.lucide) {
+    transition: rotate var(--duracao-curta) var(--curva);
+  }
+}
+
+.maisOpcoes[open] > summary :global(.lucide) {
+  rotate: 180deg;
+}
+
+.maisOpcoes[open] > summary {
+  margin-bottom: var(--espaco-1);
+}
+
+/* O gap vai num filho comum: no Chromium os filhos do details ficam em ::details-content, fora do grid. */
+.conteudoDasOpcoes {
   display: grid;
   gap: var(--espaco-5);
 }

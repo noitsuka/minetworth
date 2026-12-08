@@ -13,7 +13,11 @@ export async function sair(): Promise<void> {
   redirect('/entrar');
 }
 
-/** O tema fica num cookie para o HTML já sair do servidor com as cores certas, sem piscar. */
+/**
+ * O tema fica num cookie para o HTML já sair do servidor com as cores certas, sem piscar. Com
+ * JavaScript, a tela já trocou no toque (PilulasDoTema); gravar o cookie basta, porque o Next devolve
+ * a página de novo depois de uma Server Action que mexe em cookie.
+ */
 export async function escolherTema(dados: FormData): Promise<void> {
   const tema = dados.get('tema');
   const guardados = await cookies();
@@ -22,7 +26,6 @@ export async function escolherTema(dados: FormData): Promise<void> {
   } else {
     guardados.delete('tema');
   }
-  revalidatePath('/', 'layout');
 }
 
 export async function alternarValoresOcultos(): Promise<void> {

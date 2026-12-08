@@ -48,8 +48,10 @@ select.controle {
   background-repeat: no-repeat;
 }
 
-.controle:hover {
-  border-color: var(--texto-secundario);
+@media (hover: hover) {
+  .controle:hover {
+    border-color: var(--texto-secundario);
+  }
 }
 
 /* No campo de data, o foco pode estar no botão do calendário, dentro do próprio campo. O contorno

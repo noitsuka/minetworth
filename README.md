@@ -6,17 +6,17 @@ Controle financeiro pessoal para quem paga contas todo mês, usa cartão de cré
 
 *Captura do app com dados fictícios.*
 
-## O que a MiNetworth faz de diferente
+## Como o livre para gastar é calculado
 
-Os apps brasileiros estudados na [pesquisa de produto](docs/PESQUISA.md) já modelam fatura e parcelas e mostram algum saldo previsto. Na MiNetworth, o número principal é o "livre para gastar": o menor saldo projetado dia a dia até o fim do mês, menos o que está reservado em metas. Como um gasto de hoje reduz o saldo de todos os dias seguintes, o limite é o dia mais apertado. A projeção junta saldo, contas a pagar, faturas e receitas previstas e explica de onde vem cada número. O simulador "E se…?" testa hipóteses sem alterar os dados, e o código é aberto.
+O número principal da MiNetworth é o "livre para gastar": o menor saldo projetado dia a dia até o fim do mês, menos o que está guardado em metas. Como um gasto de hoje reduz o saldo de todos os dias seguintes, o limite é o dia mais apertado. A projeção junta saldo, contas a pagar, faturas e receitas previstas, e o painel mostra a conta que leva ao valor. O simulador "E se…?" testa hipóteses sem alterar os dados. As regras estão em [docs/DOMINIO-FINANCEIRO.md](docs/DOMINIO-FINANCEIRO.md).
 
 ## O que faz
 
-- Painel do mês: livre para gastar até o fim do mês (o dia mais apertado da projeção, menos o que está reservado em metas), saldo dia a dia realizado e previsto, vencimentos dos próximos 10 dias que podem ser marcados como pagos ou recebidos ali mesmo, gasto e contas a pagar do mês, gastos por categoria, faturas a pagar.
+- Painel do mês: livre para gastar até o fim do mês (o dia mais apertado da projeção, menos o que está guardado em metas) e a conta que leva a esse valor, vencimentos até o fim do mês que podem ser marcados como pagos ou recebidos ali mesmo, saldo dia a dia, quanto sobrou nos meses anteriores, gastos por categoria, saldo das contas do dia a dia e a fatura atual de cada cartão.
 - Lançamentos: despesas, receitas e transferências; parcelado em conta ou no cartão; repetição; edição de "esta e as próximas" parcelas; estorno; busca e filtros.
 - Cartões de crédito: fatura certa pelo melhor dia de compra, parcelas em faturas seguidas, pagamento total ou parcial, saldo levado para a próxima fatura, cancelamento de parcelas futuras, limite usado e disponível.
 - Contas fixas e assinaturas: custo mensal e anual equivalente, próximo vencimento, último pagamento, pausar, retomar, encerrar e excluir.
-- Planejamento: orçamentos por categoria com ritmo de gasto, metas com aporte mensal necessário, dívidas com saldo devedor explicado.
+- Planejamento: orçamentos por categoria com ritmo de gasto, metas com quanto guardar por mês, dívidas com saldo devedor explicado.
 - Projeção e simulador "E se…?": saldo dia a dia por até 12 meses, contando o atual, e hipóteses (gasto ou receita extra, compra parcelada, cancelar uma conta fixa, atrasar um recebimento previsto, como o salário) calculadas sem gravar nada.
 - Relatórios e calendário: receitas × despesas pela data da compra ou pelo que saiu da conta, categorias, patrimônio, fixos × variáveis, comprometimento da renda, faturas por mês de vencimento; calendário com o que entra e sai em cada dia do mês.
 - Seus dados: importação de extratos OFX e CSV com prévia, detecção de duplicatas e opção de desfazer, exportação em JSON e CSV, exclusão da conta pelo app.

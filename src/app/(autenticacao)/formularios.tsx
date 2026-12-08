@@ -1,8 +1,8 @@
 'use client';
 
-import { MailCheck } from 'lucide-react';
+import { MailCheck, MailX } from 'lucide-react';
 import Link from 'next/link';
-import { useActionState } from 'react';
+import { useActionState, useEffect, useRef, useState } from 'react';
 import { Aviso } from '@/componentes/basicos';
 import { Botao } from '@/componentes/botao';
 import { CaixaDeMarcacao, CampoTexto } from '@/componentes/campos';
@@ -12,13 +12,38 @@ import estilos from './autenticacao.module.css';
 
 const recusado = (estado: EstadoDaAutenticacao) => Boolean(estado?.erro || estado?.campos);
 
-function Enviado({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+function Enviado({ titulo, falhou, children }: { titulo: string; falhou?: boolean; children: React.ReactNode }) {
+  const Icone = falhou ? MailX : MailCheck;
+  const cabecalho = useRef<HTMLHeadingElement>(null);
+  // O formulário some com o envio e o foco cairia no <body>: pelo título, o teclado continua daqui até as ações da tela.
+  useEffect(() => cabecalho.current?.focus(), []);
   return (
-    <div role="status" className={estilos.formulario}>
-      <MailCheck aria-hidden className={estilos.iconeEnviado} />
-      <h2>{titulo}</h2>
-      <p>{children}</p>
+    <div role={falhou ? 'alert' : 'status'} className={`${estilos.formulario} ${estilos.resultado}`}>
+      <Icone aria-hidden className={falhou ? estilos.iconeFalhou : estilos.iconeEnviado} />
+      <h2 ref={cabecalho} tabIndex={-1}>
+        {titulo}
+      </h2>
+      {children}
     </div>
+  );
+}
+
+/** Só sem RESEND_API_KEY (desenvolvimento e E2E): quem testa procura o e-mail na caixa de entrada, e ele está num arquivo. */
+function AvisoLocal({ para }: { para?: string }) {
+  return (
+    <p>
+      Ambiente local: nenhum e-mail sai deste computador.{' '}
+      {para ? (
+        <>
+          A mensagem para <strong>{para}</strong> foi gravada em <code>.dados/emails</code>.
+        </>
+      ) : (
+        <>
+          {/* Na recuperação, sem conta nada é gravado. */}
+          Se houver conta, a mensagem fica em <code>.dados/emails</code>.
+        </>
+      )}
+    </p>
   );
 }
 
@@ -46,13 +71,56 @@ export function FormularioDeEntrada({ para }: { para?: string }) {
   );
 }
 
+/** A chave remonta o formulário vazio quando a pessoa quer trocar o e-mail digitado. */
 export function FormularioDeCadastro() {
+  const [tentativa, setTentativa] = useState(0);
+  return <Cadastro key={tentativa} recomecar={() => setTentativa((n) => n + 1)} />;
+}
+
+// Os textos valem para e-mail novo e para e-mail já cadastrado, que recebe um aviso em vez do
+// link de confirmação: a tela não pode dizer qual dos dois aconteceu.
+function Cadastro({ recomecar }: { recomecar: () => void }) {
   const [estado, acao, pendente] = useActionState<EstadoDaAutenticacao, FormData>(criarConta, null);
   const formulario = useFocoNoErro(estado, recusado(estado));
   if (estado?.enviadoPara) {
+    const para = <strong>{estado.enviadoPara}</strong>;
+    const outroEmail = (
+      <p className={estilos.rodape}>
+        Digitou o e-mail errado?{' '}
+        <button type="button" className={estilos.botaoDeTexto} onClick={recomecar}>
+          Criar conta com outro e-mail
+        </button>
+      </p>
+    );
+    if (estado.envio === 'falhou') {
+      return (
+        <Enviado titulo="O e-mail não saiu" falhou>
+          <p>Não conseguimos enviar a mensagem para {para} agora.</p>
+          <p>
+            Tente mais tarde pela tela <Link href="/entrar">Entrar</Link>, com este e-mail e a senha que você escolheu. Se o endereço ainda não estiver
+            confirmado, ela manda um novo link.
+          </p>
+          {outroEmail}
+        </Enviado>
+      );
+    }
     return (
       <Enviado titulo="Confira seu e-mail">
-        Enviamos um link para <strong>{estado.enviadoPara}</strong>. Abra o e-mail e confirme o endereço para ativar a conta. O link vale por 24 horas.
+        {estado.envio === 'em-arquivo' ? (
+          <AvisoLocal para={estado.enviadoPara} />
+        ) : (
+          <>
+            <p>O serviço de e-mail aceitou uma mensagem para {para}. Abra a mensagem para continuar.</p>
+            <p>
+              Ela costuma chegar em poucos minutos. Se não aparecer, olhe a pasta de spam. O aceite não garante a chegada, porque o provedor de quem recebe
+              ainda pode atrasar ou bloquear a mensagem.
+            </p>
+            <p className={estilos.rodape}>
+              Não chegou? <Link href="/entrar">Entre com seu e-mail e senha</Link> para receber outro link.
+            </p>
+          </>
+        )}
+        {outroEmail}
       </Enviado>
     );
   }
@@ -115,7 +183,11 @@ export function FormularioDeRecuperacao() {
   if (estado?.enviadoPara) {
     return (
       <Enviado titulo="Confira seu e-mail">
-        Se existir uma conta com <strong>{estado.enviadoPara}</strong>, enviamos um link para criar uma nova senha. Ele vale por 1 hora.
+        <p>
+          Se houver uma conta com <strong>{estado.enviadoPara}</strong>, pedimos o envio de um link para criar uma nova senha. Ele vale por 1 hora.
+        </p>
+        <p>Esta tela não confirma se a conta existe nem se o e-mail saiu, para não revelar quem tem conta. Se nada chegar em alguns minutos, olhe o spam e peça de novo.</p>
+        {estado.envio === 'em-arquivo' && <AvisoLocal />}
       </Enviado>
     );
   }

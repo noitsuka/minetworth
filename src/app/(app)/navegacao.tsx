@@ -21,7 +21,8 @@ import {
 import type { Route } from 'next';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useRef } from 'react';
+import { type ReactNode, useRef } from 'react';
+import { useFormStatus } from 'react-dom';
 import { IconeDoLink } from '@/componentes/pendente';
 import { alternarValoresOcultos, sair } from './acoes-da-sessao';
 import estilos from './casca.module.css';
@@ -156,19 +157,38 @@ export function NavegacaoInferior({ oculto }: { oculto: boolean }) {
             para não parecerem mais duas seções da lista. */}
         <div className={estilos.acoesDaFolha}>
           <form action={alternarValoresOcultos}>
-            <button type="submit" className={estilos.item}>
+            <ItemQueEnvia>
               {oculto ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
               {oculto ? 'Mostrar valores' : 'Ocultar valores'}
-            </button>
+            </ItemQueEnvia>
           </form>
           <form action={sair}>
-            <button type="submit" className={estilos.item}>
+            <ItemQueEnvia>
               <LogOut aria-hidden />
               Sair
-            </button>
+            </ItemQueEnvia>
           </form>
         </div>
       </dialog>
     </>
+  );
+}
+
+/**
+ * Item da folha que envia um formulário. Enquanto o servidor responde, o anel aparece (casca.module.css) e
+ * outro toque não envia de novo: dois toques em "Ocultar valores" alternariam duas vezes.
+ */
+function ItemQueEnvia({ children }: { children: ReactNode }) {
+  const { pending } = useFormStatus();
+  return (
+    <button
+      type="submit"
+      className={estilos.item}
+      aria-busy={pending || undefined}
+      aria-disabled={pending || undefined}
+      onClick={pending ? (e) => e.preventDefault() : undefined}
+    >
+      {children}
+    </button>
   );
 }

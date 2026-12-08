@@ -22,6 +22,58 @@ test('no celular, a pílula focada pelo teclado aparece inteira, com o anel de f
   expect(pilula.right + 4).toBeLessThanOrEqual(recorte.right + 0.5);
 });
 
+// Tocar a escolhida refazia a página e a transição sem mudar nada.
+test('a pílula escolhida não navega de novo e continua no Tab, anunciada como a atual', async ({ page }) => {
+  await cadastrarEEntrar(page, novoEmail('pilula-atual'));
+  await page.goto('/projecao');
+  const fileira = page.getByRole('navigation', { name: 'Período da projeção' });
+  const atual = fileira.getByRole('link', { name: 'Fim do mês' });
+  await expect(atual).toHaveAttribute('aria-current', 'page');
+
+  const navegacoes: string[] = [];
+  page.on('request', (r) => {
+    const cabecalhos = r.headers();
+    if (cabecalhos.rsc && !cabecalhos['next-router-prefetch']) navegacoes.push(r.url());
+  });
+  await atual.click();
+  await atual.press('Enter');
+  await page.waitForTimeout(500);
+  expect(navegacoes).toEqual([]);
+  await expect(atual).toBeFocused();
+  await expect(atual).toHaveAttribute('aria-current', 'page');
+
+  // As outras continuam navegando.
+  await fileira.getByRole('link', { name: '3 meses' }).click();
+  await expect(fileira.getByRole('link', { name: '3 meses' })).toHaveAttribute('aria-current', 'page');
+});
+
+// A escolhida ignorava o toque mesmo com outra carregando: quem mudava de ideia acabava na outra.
+test('tocar outra pílula e voltar à escolhida antes da resposta fica na escolhida', async ({ page }) => {
+  await cadastrarEEntrar(page, novoEmail('pilula-volta'));
+  let liberar = () => {};
+  const liberado = new Promise<void>((r) => (liberar = r));
+  await page.route(
+    (url) => url.searchParams.get('horizonte') === '3',
+    async (rota) => {
+      if (rota.request().headers().rsc) await liberado;
+      await rota.continue();
+    },
+  );
+  await page.goto('/projecao');
+  const fileira = page.getByRole('navigation', { name: 'Período da projeção' });
+  const tres = fileira.getByRole('link', { name: '3 meses' });
+  const atual = fileira.getByRole('link', { name: 'Fim do mês' });
+
+  await tres.click();
+  await expect(tres.locator('[data-pendente]')).toBeAttached();
+  await atual.click();
+  await expect(tres.locator('[data-pendente]')).not.toBeAttached();
+  liberar();
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(/\/projecao$/);
+  await expect(atual).toHaveAttribute('aria-current', 'page');
+});
+
 test.describe('no toque', () => {
   test.use({ isMobile: true, hasTouch: true });
 

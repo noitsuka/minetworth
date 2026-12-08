@@ -360,6 +360,8 @@ describe('faturas por mês', () => {
       ['2027-02', [['Cartão', 30000]]],
       ['2027-03', []],
     ]);
+    // Em 15/01, o Cartão (fecha dia 3) já fechou a fatura de janeiro e recebe as compras na de fevereiro.
+    expect(meses.flatMap((m) => m.faturas.filter((f) => f.aberta).map((f) => [m.mes, f.nome]))).toEqual([['2027-02', 'Cartão']]);
   });
 });
 

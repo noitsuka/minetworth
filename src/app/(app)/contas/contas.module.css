@@ -104,7 +104,13 @@
   overflow-wrap: anywhere;
 }
 
-.topoDoCartao h3 a:hover {
+@media (hover: hover) {
+  .topoDoCartao h3 a:hover {
+    text-decoration: underline;
+  }
+}
+
+.topoDoCartao h3 a:active {
   text-decoration: underline;
 }
 
@@ -216,7 +222,7 @@
 /* Girar é movimento: com movimento reduzido a seta só troca de lado. */
 @media (prefers-reduced-motion: no-preference) {
   .arquivadas summary :global(.lucide) {
-    transition: rotate var(--duracao-media) var(--curva);
+    transition: rotate var(--duracao-curta) var(--curva);
   }
 }
 
@@ -262,6 +268,20 @@
 .campoDeCor {
   display: grid;
   gap: var(--espaco-2);
+}
+
+.corEscolhida {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-2) var(--espaco-4);
+}
+
+.corEscolhida > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  font-weight: 600;
 }
 
 /* As pílulas do GrupoDeOpcoes têm 40 px; aqui elas chegam aos 44 px de alvo. */
@@ -325,7 +345,7 @@
   font-size: var(--tamanho-pequeno);
 }
 
-/* Valor mais leve, sempre ao lado da etiqueta que diz o estado (Pendente, Prevista, Agendado). */
+/* Valor mais leve, sempre ao lado da etiqueta que diz o estado (A pagar, A receber, Em atraso, Agendada). */
 .previsto {
   color: var(--texto-secundario);
   font-weight: 600;

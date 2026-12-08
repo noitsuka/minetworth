@@ -8,5 +8,5 @@ export class ErroDeNegocio extends Error {
 }
 
 export function naoEncontrado(oQue = 'esse registro'): never {
-  throw new ErroDeNegocio(`Não encontramos ${oQue}. Ele pode ter sido excluído.`);
+  throw new ErroDeNegocio(`Não encontramos ${oQue}. Atualize a página e tente de novo.`);
 }

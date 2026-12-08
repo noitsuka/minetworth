@@ -61,17 +61,45 @@
   margin-top: 2px;
 }
 
+/* Cinza, para não competir com os números da seção; a seta e o sublinhado no ponteiro dizem que é link. */
 .linkDaSecao {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--texto-secundario);
   font-size: var(--tamanho-pequeno);
-  font-weight: 650;
+  font-weight: 600;
+  text-decoration: none;
   white-space: nowrap;
+  transition: color var(--duracao-curta) var(--curva);
+}
+
+.linkDaSecao :global(.lucide) {
+  width: 1.15em;
+  height: 1.15em;
+}
+
+@media (hover: hover) {
+  .linkDaSecao:hover {
+    color: var(--texto);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+  }
+}
+
+/* Sem o realce do navegador (base.css), é o :active que mostra o toque. */
+.linkDaSecao:active {
+  color: var(--texto);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  transition-duration: 0s;
 }
 
 /* Em toque, o alvo cresce para 44 px sem mudar a altura do topo da seção. */
 @media (pointer: coarse) {
   .linkDaSecao {
-    padding-block: var(--espaco-3);
-    margin-block: calc(var(--espaco-3) * -1);
+    min-height: var(--alvo-minimo);
+    margin-block: calc((var(--alvo-minimo) - 1lh) / -2);
   }
 }
 
@@ -448,9 +476,15 @@
   text-decoration: none;
 }
 
-.linkDeVolta:hover {
+@media (hover: hover) {
+  .linkDeVolta:hover {
+    color: var(--texto);
+    text-decoration: none;
+  }
+}
+
+.linkDeVolta:active {
   color: var(--texto);
-  text-decoration: none;
 }
 
 .escolhaPorLink {
@@ -504,10 +538,12 @@
   gap: var(--espaco-1);
 }
 
-.escolhaPorLink a:hover {
-  background: var(--superficie-sutil);
-  color: var(--texto);
-  text-decoration: none;
+@media (hover: hover) {
+  .escolhaPorLink a:hover {
+    background: var(--superficie-sutil);
+    color: var(--texto);
+    text-decoration: none;
+  }
 }
 
 /* O visto fica em todas, fechado (a margem anula o vão), e muda de pílula uma vez só, no toque.
@@ -535,6 +571,11 @@
   border-color: var(--marca);
   background: var(--marca-suave);
   color: var(--texto);
+}
+
+/* Tocar a escolhida não faz nada (LinkDaEscolha), a não ser que outra esteja carregando. */
+.escolhaPorLink ul:not(:has(.carregando)) a[aria-current='page'] {
+  cursor: default;
 }
 
 .escolhaPorLink a[aria-current='page'] :global(.lucide),

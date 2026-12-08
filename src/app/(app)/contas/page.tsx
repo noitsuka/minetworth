@@ -1,4 +1,4 @@
-import { ChevronDown, CreditCard, Plus, Wallet } from 'lucide-react';
+import { ChevronDown, CreditCard, HandCoins, Plus, Wallet } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { BarraDeProgresso, CabecalhoDaPagina, PontoDeCor, Secao, Vazio } from '@/componentes/basicos';
@@ -10,18 +10,18 @@ import { ehContaDoDiaADia, ROTULOS_DOS_TIPOS } from '@/dominio/contas';
 import { formatarMes, mesDaData } from '@/dominio/datas';
 import { faturaParaPagar, listarFaturas, type ResumoDeFatura } from '@/servidor/casos-de-uso/cartoes';
 import { type ContaComSaldo, listarContas } from '@/servidor/casos-de-uso/contas';
+import { listarDividas } from '@/servidor/casos-de-uso/dividas';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { PagarFatura } from '../cartoes/[id]/pagar-fatura';
 import { contasParaPagar, EtiquetaDaFatura, quandoDaFatura } from '../cartoes/fatura';
+import { capitalizar, plural } from '../texto';
 import estilos from './contas.module.css';
 
 export const metadata: Metadata = { title: 'Contas e cartões' };
 
-const capitalizar = (texto: string) => `${texto[0]!.toUpperCase()}${texto.slice(1)}`;
-
 export default async function PaginaDeContas() {
   const { hoje, ocultarValores: oculto } = await obterContexto();
-  const { contas, faturas } = await noEscopoDoUsuario(async (escopo) => {
+  const { contas, faturas, dividas } = await noEscopoDoUsuario(async (escopo) => {
     const contas = await listarContas(escopo, { incluirArquivadas: true });
     // De cada cartão ativo: a fatura fechada que falta pagar, se houver, e a fatura atual.
     const faturas = new Map<string, ResumoDeFatura[]>();
@@ -32,7 +32,7 @@ export default async function PaginaDeContas() {
       const aPagar = await faturaParaPagar(escopo, c.id);
       faturas.set(c.id, [aPagar?.fatura === atual ? null : aPagar, aberta].filter((f) => f != null));
     }
-    return { contas, faturas };
+    return { contas, faturas, dividas: (await listarDividas(escopo)).filter((d) => !d.quitadaEm) };
   });
 
   const ativas = contas.filter((c) => !c.arquivada);
@@ -43,6 +43,8 @@ export default async function PaginaDeContas() {
   const soma = (lista: ContaComSaldo[]) => lista.reduce((total, c) => total + c.saldo, 0);
   const totalNasContas = soma(doDiaADia);
   const paraPagar = contasParaPagar(contas);
+  // Como em Dívidas: saldo estimado não passa por valor informado pelo credor.
+  const estimadas = dividas.filter((d) => d.resumo.origemDoSaldo !== 'informado').length;
 
   const acoes = (
     <>
@@ -109,6 +111,25 @@ export default async function PaginaDeContas() {
                   </p>
                 </Secao>
               )}
+              {/* Dívidas moram em Planejamento; aqui fica a porta para quem procura junto das contas. */}
+              <Secao titulo="Empréstimos e dívidas" rotuloId="emprestimos-e-dividas">
+                {dividas.length === 0 ? (
+                  <Vazio icone={HandCoins} titulo="Nenhuma dívida em aberto" link={{ href: '/planejamento/dividas', rotulo: 'Ir para Dívidas' }}>
+                    Empréstimo, financiamento, carnê ou dinheiro que você deve a alguém. As parcelas entram nas contas a pagar.
+                  </Vazio>
+                ) : (
+                  <Lista rotulo="Empréstimos e dívidas">
+                    <Linha
+                      href="/planejamento/dividas"
+                      titulo={`${plural(dividas.length, 'dívida', 'dívidas')} em aberto`}
+                      detalhes={`${dividas.length === 1 ? 'Saldo devedor' : 'Saldo devedor somado'}${
+                        estimadas === 0 ? '' : estimadas === dividas.length ? ' · estimativa' : ' · inclui estimativa'
+                      }`}
+                      valor={<Valor centavos={dividas.reduce((total, d) => total + d.resumo.saldoDevedor, 0)} oculto={oculto} />}
+                    />
+                  </Lista>
+                )}
+              </Secao>
             </div>
 
             <Secao titulo="Cartões de crédito" descricao="O total a pagar inclui as parcelas futuras" rotuloId="cartoes">
@@ -161,7 +182,7 @@ export default async function PaginaDeContas() {
                               <Valor centavos={f.saldo} oculto={oculto} className={estilos.saldoDaFatura} />
                               {f.previsto > 0 && (
                                 <p className={estilos.previstoNaFatura}>
-                                  Inclui <Valor centavos={f.previsto} oculto={oculto} /> de cobranças previstas
+                                  Inclui <Valor centavos={f.previsto} oculto={oculto} /> de cobranças agendadas
                                 </p>
                               )}
                               {(f.situacao === 'fechada' || f.situacao === 'vencida') && f.saldo > 0 && (

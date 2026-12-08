@@ -15,9 +15,12 @@ import {
   pausarRecorrencia,
   retomarRecorrencia,
 } from '@/servidor/casos-de-uso/recorrencias';
+import { ErroDeNegocio } from '@/servidor/erros';
 import { limitarEscritas } from '@/servidor/limite-de-taxa';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { lerFormulario, zData, zId, zMarcado, zTexto, zTextoOpcional, zValor } from '@/servidor/validacao';
+import { salvarGrade } from '../../boas-vindas/grade';
+import { GRADE_DO_APP } from '../../boas-vindas/sugestoes';
 import { type EstadoDoFormulario, falha } from '../resultado';
 
 /** Campo que o formulário manda vazio quando não se aplica (forma de pagamento no cartão, data final). */
@@ -48,6 +51,25 @@ export async function criarContaFixa(_: EstadoDoFormulario, dados: FormData): Pr
   }
   revalidatePath('/', 'layout');
   redirect('/contas-fixas?aviso=serie-criada');
+}
+
+/** "Adicionar várias": a grade das boas-vindas, com o salário. */
+export async function adicionarVarias(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
+  const campos = lerFormulario(dados);
+  let quantas = 0;
+  try {
+    await limitarEscritas((await obterContexto()).usuarioId);
+    const { preenchidas, criadas } = await salvarGrade(campos, GRADE_DO_APP);
+    if (preenchidas === 0) throw new ErroDeNegocio('Preencha o valor de pelo menos uma conta.');
+    if (criadas === 0) {
+      throw new ErroDeNegocio(`${preenchidas === 1 ? 'Essa conta fixa já existe' : 'Essas contas fixas já existem'}, com o mesmo valor, dia e conta.`);
+    }
+    quantas = criadas;
+  } catch (erro) {
+    return falha(erro, campos);
+  }
+  revalidatePath('/', 'layout');
+  redirect(`/contas-fixas?aviso=${quantas === 1 ? 'serie-criada' : 'contas-fixas-criadas'}`);
 }
 
 export async function salvarContaFixa(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {

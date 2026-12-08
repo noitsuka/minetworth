@@ -41,7 +41,7 @@ export const esquemaDaMeta = (hoje: string) =>
 export const esquemaDoMovimento = (hoje: string) =>
   z.object({
     metaId: zId,
-    tipo: z.enum(['aporte', 'retirada'], 'Escolha entre aportar e retirar.'),
+    tipo: z.enum(['aporte', 'retirada'], 'Escolha entre guardar e retirar.'),
     valor: zValor,
     data: zAteHoje(hoje),
     observacao: zTextoOpcional(120),

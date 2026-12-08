@@ -66,8 +66,28 @@ a {
   text-decoration-thickness: 1px;
 }
 
-a:hover {
+@media (hover: hover) {
+  a:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+a:active {
   text-decoration-thickness: 2px;
+}
+
+/* O toque já tem resposta própria: fundo ou sublinhado no :active das linhas, links, botões, menus e do
+   resumo dos filtros (nos botões, também a escala, que o movimento reduzido tira), pendente na navegação.
+   Os outros resumos respondem abrindo; os campos, com o anel de foco e o teclado ou a lista de opções. O
+   realce azul do Android piscava por cima disso. */
+a,
+button,
+summary,
+label,
+input,
+select,
+textarea {
+  -webkit-tap-highlight-color: transparent;
 }
 
 :focus-visible {
@@ -79,6 +99,15 @@ a:hover {
 ::selection {
   background: var(--marca-suave);
   color: var(--texto);
+}
+
+/* Troca de tema (src/componentes/tema.tsx): por dois quadros nada transiciona, e as cores novas valem
+   todas no mesmo quadro. Sem isto, cada controle com transição de cor levaria 150 ms saindo da cor do
+   tema antigo, claro sobre a página já escura. */
+:root[data-trocando-tema] *,
+:root[data-trocando-tema] *::before,
+:root[data-trocando-tema] *::after {
+  transition: none !important;
 }
 
 /* Números de dinheiro sempre com algarismos de mesma largura: colunas alinham e nada pula. */

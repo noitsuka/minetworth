@@ -6,6 +6,7 @@ import { Valor } from '@/componentes/valor';
 import { diaDaSemana, diasNoMes, ehMesValido, formatarData, formatarMes, mesDaData, montarData, primeiroDiaDoMes, separarData } from '@/dominio/datas';
 import { type EventoDoCalendario, eventosDoMes } from '@/servidor/casos-de-uso/calendario';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
+import { capitalizar } from '../texto';
 import estilos from './calendario.module.css';
 import { detalheDoEvento, estaAtrasado, totaisDoDia } from './eventos';
 
@@ -86,7 +87,7 @@ function Dia({ data, eventos, hoje, oculto, voltar }: { data: string; eventos: E
         <span className={estilos.numero} aria-hidden>
           {separarData(data).dia}
         </span>
-        <span className={estilos.extenso}>{extenso.charAt(0).toUpperCase() + extenso.slice(1)}</span>{' '}
+        <span className={estilos.extenso}>{capitalizar(extenso)}</span>{' '}
         {/* Na grade, o número em círculo já marca o dia; a etiqueta fica para a lista do celular. */}
         {ehHoje && (
           <span className={estilos.etiquetaDeHoje}>
@@ -158,7 +159,11 @@ export default async function PaginaDoCalendario({ searchParams }: { searchParam
         <>
           {/* Mês só com transferências entre contas ou fatura zerada não tem total a mostrar. */}
           {(entradas > 0 || saidas < 0) && (
+            // "No mês inteiro" separa este total do "Daqui até…" da Projeção: aqui contam também o que já foi pago e o que está em atraso.
             <p className={estilos.totaisDoMes}>
+              <span className={estilos.periodo}>
+                No mês inteiro <small className={estilos.criterio}>contando o que já foi pago ou recebido</small>
+              </span>
               {entradas > 0 && (
                 <span>
                   Entram <Valor centavos={entradas} sinal="sempre" colorir oculto={contexto.ocultarValores} />
@@ -169,7 +174,6 @@ export default async function PaginaDoCalendario({ searchParams }: { searchParam
                   Saem <Valor centavos={saidas} oculto={contexto.ocultarValores} />
                 </span>
               )}
-              <span className={estilos.criterio}>no mês inteiro, com os pendentes</span>
             </p>
           )}
           <div className={estilos.calendario}>

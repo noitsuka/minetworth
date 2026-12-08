@@ -384,7 +384,7 @@ export function DialogoDeNovaMeta({
   );
 }
 
-/** Editar, concluir, arquivar e excluir uma meta ativa, no menu "…"; aportar e retirar ficam à vista. */
+/** Editar, concluir, arquivar e excluir uma meta ativa, no menu "…"; guardar e retirar ficam à vista. */
 export function AcoesDaMeta({ meta, contas, hoje }: { meta: MetaEditavel; contas: Opcao[]; hoje: string }) {
   return (
     <MenuComFolhas
@@ -398,7 +398,7 @@ export function AcoesDaMeta({ meta, contas, hoje }: { meta: MetaEditavel; contas
         },
         exclusao: {
           titulo: `Excluir a meta ${meta.nome}?`,
-          descricao: 'Os aportes e retiradas registrados saem junto. O dinheiro nas contas não muda.',
+          descricao: 'Os valores guardados e retirados saem junto. O dinheiro nas contas não muda.',
           conteudo: (fechar) => <Exclusao acao={excluirMeta} campos={{ metaId: meta.id }} confirmar="Excluir meta" fechar={fechar} />,
         },
       }}
@@ -507,21 +507,21 @@ export function DialogoDeMovimento({
     <DialogoDeFormulario
       {...gatilho}
       acao={movimentarMeta}
-      titulo={aporte ? `Aportar em ${meta.nome}` : `Retirar de ${meta.nome}`}
+      titulo={aporte ? `Guardar em ${meta.nome}` : `Retirar de ${meta.nome}`}
       descricao={
         investida
           ? 'Registra quanto do investimento é desta meta. Para mover dinheiro entre contas, registre uma transferência.'
           : aporte
-            ? 'O dinheiro continua na sua conta. Ele só fica reservado para a meta e deixa de contar no livre para gastar do painel.'
-            : 'Nada sai da sua conta. O valor deixa de estar reservado e volta a contar no livre para gastar do painel.'
+            ? 'O dinheiro continua na sua conta. Ele só fica guardado para a meta e deixa de contar no livre para gastar do painel.'
+            : 'Nada sai da sua conta. O valor deixa de ficar guardado na meta e volta a contar no livre para gastar do painel.'
       }
-      confirmar={aporte ? 'Aportar' : 'Retirar'}
+      confirmar={aporte ? 'Guardar' : 'Retirar'}
     >
       {(estado) => (
         <>
           <input type="hidden" name="metaId" value={meta.id} />
           <input type="hidden" name="tipo" value={tipo} />
-          <CampoValor rotulo={aporte ? 'Valor a reservar' : 'Valor a retirar'} name="valor" erro={erroDe(estado, 'valor')} />
+          <CampoValor rotulo={aporte ? 'Valor a guardar' : 'Valor a retirar'} name="valor" erro={erroDe(estado, 'valor')} />
           <CampoDeData estado={estado} nome="data" rotulo="Data" hoje={hoje} />
           <CampoTexto
             rotulo="Observação"

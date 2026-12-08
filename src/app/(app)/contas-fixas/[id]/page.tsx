@@ -52,7 +52,7 @@ export default async function PaginaDaContaFixa({ params }: Props) {
   const explicacao = {
     ativa: [s.proximaData ? '' : 'Nada previsto pela frente.', dataFinal],
     pausada: ['Nada é previsto enquanto estiver pausada.'],
-    encerrada: [dataFinal, 'Para voltar a prever, crie uma nova conta fixa.'],
+    encerrada: [dataFinal, 'Para ela voltar a aparecer nos próximos meses, crie uma nova conta fixa.'],
   }[situacao]
     .filter(Boolean)
     .join(' ');

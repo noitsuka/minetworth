@@ -4,13 +4,13 @@
 }
 
 /* Duas classes: vence a regra global .valor, que pede algarismos tabulares. */
-.valor.destaque {
+.valor.proporcional {
   font-variant-numeric: proportional-nums;
 }
 
 .moeda {
   font-size: 0.55em;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0;
   color: var(--texto-secundario);
 }

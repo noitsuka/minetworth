@@ -41,11 +41,22 @@ export function textosDoValorInicial(diaFechamento: string, diaVencimento: strin
     ajuda:
       fatura === faturaAtual(ciclo, hoje)
         ? `Compras de antes do cadastro que estão na fatura de ${mes}, ainda aberta. Entram no saldo da fatura sem contar como gasto deste mês.`
-        : `A fatura de ${mes} já fechou e vence em ${formatarDataCurta(datasDaFatura(ciclo, fatura).vencimento, hoje)}. Compras feitas depois do fechamento, lance como compras.`,
+        : `A fatura de ${mes} já fechou e vence em ${formatarDataCurta(datasDaFatura(ciclo, fatura).vencimento, hoje)}. Lance como compras as que você fez depois do fechamento.`,
   };
 }
 
-export function FormularioDeCartao({ cartao, hoje, aoCancelar }: { cartao?: CartaoEmEdicao; hoje: string; aoCancelar?: () => void }) {
+export function FormularioDeCartao({
+  cartao,
+  hoje,
+  corSugerida = 'violeta',
+  aoCancelar,
+}: {
+  cartao?: CartaoEmEdicao;
+  hoje: string;
+  /** No cadastro, uma cor que nenhuma conta ativa usa. */
+  corSugerida?: string;
+  aoCancelar?: () => void;
+}) {
   const [estado, acao, pendente] = useActionState<EstadoDoFormulario, FormData>(salvarCartao, null);
   const { erroGeral, erro, anterior, recusado } = lerRetorno(estado);
   const formulario = useFocoNoErro(estado, recusado);
@@ -89,7 +100,7 @@ export function FormularioDeCartao({ cartao, hoje, aoCancelar }: { cartao?: Cart
       {!cartao && (
         <CampoValor rotulo={valorInicial.rotulo} name="faturaAtual" opcional erro={erro('faturaAtual')} ajuda={valorInicial.ajuda} />
       )}
-      <CampoDeCor valor={anterior('cor') ?? cartao?.cor ?? 'violeta'} />
+      <CampoDeCor valor={anterior('cor') ?? cartao?.cor ?? corSugerida} recolhido />
       <BotoesDoFormulario aoCancelar={aoCancelar}>
         <Botao type="submit" pendente={pendente} rotuloPendente="Salvando…">
           {cartao ? 'Salvar alterações' : 'Adicionar cartão'}

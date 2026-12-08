@@ -19,7 +19,71 @@
 .regime {
   display: grid;
   gap: var(--espaco-2);
-  margin-bottom: var(--espaco-6);
+}
+
+/* "Mais análises": as seções que usam conceitos de planilha ficam fechadas, atrás de uma linha que diz o que há nelas. */
+.maisAnalises {
+  display: grid;
+  gap: var(--espaco-4);
+}
+
+@media (min-width: 900px) {
+  .maisAnalises {
+    gap: var(--espaco-5);
+  }
+}
+
+.maisAnalises > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-4);
+  min-height: var(--alvo-minimo);
+  padding: var(--espaco-4) var(--espaco-5);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-grande);
+  background: var(--superficie);
+  cursor: pointer;
+  list-style: none;
+  transition: border-color var(--duracao-curta) var(--curva);
+}
+
+.maisAnalises > summary::-webkit-details-marker {
+  display: none;
+}
+
+@media (hover: hover) {
+  .maisAnalises > summary:hover {
+    border-color: var(--borda-controle);
+  }
+}
+
+.maisAnalises > summary :global(.lucide) {
+  flex: none;
+  color: var(--texto-secundario);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .maisAnalises > summary :global(.lucide) {
+    transition: rotate var(--duracao-curta) var(--curva);
+  }
+}
+
+.maisAnalises[open] > summary :global(.lucide) {
+  rotate: 180deg;
+}
+
+.tituloDasAnalises {
+  display: block;
+  font-size: var(--tamanho-medio);
+  font-weight: 700;
+}
+
+.conteudoDasAnalises {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-terciario);
 }
 
 /* O espaço até a explicação vem do gap da grade, não da margem padrão das opções. */

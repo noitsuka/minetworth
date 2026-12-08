@@ -10,10 +10,9 @@ import { limitarEscritas } from '@/servidor/limite-de-taxa';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { lerFormulario, zId, zMarcado, zTexto, zTextoOpcional, zValor, zValorComSinal } from '@/servidor/validacao';
 import { type EstadoDoFormulario, falha } from '../(app)/resultado';
-import { inicioDaContaFixa, inicioDaRenda, mudaOInicio, nomeDaContaPrincipal, serieRepetida } from './regras';
+import { salvarGrade } from './grade';
+import { inicioDaRenda, mudaOInicio, nomeDaConta, serieRepetida, zDia } from './regras';
 import { CONTAS_SUGERIDAS } from './sugestoes';
-
-const zDia = z.coerce.number('Informe o dia.').int('Use um dia de 1 a 31.').min(1, 'Use um dia de 1 a 31.').max(31, 'Use um dia de 1 a 31.');
 
 const limitar = async () => limitarEscritas((await obterContexto()).usuarioId);
 
@@ -28,7 +27,7 @@ export async function salvarContaPrincipal(_: EstadoDoFormulario, dados: FormDat
         saldo: zValorComSinal,
       })
       .parse(campos);
-    const nome = nomeDaContaPrincipal(entrada.nome, entrada.tipo);
+    const nome = nomeDaConta(entrada.nome, entrada.tipo);
     await noEscopoDoUsuario((escopo) => criarConta(escopo, { nome, tipo: entrada.tipo, cor: 'azul', saldoInicial: entrada.saldo }));
   } catch (erro) {
     return falha(erro, campos);
@@ -86,43 +85,9 @@ export async function salvarRenda(_: EstadoDoFormulario, dados: FormData): Promi
 
 export async function salvarContasFixas(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
   const campos = lerFormulario(dados);
-  // Linha sem valor é conta que a pessoa não tem: o dia dela não importa.
-  const escolhidas = CONTAS_SUGERIDAS.filter((c) => campos[`${c.chave}-valor`]?.trim());
   try {
     await limitar();
-    // As chaves do esquema são os nomes dos campos, para cada erro aparecer na linha certa.
-    const entrada = z
-      .object({
-        contaId: zId,
-        ...Object.fromEntries(escolhidas.flatMap((c) => [[`${c.chave}-valor`, zValor], [`${c.chave}-dia`, zDia]])),
-      })
-      .parse(campos);
-    await noEscopoDoUsuario(async (escopo) => {
-      const existentes = await listarRecorrencias(escopo);
-      for (const item of escolhidas) {
-        // Chaves montadas em tempo de execução: o TypeScript não sabe o tipo de cada uma.
-        const serie = {
-          tipo: 'despesa' as const,
-          descricao: item.descricao,
-          valor: entrada[`${item.chave}-valor`] as number,
-          contaId: entrada.contaId as string,
-          inicio: inicioDaContaFixa(escopo.hoje, entrada[`${item.chave}-dia`] as number),
-          diaPreferido: entrada[`${item.chave}-dia`] as number,
-        };
-        if (serieRepetida(existentes, serie)) continue;
-        const categoriaId = await categoriaPeloNome(escopo, item.categoria, 'despesa');
-        if (!categoriaId) throw new Error(`Categoria ${item.categoria} ausente.`);
-        await criarRecorrencia(escopo, {
-          ...serie,
-          categoriaId,
-          formaDePagamento: 'boleto',
-          frequencia: 'mensal',
-          fim: null,
-          observacoes: null,
-          primeiraJaEfetivada: false,
-        });
-      }
-    });
+    await salvarGrade(campos, CONTAS_SUGERIDAS);
   } catch (erro) {
     return falha(erro, campos);
   }

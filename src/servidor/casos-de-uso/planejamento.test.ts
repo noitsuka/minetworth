@@ -224,7 +224,7 @@ describe('metas', () => {
     await mover(60000, '2026-11-05');
     await mover(-30000, '2026-12-01');
     await expect(mover(-190001, '2026-12-03')).rejects.toThrow(/retirada não pode passar/);
-    await expect(mover(1000, '2026-12-04')).rejects.toThrow(/data futura/);
+    await expect(mover(1000, '2026-12-04')).rejects.toThrow('Para guardar ou retirar, use a data de hoje ou uma data passada.');
 
     const [viagem] = await como('2026-12-03', (e) => listarMetas(e));
     // Desde 03/09: 60.000 + 60.000 − 30.000 = 90.000 em 3 meses.

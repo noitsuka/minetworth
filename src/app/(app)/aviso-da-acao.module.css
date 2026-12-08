@@ -53,3 +53,44 @@
 .aviso :global(.lucide) {
   color: var(--marca-suave);
 }
+
+/* Com o Desfazer, o botão encosta na borda do aviso, e a altura não passa da de um aviso sem ele. */
+.aviso:has(.desfazer) {
+  padding-block: var(--espaco-1);
+  padding-right: var(--espaco-1);
+}
+
+/* Duas classes: vence o botão fantasma, feito para a superfície clara. O verde-claro sobre o fundo
+   invertido passa de 4,5:1 nos dois temas. */
+.aviso .desfazer {
+  margin-left: var(--espaco-2);
+  color: var(--marca-suave);
+  font-weight: 700;
+}
+
+@media (hover: hover) {
+  .aviso .desfazer:hover:not(:disabled) {
+    background: transparent;
+    color: var(--marca-suave);
+    text-decoration: underline;
+  }
+}
+
+/* Na pressão, o sublinhado do hover no lugar do fundo claro do fantasma, que não serve ao fundo invertido. */
+.aviso .desfazer:active:not(:disabled, [aria-disabled='true']) {
+  background: transparent;
+  color: var(--marca-suave);
+  text-decoration: underline;
+}
+
+/* O azul do foco some sobre o fundo invertido do tema escuro: dentro do aviso, o anel é da cor do texto. */
+.aviso .desfazer:focus-visible {
+  outline-color: var(--superficie);
+}
+
+@media (forced-colors: active) {
+  .aviso .desfazer {
+    color: ButtonText;
+    border-color: ButtonText;
+  }
+}

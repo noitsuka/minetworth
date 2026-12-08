@@ -15,8 +15,16 @@
   font-weight: 700;
 }
 
+/* O período fica numa linha só, acima dos totais, como o "Daqui até" da Projeção. */
+.periodo {
+  flex-basis: 100%;
+  font-weight: 650;
+  color: var(--texto);
+}
+
 .criterio {
   font-size: var(--tamanho-pequeno);
+  font-weight: 500;
   color: var(--texto-terciario);
 }
 
@@ -100,9 +108,24 @@
   transition: background-color var(--duracao-curta) var(--curva);
 }
 
-a.evento:hover {
+@media (hover: hover) {
+  a.evento:hover {
+    background: var(--superficie-sutil);
+    text-decoration: none;
+  }
+}
+
+a.evento:active {
   background: var(--superficie-sutil);
-  text-decoration: none;
+  transition-duration: 0s;
+}
+
+/* Cores forçadas apagam o fundo: o contorno mostra o toque. */
+@media (forced-colors: active) {
+  a.evento:active {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
 }
 
 .evento > :first-child {

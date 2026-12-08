@@ -7,7 +7,7 @@ import estilos from './basicos.module.css';
 import { classesDeBotao } from './botao';
 import { ListaQueMostraOFoco } from './lista-que-mostra-o-foco';
 import { type EntradaDaBarra, medirBarra } from './medidas-da-barra';
-import { IconeDoLink } from './pendente';
+import { IconeDoLink, LinkDaEscolha } from './pendente';
 
 export function CabecalhoDaPagina({ titulo, descricao, acoes }: { titulo: ReactNode; descricao?: ReactNode; acoes?: ReactNode }) {
   return (
@@ -49,6 +49,7 @@ export function Secao({
           {link && (
             <Link href={link.href as never} className={estilos.linkDaSecao}>
               {link.rotulo}
+              <ChevronRight aria-hidden />
             </Link>
           )}
           {acao}
@@ -273,7 +274,8 @@ export function NavegadorDeMes({
 /**
  * Escolha entre poucas opções que mudam a página (período, situação), por link: funciona sem
  * JavaScript, fica no histórico e é a mesma em todas as telas. Enquanto a página nova não chega, a
- * opção tocada já aparece como escolhida. O visto vai em todas e só aparece na escolhida.
+ * opção tocada já aparece como escolhida. O visto vai em todas e só aparece na escolhida. Tocar a
+ * escolhida não faz nada.
  */
 export function EscolhaPorLink({
   rotulo,
@@ -289,12 +291,10 @@ export function EscolhaPorLink({
       <ListaQueMostraOFoco className="rolagem-lateral">
         {opcoes.map((o) => (
           <li key={o.href}>
-            <Link href={o.href as never} transitionTypes={transitionTypes} aria-current={o.atual ? 'page' : undefined}>
-              <IconeDoLink>
-                <Check aria-hidden />
-                {o.rotulo}
-              </IconeDoLink>
-            </Link>
+            <LinkDaEscolha href={o.href as never} transitionTypes={transitionTypes} atual={o.atual}>
+              <Check aria-hidden />
+              {o.rotulo}
+            </LinkDaEscolha>
           </li>
         ))}
       </ListaQueMostraOFoco>

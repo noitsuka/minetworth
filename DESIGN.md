@@ -33,10 +33,11 @@ colors:
   cat-rosa: "light-dark(#d04c80, #ec679f)"
   cat-terracota: "light-dark(#9d3b0d, #b55a25)"
   cat-ardosia: "light-dark(#4a5767, #5f6d7d)"
-  ordinal-1: "light-dark(#27302c, #b8c7bf)"
-  ordinal-2: "light-dark(#545f5a, #8a9891)"
-  ordinal-3: "light-dark(#848f89, #5c6b64)"
+  ordinal-1: "light-dark(#424a46, #bdc7c2)"
+  ordinal-2: "light-dark(#636b67, #929b96)"
+  ordinal-3: "light-dark(#868f8a, #67706b)"
   grade: "light-dark(#e9edeb, #212a26)"
+  zebra: "light-dark(#f5f7f6, #19201d)"
 typography:
   display:
     fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
@@ -291,19 +292,19 @@ Key Characteristics:
 Neutros levemente esverdeados, um verde de marca e três cores de estado (vermelho, âmbar e cinza-azulado), cada uma com uma versão suave para fundos. Todos os pares foram conferidos para WCAG AA: texto com 4,5:1 sobre a superfície, bordas de controle e cores de gráfico com 3:1.
 
 ### Primary
-- Verde da marca (`marca`): botão primário, item de navegação atual (ícone), escolha selecionada (borda), links, cursor dos campos, linha do saldo realizado e o botão redondo de lançar.
+- Verde da marca (`marca`): botão primário, item de navegação atual (ícone), escolha selecionada (borda), links, cursor dos campos, linha do saldo até hoje e o botão redondo de lançar.
 - Verde da marca escuro (`marca-forte`): hover do botão primário.
-- Verde-claro de seleção (`marca-suave`): fundo do item de navegação atual, da escolha selecionada, da Etiqueta de marca, do Aviso de sucesso e da seleção de texto.
+- Verde-claro de seleção (`marca-suave`): fundo do item de navegação atual, da escolha selecionada, da Etiqueta de marca, do Aviso de sucesso, do resultado "Livre para gastar" no painel e da seleção de texto.
 - Texto sobre verde (`sobre-marca`): texto e ícones dentro do botão primário e do símbolo da marca.
 
 ### Neutral
 - Fundo cinza-esverdeado (`fundo`): fundo da página.
 - Branco de superfície (`superficie`): seções, campos, botão secundário, barra lateral e barra inferior.
 - Superfície elevada (`superficie-elevada`): diálogos, folhas, menus e o rótulo flutuante do gráfico. No claro é igual à superfície; no escuro fica um passo mais clara.
-- Cinza de apoio (`superficie-sutil`): hover de botões e itens, trilho da barra de progresso, bloco do usuário na barra lateral, esqueleto de carregamento, pílula do "Hoje" nos gráficos, faixa atrás das colunas do mês lido nos gráficos (com as barras desse mês contornadas por 2 px da superfície, para manterem o contraste e o vão).
+- Cinza de apoio (`superficie-sutil`): hover de botões e itens, trilho da barra de progresso, bloco do usuário na barra lateral, esqueleto de carregamento, faixa "Guardado em metas" no gráfico de saldo, faixa atrás das colunas do mês lido nos gráficos (com as barras desse mês contornadas por 2 px da superfície, para manterem o contraste e o vão).
 - Borda fina (`borda`): contorno das seções, diálogos e menus, divisórias de lista e de tabela, fundo da Etiqueta neutra (visível tanto sobre a superfície quanto sobre um bloco em `superficie-sutil`).
 - Grade do gráfico (`grade`): linhas de grade de 1 px, um passo mais recessivas que a borda, para as marcas falarem mais alto.
-- Borda de controle (`borda-controle`): contorno de campos, botão secundário e escolhas; linha de base dos gráficos e linha do "Hoje" no gráfico de saldo; série "Despesas" nos relatórios.
+- Borda de controle (`borda-controle`): contorno de campos, botão secundário e escolhas; linha de base dos gráficos e linha de hoje no gráfico de saldo.
 - Texto principal (`texto`), que também é o fundo do AvisoDaAcao (com texto em `superficie`), texto secundário (`texto-secundario`: rótulos, descrições, botão fantasma) e texto terciário (`texto-terciario`: ajuda, eixos, datas pequenas, placeholder).
 
 ### Estados
@@ -316,7 +317,9 @@ Neutros levemente esverdeados, um verde de marca e três cores de estado (vermel
 ### Séries de gráfico
 - Dez cores de categoria (`cat-jade`, `cat-azul`, `cat-ambar`, `cat-coral`, `cat-violeta`, `cat-oliva`, `cat-ciano`, `cat-rosa`, `cat-terracota`, `cat-ardosia`), escolhidas pela pessoa para cada categoria. Aparecem como ponto de cor, barra de categoria e segmento de gráfico, sempre com o nome ao lado.
 - No escuro, as cores de série (`entrada` e `cat-*`) ficam entre L 0,57 e 0,69 em OKLCH para não brilharem sobre o fundo.
-- Nos relatórios, o que não é categoria usa neutros: Despesas em `borda-controle` ao lado de Receitas em `entrada`; contas fixas, parcelas e gastos avulsos na rampa `ordinal-1` a `ordinal-3` (um matiz neutro, do mais forte ao mais fraco), validada como ordinal nos dois temas, com a ponta fraca acima de 3:1 sobre a superfície; as faturas usam a mesma rampa quando ficam em neutros. O par Receitas e Despesas reprova de propósito no piso de croma do validador de paleta; legenda, total e tabela dão a identidade.
+- Nos relatórios, o que não é categoria usa neutros. Despesas e dívidas vão em `saida` (o mesmo valor de `ordinal-2`), ao lado de receitas em `entrada`. Contas fixas, parcelas e outros gastos usam a rampa `ordinal-1` a `ordinal-3`, um matiz neutro do mais forte ao mais fraco (OKLCH L 0,40, 0,52 e 0,64 no claro; 0,82, 0,68 e 0,535 no escuro), validada como ordinal nos dois temas. O passo forte não chega ao quase preto, que pesava mais que o resto da página, e a ponta fraca fica a 3,33:1 sobre a superfície no claro e 3,42:1 no escuro. As faturas usam a mesma rampa quando ficam em neutros.
+- `contexto` (o mesmo valor de `ordinal-3`) pinta as barras que dão fundo a uma linha, como o que se tem e o que se deve no patrimônio. `zebra` alterna os meses na projeção; o texto terciário fica a 5,17:1 sobre ela no claro e 5,83:1 no escuro.
+- O par Receitas e Despesas reprova de propósito no piso de croma do validador de paleta; a posição (acima ou abaixo do zero), a legenda e a tabela dizem qual é qual.
 
 ### Named Rules
 **Regra da cor única.** O verde é a única cor de marca. Vermelho e âmbar aparecem só em estados de alerta e atenção, nunca como decoração ou destaque de seção.
@@ -334,12 +337,12 @@ Label/Mono Font: Manrope com algarismos tabulares
 Character: Uma família só, geométrica e legível, com o peso fazendo a hierarquia. Títulos em 700, valor em destaque em 800 com espaçamento negativo, rótulos em 650. O nome da marca vai em 800, 1,125 rem (`tamanho-marca`), com -0,02em.
 
 ### Hierarchy
-- Display (800, clamp de 2,25 a 3,25 rem, 1,05): o valor principal da tela, como o "Livre para gastar" do painel, com `Valor destaque`. Um por tela.
+- Display (800, clamp de 2,25 a 3,25 rem, 1,05): o valor principal da tela, como o saldo de hoje no topo do painel, com `Valor destaque`. Um por tela. Exceção: o h1 da landing usa `clamp(2.25rem, 1.2rem + 3.6vw, 4rem)`, 64 px no desktop em duas linhas, só em `src/app/landing.module.css`.
 - Headline (700, clamp de 1,375 a 1,75 rem, 1,2): título da página (CabecalhoDaPagina) e o mês do NavegadorDeMes quando é o título.
 - Title (700, 1,25 rem, 1,2): título de diálogo e valores dos indicadores.
 - Título de seção (700, 1,0625 rem, 1,2): `h2` da Secao e `h3` do Vazio.
 - Body (400, 0,9375 rem, 1,5): texto corrido e controles. Descrições param em 62ch; texto do Vazio em 44ch.
-- Label (650, 0,8125 rem): rótulo de campo, link de seção, botão pequeno, datas das listas.
+- Label (650, 0,8125 rem): rótulo de campo, botão pequeno, datas das listas. O link de seção fica em 600, na cor `texto-secundario`, com seta, e só ganha sublinhado no hover.
 - Legenda (650 a 700, 0,75 rem): Etiqueta, eixos de gráfico, itens da barra inferior, linha auxiliar sob um item.
 - Valor no campo (700, 1,375 rem): o campo de valor do formulário de lançamento, com prefixo "R$" em texto terciário.
 
@@ -356,7 +359,7 @@ A área logada tem uma coluna de conteúdo de até 1180 px (`largura-conteudo`),
 
 Espaçamento em passos de 4 px (`espaco-1` a `espaco-12`). Conteúdo com respiro de 16 px no celular, 24 px a partir de 640 px e 32 px no desktop. Seções separadas por 16 px, 20 px no desktop largo. Formulários de uma coluna param em 40 rem (`largura-do-formulario`); acima de 640 px, pares de campos dividem a linha em duas colunas.
 
-O painel usa uma grade de duas colunas a partir de 1100 px (1,7fr e 1fr): bloco principal e "Vence em breve" no alto, "números do mês" em largura total, gastos por categoria e contas e cartões embaixo. Abaixo disso tudo empilha. O NavegadorDeMes centralizado é o cabeçalho do painel; nas outras telas o cabeçalho é CabecalhoDaPagina, título à esquerda e ações à direita.
+O painel abre com a folha de extrato na largura toda, na ordem em que se faz a conta no papel: o saldo de hoje nas contas do dia a dia (o número em destaque), o recebido e o gasto do mês até hoje e, no mês atual, o que ainda vem até o fim dele (a pagar, a receber, o que ainda não conta e o guardado em metas), fechando no "Livre para gastar" sobre `marca-suave`. A folha empilha no celular; a partir de 34 rem de largura, põe o saldo de hoje em cima e o mês ao lado da conta; a partir de 56 rem, as três partes ficam lado a lado. A partir de 1100 px, a grade tem duas colunas (5fr e 7fr): a folha e os próximos passos na largura toda; depois "Próximos vencimentos" ao lado de "Evolução", e gastos por categoria ao lado de contas e cartões. Abaixo disso tudo empilha. "Próximos vencimentos" vai até o fim do mês, agrupado por dia, com uns cinco itens à vista e o resto em "Mais". O corte cai entre dois dias, então um dia com muitos itens e o grupo "Em atraso" aparecem inteiros, mesmo passando de cinco; cada item tem "Paguei", "Recebi" ou "Transferi" com texto, ou "Pagar fatura". "Evolução" tem o saldo dia a dia do mês e quanto sobrou nos meses anteriores. O NavegadorDeMes centralizado é o cabeçalho do painel, com "Ocultar valores" à direita (só o ícone abaixo de 640 px); nas outras telas o cabeçalho é CabecalhoDaPagina, título à esquerda e ações à direita.
 
 ### Named Rules
 **Regra dos 44 px.** Todo alvo de toque tem no mínimo 44 px (`alvo-minimo`). Botões pequenos e o gatilho de menu têm 36 px com mouse e voltam a 44 px em `pointer: coarse`.
@@ -367,7 +370,7 @@ O sistema é quase plano. A profundidade vem do contraste entre o fundo cinza-es
 
 ### Shadow Vocabulary
 - Baixa (`box-shadow: 0 1px 2px var(--cor-sombra)`): toda Secao em repouso.
-- Média (`box-shadow: 0 4px 12px var(--cor-sombra), 0 1px 3px var(--cor-sombra)`): botão redondo de lançar, rótulos diretos e rótulo flutuante dos gráficos, link de pular para o conteúdo.
+- Média (`box-shadow: 0 4px 12px var(--cor-sombra), 0 1px 3px var(--cor-sombra)`): botão redondo de lançar, caixa de leitura dos gráficos, link de pular para o conteúdo.
 - Alta (`box-shadow: 0 16px 40px var(--cor-sombra-forte), 0 4px 12px var(--cor-sombra)`): diálogos, folhas, menus de ação e o AvisoDaAcao. Diálogos e folhas escurecem a página com `fundo-do-modal` (`rgb(0 0 0 / 0.35)`), que entra e sai em fade junto com eles.
 
 ### Named Rules
@@ -386,12 +389,13 @@ Discretos e precisos: cada componente faz uma coisa, com o mesmo visual em todas
 ### Buttons
 - Shape: cantos de 8 px, altura de 44 px, texto em 650.
 - Primário: fundo verde da marca, texto sobre verde, padding horizontal de 16 px. Uma ação primária por contexto.
-- Secundário: superfície branca com borda de controle. É o padrão de ações dentro de um item, como "Marcar como pago" e "Pagar fatura".
+- Secundário: superfície branca com borda de controle. É o padrão de ações dentro de um item, como "Paguei" e "Pagar fatura".
 - Fantasma: sem fundo, texto secundário. Setas do NavegadorDeMes e ações de baixo peso.
 - Perigo: superfície branca, borda e texto vermelhos. Só para apagar ou desfazer algo sem volta.
 - Pequeno: 36 px de altura e texto de 0,8125 rem; 44 px em toque. Só ícone: quadrado, exige `aria-label`.
-- Hover / Focus: troca de fundo em 150 ms; ao pressionar, escala 0,97 (`escala-pressao`) em 100 ms; desabilitado a 55% de opacidade. Foco com contorno azul de 2 px afastado 2 px.
-- Pendente: botão de envio com `pendente` e `rotuloPendente` ("Salvando…"). Os dois rótulos ocupam a mesma célula, então a largura não muda. O botão ganha `aria-busy`, continua focável, com opacidade cheia e cursor de progresso, e um clique repetido não reenvia. Um anel aberto de 1em aparece depois de 120 ms (`atraso-pendente`) e gira em 800 ms; com movimento reduzido fica só o rótulo pendente; em cores forçadas o anel continua aberto. Nunca `disabled` junto com `pendente`.
+- Hover / Focus: troca de fundo em 150 ms, só com mouse (`@media (hover: hover)`); ao pressionar, o fundo do hover aparece no primeiro quadro, sem transição, e o botão encolhe a 0,97 (`escala-pressao`) em 100 ms. No toque e com movimento reduzido, que tira a escala, o fundo na pressão é a resposta. Desabilitado a 55% de opacidade. Foco com contorno azul de 2 px afastado 2 px.
+- Pendente: botão de envio com `pendente` e `rotuloPendente` ("Salvando…"). Os dois rótulos ocupam a mesma célula, então a largura não muda. O botão ganha `aria-busy` e `aria-disabled`, continua focável, com opacidade cheia e cursor de progresso, e um clique repetido não reenvia. Exceção: no filtro de Lançamentos (formulário GET do `next/form`), o pendente mostra `aria-busy` e o anel sem bloquear, porque um envio novo só troca a busca; depois do envio, o foco volta ao campo que enviou. Um anel aberto de 1em aparece depois de 120 ms (`atraso-pendente`) e gira em 800 ms. No botão só com ícone, o anel toma o lugar do ícone e o rótulo pendente fica só para o leitor de tela. Com movimento reduzido não há anel: o conteúdo esmaece para 0,45 (ver Movimento). Em cores forçadas o anel continua aberto. Nunca `disabled` junto com `pendente`.
+- BotaoDeEnvio: o mesmo pendente nos formulários de um botão só de Server Component ("Ocultar valores" e "Sair" da barra lateral, "Ocultar valores" do painel), lido do próprio formulário com `useFormStatus`. No "Ocultar valores" do painel, o ícone fica também no rótulo pendente, para o botão não ficar vazio abaixo de 640 px. Na barra lateral, as células da pilha alinham ao início: "Saindo…" é mais largo que "Sair", e centralizado o ícone sairia da vertical do "Ocultar valores".
 
 ### Chips
 - Etiqueta: pílula de legenda em 700 nos tons neutro, marca, atenção, alerta e previsto. Alerta e atenção sempre com ícone (CircleAlert e TriangleAlert quando nenhum é passado).
@@ -412,8 +416,10 @@ Discretos e precisos: cada componente faz uma coisa, com o mesmo visual em todas
 ### Navigation
 - Marca: símbolo de 28 px e "MiNetworth" na tipografia da marca, sem quebrar e sem o símbolo encolher; com `href`, é um link de 44 px. Todo layout usa o componente `Marca`.
 - Barra lateral: itens de 44 px com ícone e texto secundário em 600; hover em cinza de apoio; o atual ganha fundo verde-claro, texto principal em 700 e ícone verde.
-- Barra inferior: itens de 56 px com ícone de 22 px e legenda em texto terciário; o atual fica verde, com o ícone numa pílula verde-clara; ao toque, a pílula fica em cinza de apoio. Botão de lançar redondo de 52 px, verde, com sombra média, que encolhe a 0,94 (`escala-pressao-forte`) ao toque.
+- Barra inferior: itens de 56 px com ícone de 22 px e legenda em texto terciário; o atual fica verde, com o ícone numa pílula verde-clara; ao toque, a pílula fica em cinza de apoio. Botão de lançar redondo de 52 px, verde, com sombra média, que fica verde-escuro e encolhe a 0,94 (`escala-pressao-forte`) ao toque.
 - O item tocado ganha a marcação de atual enquanto a página carrega, e o antigo a perde no mesmo quadro; `aria-current` continua na página que está na tela.
+- Item que envia um formulário, no MenuDeAcoes e nas ações da folha "Mais" ("Ocultar valores", "Sair"): enquanto o servidor responde, ganha `aria-busy`, `aria-disabled` e cursor de progresso, e um anel de 1em aparece depois de 120 ms, sem mudar o tamanho do item: no fim da linha no MenuDeAcoes, no lugar do ícone na folha "Mais", onde o anel no fim quebraria "Ocultar valores" em duas linhas a 390 px. Um toque repetido não reenvia: dois toques em "Ocultar valores" alternariam duas vezes. Com movimento reduzido, o item esmaece para 0,45 no lugar do anel.
+- Link de seção (o link no topo de uma Secao, como "Calendário" ou "Ver todas"): texto secundário em 600, com seta, e sublinhado só no hover; em toque, o alvo cresce para 44 px sem mudar a altura do topo.
 - Durante a navegação, o conteúdo do link (IconeDoLink) pulsa em 900 ms, só depois de 120 ms, para a navegação rápida não piscar; com movimento reduzido, só esmaece a 45%.
 - NavegadorDeMes: setas de botão fantasma pequeno e o mês com a largura do mais longo, para as setas não mudarem de lugar entre um mês e outro; "Voltar para hoje" fica fora dessa largura.
 - LinkDeVolta: seta e nome da tela de cima, em label secundário, no topo de toda tela de detalhe.
@@ -422,10 +428,12 @@ Discretos e precisos: cada componente faz uma coisa, com o mesmo visual em todas
 Tokens em `tokens.css`; nenhuma duração, curva ou distância fora deles.
 - Durações: `duracao-rapida` 100 ms (pressão, troca de mês), `duracao-curta` 150 ms (hover, saídas, troca de filtro, entrada da página), `duracao-media` 250 ms (entradas de diálogo, `details`), `duracao-longa` 350 ms (folha que sobe a própria altura), `duracao-laco` 800 ms (anel do botão pendente) e `duracao-pulso` 900 ms (IconeDoLink).
 - Curvas: `curva` (`cubic-bezier(0.22, 1, 0.36, 1)`) para o que entra ou muda de estado; `curva-saida` (`cubic-bezier(0.5, 0, 0.75, 0)`) para o que sai; linear só no giro do anel pendente e `ease-in-out` só no pulso alternado do IconeDoLink, os dois laços. Abre mais devagar do que fecha.
-- Distâncias e escalas: `deslocamento-curto` 4 px, `deslocamento` 8 px, `deslocamento-longo` 16 px, `deslocamento-folha` 100%; `escala-pressao` 0,97, `escala-pressao-forte` 0,94 (só o botão de lançar), `escala-entrada` 0,98 (menu e a imagem da abertura da landing, que assenta ao carregar).
+- Distâncias e escalas: `deslocamento-curto` 4 px, `deslocamento` 8 px, `deslocamento-longo` 16 px, `deslocamento-folha` 100%; `escala-pressao` 0,97, `escala-pressao-forte` 0,94 (só o botão de lançar), `escala-entrada` 0,98 (menu e a primeira tela da landing, a pergunta do livre para gastar, que assenta ao carregar).
 - Atrasos: `atraso-pendente` 120 ms e `atraso-esqueleto` 450 ms. Atrasos não são movimento e valem também com movimento reduzido.
 - Movimento reduzido: deslocamentos vão a 0, escalas a 1, `duracao-media` e `duracao-longa` caem para 150 ms. Opacidade e cor continuam.
 - `details` abre com altura e opacidade em 250 ms e fecha em 150 ms; com movimento reduzido, só a opacidade.
+- Pendente com movimento reduzido: o Botao e o item de menu esmaecem para 0,45 no lugar do anel, que parado parece quebrado. Durante o envio o botão está em `aria-disabled`, então o texto esmaecido fica fora da exigência de contraste, mas fica perto de 2:1; subir para 0,6 ou 0,7 (cerca de 3:1) está com o autor.
+- Troca de tema sem transição: `data-trocando-tema` no `<html>` desliga toda transição por dois quadros (`tema.tsx`, `base.css`), e as cores novas valem todas no mesmo quadro. Sem isso, cada controle com transição de cor levaria 150 ms saindo da cor do tema antigo.
 
 ### Transições de página
 `<ViewTransition>` do React, com as classes em `base.css`. Só o conteúdo anima: a barra lateral e o fundo trocam de uma vez, e a barra inferior e o AvisoDaAcao ficam parados por cima.
@@ -436,7 +444,8 @@ Tokens em `tokens.css`; nenhuma duração, curva ou distância fora deles.
 - Com movimento reduzido os grupos não mudam de lugar nem de tamanho; ficam os fades.
 
 ### Dialogs
-- Dialogo, Folha e ConfirmarAcao usam `<dialog>` nativo com `showModal`: 480 px de largura no desktop, folha inferior abaixo de 640 px. Título em Title, botão de fechar de 44 px no canto, descrição em texto secundário lida junto com o título.
+- Dialogo e Folha usam `<dialog>` nativo com `showModal`: 480 px de largura no desktop, folha inferior abaixo de 640 px. Título em Title, botão de fechar de 44 px no canto, descrição em texto secundário lida junto com o título. ConfirmacaoComErro é a confirmação de um botão só que mostra, dentro do diálogo, o motivo quando a regra recusa.
+- Foco ao abrir: o diálogo com formulário abre no primeiro campo, como no padrão de diálogo da APG; a confirmação, sem campo, abre no Fechar.
 - No desktop, abrem em 250 ms subindo 8 px com opacidade e fecham em 150 ms acelerando. No celular, sobem a própria altura sem esmaecer, em 350 ms, e descem em 250 ms; com movimento reduzido, só opacidade. O fundo `fundo-do-modal` entra e sai em fade junto.
 - A Folha marca a saída e só fecha (e desmonta) depois dela, com o foco ainda dentro. Fechar um Dialogo por qualquer caminho descarta o que foi digitado: reabrir mostra os valores salvos.
 - Ações alinhadas à direita, Cancelar antes da ação. Cancelar é sempre um botão comum que chama `fechar`, nunca um submit com `formMethod="dialog"`. Vermelho (variante perigo) só na ação de apagar. O botão que abre o Dialogo é secundário pequeno por padrão.
@@ -444,7 +453,7 @@ Tokens em `tokens.css`; nenhuma duração, curva ou distância fora deles.
 
 ### Avisos, vazios e carregamento
 - Aviso: bloco de 12 px de raio em fundo suave (info, atenção, alerta, sucesso), texto principal e ícone na cor do tom. Erros que precisam ser anunciados usam `papel="alert"`.
-- AvisoDaAcao: confirmação depois de uma ação ("Lançamento salvo"), fixa no pé da tela, acima da barra inferior, em texto principal invertido (fundo `texto`, texto `superficie`), peso 650, raio de 12 px e sombra alta, com ícone em verde-claro. Fica 4 s na tela; o tempo pausa com foco, com o ponteiro e com a aba oculta. Entra subindo 8 px em 250 ms e sai descendo 4 px em 150 ms. A região `role="status"` fica sempre montada.
+- AvisoDaAcao: confirmação depois de uma ação ("Lançamento salvo"), fixa no pé da tela, acima da barra inferior, em texto principal invertido (fundo `texto`, texto `superficie`), peso 650, raio de 12 px e sombra alta, com ícone em verde-claro. Fica 4 s na tela, ou 10 s quando traz "Desfazer" (depois de marcar como pago ou recebido); o tempo pausa com foco, com o ponteiro e com a aba oculta. Pelo teclado, o foco vai ao "Desfazer". Esc fecha o aviso e devolve o foco ao item, ao botão do menu de onde ele foi marcado ou, se o item saiu da lista, ao que ficou no lugar dele; se não ficou nenhum, ao título da seção. Entra subindo 8 px em 250 ms e sai descendo 4 px em 150 ms. A região `role="status"` fica sempre montada.
 - Vazio: alinhado à esquerda, ícone de 28 px em texto terciário, título de seção, uma frase de até 44ch e no máximo uma ação, que vira botão secundário pequeno. Todo estado vazio usa este componente.
 - Carregamento: o `loading.tsx` mostra o cabeçalho da página que vai chegar (título, mês ou descrição reservados, no mesmo lugar e na mesma largura), e os blocos cinza de 16 px de raio só surgem depois de 450 ms (`atraso-esqueleto`), também com movimento reduzido, para telas rápidas não piscarem. O fallback é opaco e some em 100 ms por cima da página que chegou. A mensagem vai para leitores de tela em `role="status"`.
 
@@ -456,21 +465,27 @@ Tokens em `tokens.css`; nenhuma duração, curva ou distância fora deles.
 Trilho de 8 px em pílula, `superficie-sutil`. Neutra por padrão (texto terciário); `tom="marca"` para dinheiro guardado (metas); `tom="consumo"` para orçamentos, limite do cartão e renda comprometida, que fica âmbar a partir de 80% e, acima de 100%, estende a escala até o valor, marca os 100% com um tique de 2 px em `texto`, mantém âmbar até o tique e pinta o excesso em alerta, sempre com ícone ao lado. O que ainda vai sair entra como segmento listrado em `previsto`; o planejado pode ter um tique. Os segmentos se separam por 2 px da superfície. Valor e total ficam escritos ao lado; `aria-valuenow` fica entre 0 e 100 e o texto acessível diz o percentual real. Sem `rotulo`, a barra é só desenho (categorias). Em cores forçadas: trilho contornado, preenchimento em CanvasText e excesso em Highlight.
 
 ### Valor
-Componente de todo número de dinheiro. Algarismos tabulares, sem quebra de linha, sinal de menos tipográfico. `colorir` pinta só entradas positivas em verde de entrada; saídas ficam na cor do texto com o sinal. `oculto` troca o número por "R$ ••••", mantém o sinal e avisa o leitor de tela ("valor oculto" ou "valor negativo oculto"). `destaque`, só no número principal da tela: algarismos proporcionais e "R$" a 0,55em, peso 650, em texto secundário; o sinal vem antes do símbolo ("−R$ 6.110,28", "−R$ ••••"). O tamanho e o peso 800 vêm da página.
+Componente de todo número de dinheiro. Algarismos tabulares, sem quebra de linha, sinal de menos tipográfico. `colorir` pinta só entradas positivas em verde de entrada; saídas ficam na cor do texto com o sinal. `oculto` troca o número por "R$ ••••", mantém o sinal e avisa o leitor de tela ("valor oculto" ou "valor negativo oculto"). `destaque`, só no número principal da tela: algarismos proporcionais e "R$" a 0,55em, peso 600, em texto secundário; o sinal vem antes do símbolo ("−R$ 6.110,28", "−R$ ••••"). O tamanho e o peso 800 vêm da página. `proporcional` dá algarismos proporcionais a um número solto, que não forma coluna com outros (o recebido e o gasto da folha do painel).
 
 ### Gráficos
-SVG próprio desenhado no servidor, com a leitura (`LeituraDoGrafico`) por cima, no cliente.
-- Plano de 180 px de altura (220 px a partir de 900 px), eixo de valores à esquerda com largura mínima de "R$ 10 mil", para os planos da mesma tela começarem na mesma vertical, e eixo do tempo embaixo, ambos em legenda terciária tabular. As trocas de forma dependem da largura do gráfico (container query), não da tela.
+SVG próprio desenhado no servidor, com a leitura (`LeituraDoGrafico`) por cima, no cliente. Medidas nos tokens: `grafico-traco` 2 px, `grafico-traco-principal` 2,5 px, `grafico-raio-marca` 4 px, `grafico-vao` 2 px, `grafico-barra` 24 px, `grafico-faixa` 96 px, `grafico-calha` 3,25 rem, `grafico-halo` 3 px e `grafico-parcial` 25%; cores em `saida`, `contexto`, `zebra` e `grade`.
+- Plano de 180 px de altura (220 px a partir de 900 px), com o eixo do tempo embaixo, em legenda terciária tabular. As trocas de forma dependem da largura do gráfico (container query), não da tela.
+- Valores do eixo: nas linhas, três intervalos escritos dentro do plano, sobre a grade, com um halo de 3 px da superfície por trás das letras; nas colunas, numa calha de 3,25 rem à esquerda, para os planos da mesma tela começarem na mesma vertical.
 - Grade de 1 px em `grade`; base das barras em `borda-controle`; zero como limiar, tracejado (2 3) em alerta, com a faixa abaixo dele em `alerta-suave` a 60%. Barras sempre partem do zero.
-- Marcas: colunas de até 32 px e no máximo 70% do mês, com 2 px entre as séries e ponta de 4 px; barras deitadas de 8 px; linhas de 2,5 px no realizado e 2 px no previsto, tracejado (4 3) só onde realizado e previsto dividem o plano; área chapada sob a linha, nunca gradiente.
-- Cores: categorias com as cores escolhidas; o que não é categoria em neutros (ver Colors). A legenda desenha a chave com borda (bloco, linha ou tracejado), para continuar visível em cores forçadas, e toda série tem nome.
-- Rótulos diretos: o valor do último ponto vai numa caixa de 8 px de raio (superfície elevada, sombra média, legenda 700 tabular) acima ou abaixo da linha, onde nenhuma marca passe por ele; sem lugar assim, o valor fica só na leitura e na tabela.
+- Marcas: nenhuma área sob as linhas e nenhuma pílula com sombra. Linha de 2,5 px na série que é o assunto (o saldo até hoje, a projeção sozinha, o cenário do simulador) e de 2 px nas outras, tracejado (4 3) só onde duas séries dividem o plano. Colunas de até 24 px numa faixa de até 96 px por mês, com 2 px entre as séries e ponta de 4 px.
+- Receitas e despesas espelhadas: receitas acima do zero, despesas abaixo, e embaixo do eixo dos meses a linha de resultado com a soma de cada mês em reais inteiros ("Sobrou", "Total", "Líquido"). Na tabela, as despesas levam sinal.
+- O mês que não terminou fica claro (25% da cor da série) e contornado por 1,5 px na cor cheia. No patrimônio, o mês atual é a posição de hoje, com ponto vazado. A fatura aberta é marcada por cartão: só o segmento dele fica claro e contornado, a legenda ganha um item com o nome do cartão e a célula da tabela diz "(aberta)", sem nota no eixo.
+- Notas: até duas por gráfico, presas ao ponto, com o valor em negrito (800) e o contexto embaixo, que pode ocupar duas linhas para a nota estreitar perto da borda. O servidor não sabe a largura da tela, então cada nota é posta uma vez para cada uma das quatro faixas de largura do plano (236, 300, 480 e 800 px), e o CSS escolhe. A nota que não cabe ou cruza outra coisa não aparece e nunca é empurrada para longe do ponto; o valor continua na leitura, no resumo e na tabela. Com os valores ocultos, fica só o contexto.
+- Eixo do tempo: dentro de um mês, o primeiro dia, 8, 15, 22 e o último; em vários meses, o nome no meio de cada faixa, com o ano em janeiro ("jan 27"). "hoje" é uma palavra no eixo, sem pílula, e o rótulo que encostaria nele sai. Quando janeiro sai, por estar perto do "hoje" ou no eixo estreito, o ano passa ao primeiro mês que fica no estreito. Se janeiro só sai no estreito, o eixo largo mostra os dois com o ano ("jan 27", "fev 27").
+- Cores: categorias com as cores escolhidas; o que não é categoria em neutros (ver Colors). A legenda desenha a chave com borda (bloco, linha, tracejado ou parcial), para continuar visível em cores forçadas, e toda série tem nome.
 - Leitura: o gráfico é focável (`role="group"`, com "Use as setas para ler cada dia" ou "cada mês" no nome). Ponteiro, arrasto no toque e teclado (setas, PageUp e PageDown, Home, End, Esc) movem um cursor de 1 px em texto terciário até o ponto mais próximo, com marcador de 10 px e uma caixa flutuante (superfície elevada, sombra média, 10 a 16 rem) com o título, o valor de cada série primeiro e os detalhes. Nas colunas, os outros meses esmaecem a 45%, e uma faixa em `superficie-sutil` fica atrás das barras do mês lido, que ganham um contorno de 2 px da superfície para manter o contraste e o vão. Abaixo de 480 px de largura, a caixa vira uma faixa acima do plano, onde o dedo não cobre o valor. O ponto lido é anunciado por uma região `aria-live` educada.
-- Todo gráfico tem legenda e "Ver os valores em tabela", que é a alternativa completa.
-- Cores forçadas: linhas, base e zero em CanvasText, grade em GrayText, áreas e faixas somem, séries alternam cheio e vazado na ordem da legenda, rótulos e caixa ganham contorno.
+- Todo gráfico tem legenda, um resumo para o leitor de tela com o que as notas dizem (as notas são `aria-hidden`) e "Ver os valores em tabela", que é a alternativa completa. Nos relatórios, patrimônio, contas fixas, faturas, renda comprometida e a troca de regime ficam em "Mais análises", fechado por padrão.
+- Cores forçadas: linhas, base e zero em CanvasText, grade em GrayText, faixas somem, séries alternam cheio, vazado e hachurado na ordem da legenda, o halo vira Canvas e a caixa da leitura ganha contorno.
 
 ### Gráfico de saldo
-Linha do saldo dia a dia, em degraus: realizado em verde da marca, sólido, 2,5 px; previsto em cinza-azulado, tracejado (4 3), 2 px; pontas e junções arredondadas. Sob a linha, área chapada na cor da série, nunca gradiente: 12% no realizado e 8% no previsto; some com cores forçadas. "Hoje" é uma linha contínua de 1 px em `borda-controle`, com o rótulo numa pílula `superficie-sutil`. O dia mais apertado leva um círculo e um rótulo em pílula, embaixo do ponto ou em cima, onde nenhuma linha passe; o lugar é calculado para o celular e para o gráfico largo, e sem lugar livre fica só o círculo, com o valor no indicador, na leitura e no resumo. O saldo do fim do mês vai numa pílula (superfície elevada, sombra média), acima ou abaixo da linha, onde nenhum degrau passe por ele mesmo no plano mais estreito; sem lugar assim, fica só na leitura e na tabela. Faixa vermelha suave abaixo de zero. Sempre acompanhado de legenda e de "Ver os valores em tabela".
+Linha do saldo dia a dia, em degraus: "Até hoje" em verde da marca, sólido, 2,5 px; "Previsto" em cinza-azulado, tracejado (4 3), 2 px; pontas e junções arredondadas. Num mês fechado, a série se chama "Saldo", porque "até hoje" diria que o valor é parcial. Hoje é uma linha contínua de 1 px em `borda-controle` e a palavra "hoje" no eixo. O dia mais apertado leva um círculo de 10 px. A maior queda prevista vira nota ("−R$ 3.575,91" e "10 de dez · 2 contas e 1 fatura"), com faturas e transferências contadas à parte, como na folha do painel.
+
+Com a régua (`reservado` e `livreParaGastar`), a faixa "Guardado em metas" em `superficie-sutil` sobe do zero até o total guardado, e uma cota de 9 px liga o topo dela ao dia mais apertado, com a nota "livre para gastar". Faltando dinheiro para as metas, a cota fica em alerta e a nota diz "faltam para as metas", com o valor sem sinal. Sem a régua, o dia mais apertado ganha a nota dele. O painel usa o gráfico sem a régua, porque a folha logo acima já mostra o guardado e o livre. Faixa vermelha suave abaixo de zero. Sempre acompanhado de legenda e de "Ver os valores em tabela".
 
 ## Do's and Don'ts
 

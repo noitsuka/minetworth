@@ -19,7 +19,7 @@ export default function PoliticaDePrivacidade() {
     <article className={estilos.documento}>
       <h1>Política de privacidade</h1>
       <p className={estilos.vigencia}>
-        Em vigor desde <time dateTime="2026-12-03">3 de dezembro de 2026</time>.
+        Em vigor desde <time dateTime="2026-12-07">7 de dezembro de 2026</time>.
       </p>
       {!pronto && <AvisoDePendencia titulo="Esta política ainda não está pronta para publicação" />}
 
@@ -37,6 +37,10 @@ export default function PoliticaDePrivacidade() {
           <li>Seus dados servem para a MiNetworth funcionar e para proteger a sua conta.</li>
           <li>Não há publicidade, venda de dados, análise de uso (analytics) nem treinamento de inteligência artificial com eles.</li>
           <li>Você exporta tudo em JSON e CSV e exclui a conta pelo próprio app.</li>
+          <li>
+            Os dados da conta ficam no banco de dados do Neon. A Vercel hospeda o app e a Resend envia os e-mails da conta. A{' '}
+            <a href="#secao-4">seção 4</a> diz o que cada uma recebe.
+          </li>
         </ul>
       </section>
 
@@ -161,7 +165,7 @@ export default function PoliticaDePrivacidade() {
           envia nas telas.
         </li>
         <li>
-          <strong>Resend</strong>, envio de e-mails: recebe o seu nome, o seu e-mail e o texto das mensagens da conta
+          <strong>Resend</strong>, envio de e-mails: recebe o seu endereço de e-mail e o texto das mensagens da conta
           (confirmação de e-mail, redefinição de senha e avisos de segurança), que trazem links de validade curta.
         </li>
       </ul>
@@ -185,7 +189,7 @@ export default function PoliticaDePrivacidade() {
       </p>
       <p>Os dados saem do Brasil nestes casos:</p>
       <ul>
-        <li>para a Resend, nos Estados Unidos, sempre que um e-mail da conta é enviado (nome, e-mail e texto da mensagem);</li>
+        <li>para a Resend, nos Estados Unidos, sempre que um e-mail da conta é enviado (endereço de e-mail e texto da mensagem);</li>
         <li>para o Neon e a Vercel, se a região escolhida ficar fora do Brasil (todos os dados da conta).</li>
       </ul>
       <p>

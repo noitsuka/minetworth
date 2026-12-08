@@ -8,7 +8,8 @@ import type { ContaComSaldo } from '@/servidor/casos-de-uso/contas';
 const SITUACOES = {
   futura: { rotulo: 'Futura', tom: 'previsto' },
   aberta: { rotulo: 'Aberta', tom: 'neutro' },
-  fechada: { rotulo: 'Fechada', tom: 'atencao' },
+  // Fechada é o ciclo normal até o vencimento: sem alerta. Quem pede atenção é a vencida.
+  fechada: { rotulo: 'Fechada', tom: 'neutro' },
   vencida: { rotulo: 'Vencida', tom: 'alerta' },
   paga: { rotulo: 'Paga', tom: 'marca' },
 } as const;

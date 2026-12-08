@@ -48,6 +48,7 @@ export function Dialogo({
       flushSync(() => setAberturas((n) => n + 1));
     }
     ref.current?.showModal();
+    if (ref.current) focarPrimeiroCampo(ref.current);
   };
   // Pelo id, e não pela ref: a função pode ser entregue aos filhos durante a renderização.
   const fechar = () => (document.getElementById(idDoDialogo) as HTMLDialogElement | null)?.close();
@@ -100,7 +101,10 @@ export function Folha({
     void Promise.allSettled(dialogo.getAnimations().map((a) => a.finished)).then(() => dialogo.close());
   };
   useEffect(() => {
-    if (ref.current && !ref.current.open) ref.current.showModal();
+    if (ref.current && !ref.current.open) {
+      ref.current.showModal();
+      focarPrimeiroCampo(ref.current);
+    }
   }, []);
   return (
     <dialog
@@ -126,6 +130,16 @@ export function Folha({
 // O título nomeia o diálogo e a descrição (o efeito da ação) é lida junto ao abrir.
 function rotulosDoDialogo(id: string, comDescricao: boolean) {
   return { 'aria-labelledby': `${id}-titulo`, 'aria-describedby': comDescricao ? `${id}-descricao` : undefined };
+}
+
+// Diálogo com formulário: o foco vai ao primeiro campo, como no padrão de diálogo da APG. Sem campo (uma
+// confirmação), fica onde o showModal o põe, no Fechar.
+function focarPrimeiroCampo(dialogo: HTMLDialogElement) {
+  const campo = [...dialogo.querySelectorAll<HTMLInputElement>('input:not([type="hidden"]), select, textarea')].find((c) => !c.disabled && c.checkVisibility());
+  if (!campo) return;
+  // Num grupo de opções, vai à escolhida, como o Tab faria.
+  const escolhida = campo.type === 'radio' ? dialogo.querySelector<HTMLInputElement>(`input[type="radio"][name="${CSS.escape(campo.name)}"]:checked`) : null;
+  (escolhida ?? campo).focus();
 }
 
 // Fecha só quando o clique começa e termina no fundo: selecionar um texto e soltar o mouse
@@ -157,47 +171,6 @@ function Conteudo({ id, titulo, descricao, fechar, children }: { id: string; tit
       )}
       {children}
     </div>
-  );
-}
-
-/**
- * Confirmação de ação destrutiva: o botão abre um diálogo que explica o efeito; só o
- * botão do diálogo envia o formulário para a Server Action.
- */
-export function ConfirmarAcao({
-  acao,
-  campos,
-  rotulo,
-  titulo,
-  descricao,
-  confirmar,
-  varianteDoBotao = 'fantasma',
-}: {
-  acao: (dados: FormData) => void | Promise<void>;
-  campos: Record<string, string>;
-  rotulo: ReactNode;
-  titulo: string;
-  descricao: ReactNode;
-  confirmar: string;
-  varianteDoBotao?: VarianteDeBotao;
-}) {
-  return (
-    <Dialogo rotuloDoBotao={rotulo} varianteDoBotao={varianteDoBotao} titulo={titulo} descricao={descricao}>
-      {(fechar) => (
-        <form action={acao} className={estilos.acoes}>
-          {Object.entries(campos).map(([nome, valor]) => (
-            <input key={nome} type="hidden" name={nome} value={valor} />
-          ))}
-          {/* Botão comum: um submit com formMethod="dialog" ainda dispara a Server Action no React. */}
-          <Botao variante="secundario" onClick={fechar}>
-            Cancelar
-          </Botao>
-          <Botao type="submit" variante="perigo">
-            {confirmar}
-          </Botao>
-        </form>
-      )}
-    </Dialogo>
   );
 }
 

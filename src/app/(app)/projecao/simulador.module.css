@@ -97,13 +97,19 @@
     scale var(--duracao-rapida) var(--curva);
 }
 
-.adicionar button:hover {
-  border-color: var(--texto-secundario);
-  background: var(--superficie-sutil);
+@media (hover: hover) {
+  .adicionar button:hover {
+    border-color: var(--texto-secundario);
+    background: var(--superficie-sutil);
+  }
 }
 
+/* O fundo do hover na pressão, sem transição: no toque com movimento reduzido, é a resposta que fica. */
 .adicionar button:active {
   scale: var(--escala-pressao);
+  border-color: var(--texto-secundario);
+  background: var(--superficie-sutil);
+  transition: scale var(--duracao-rapida) var(--curva);
 }
 
 /* O valor novo entra de 4 px abaixo; com movimento reduzido, o deslocamento é zero e fica o fade. */

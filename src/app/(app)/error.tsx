@@ -11,7 +11,7 @@ export default function ErroNaAreaLogada({ error, retry }: { error: unknown; ret
       titulo="Algo deu errado nesta tela"
       descricao={
         <>
-          Tente de novo. Se você estava salvando algo, confira se a alteração já aparece antes de repetir, para não registrar duas vezes.
+          Tente de novo. Se você estava salvando algo, confira se a alteração já aparece antes de repetir, para não registrar duas vezes. Se o erro continuar, volte mais tarde.
           {codigo && (
             <>
               {' '}

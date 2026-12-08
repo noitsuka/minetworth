@@ -20,7 +20,9 @@ export default async function PaginaDeNovaSenha({ searchParams }: { searchParams
         <FormularioDeNovaSenha token={token} />
       ) : (
         <>
-          <Aviso tom="alerta">Os links de redefinição valem por 1 hora e só podem ser usados uma vez.</Aviso>
+          <Aviso tom="alerta">
+            Os links de redefinição valem por 1 hora e só podem ser usados uma vez. Quando a senha é trocada por um deles, os outros também deixam de valer.
+          </Aviso>
           <LinkDeBotao href="/recuperar-senha" largo>
             Pedir um novo link
           </LinkDeBotao>
