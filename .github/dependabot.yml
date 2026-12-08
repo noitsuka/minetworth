@@ -1,17 +1,24 @@
 version: 2
 updates:
+  # Um PR por mês com as atualizações minor e patch juntas: cada PR roda o CI inteiro (uns 25 minutos de
+  # Actions). Versões major ficam de fora e são feitas à mão, porque costumam quebrar o resto da cadeia
+  # (o TypeScript 7, por exemplo, ainda não é aceito pelo typescript-eslint). Vulnerabilidade alta numa
+  # dependência continua barrando o CI pelo npm audit, a cada push.
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 5
+      interval: monthly
+    open-pull-requests-limit: 2
     groups:
-      desenvolvimento:
-        dependency-type: development
+      dependencias:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
