@@ -222,15 +222,15 @@ export default function PoliticaDePrivacidade() {
       </p>
       <p>
         Os dados só saem do Brasil se a região escolhida para o Neon ou a Vercel ficar fora do país. Nesse caso, vão todos os
-        dados da conta. Essa transferência serve para prestar o serviço que você contratou (LGPD, art. 33, IX, combinado com o art. 7º, V)
-        e duram enquanto o dado precisar existir em cada provedor, conforme a <a href="#secao-7">seção 7</a>. Os direitos da <a href="#secao-9">seção 9</a> valem também
-        para os dados transferidos.
+        dados da conta, tratados por esses provedores nos termos dos contratos de proteção de dados de cada um, enquanto o
+        dado precisar existir, conforme a <a href="#secao-7">seção 7</a>. Os direitos da <a href="#secao-9">seção 9</a> valem
+        também para os dados transferidos.
       </p>
       <p>
         A verificação contra robôs é feita pela Cloudflare, Inc., empresa dos Estados Unidos, na rede mundial dela: os dados
-        da <a href="#secao-4">seção 4</a> podem ser tratados fora do Brasil, inclusive nos Estados Unidos. Essa transferência
-        acontece porque a verificação é etapa necessária de entrar, criar conta e recuperar a conta (LGPD, art. 33, IX,
-        combinado com o art. 7º, V). Os dados de cadastro e os registros financeiros não vão para a Cloudflare.
+        da <a href="#secao-4">seção 4</a> podem ser tratados fora do Brasil, inclusive nos Estados Unidos, nos termos do
+        adendo de proteção de dados da Cloudflare citado na <a href="#secao-4">seção 4</a>. Os dados de cadastro e os
+        registros financeiros não vão para a Cloudflare.
       </p>
 
       <h2 id="secao-6">6. Cookies</h2>

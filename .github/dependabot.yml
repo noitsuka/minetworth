@@ -15,6 +15,9 @@ updates:
     ignore:
       - dependency-name: '*'
         update-types: [version-update:semver-major]
+      # Na série 0.x o minor do PGlite troca a versão do Postgres (a 0.6 traz o 19, e o Neon de produção é 18).
+      - dependency-name: '@electric-sql/pglite*'
+        update-types: [version-update:semver-minor]
   - package-ecosystem: github-actions
     directory: /
     schedule:

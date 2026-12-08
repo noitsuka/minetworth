@@ -23,12 +23,6 @@ blob-report/
 
 .vercel/
 
-# Configurações e anotações locais de ferramentas de desenvolvimento
-.claude/
-graphify-out/
-.impeccable/
-/PRODUCT.md
-
 # Escrito e refeito pelo next dev a cada execução
 /AGENTS.md
 
