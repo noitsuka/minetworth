@@ -71,6 +71,8 @@ export interface Nota {
   verticais: Vertical[];
   largura: number;
   altura: number;
+  /** Versões da mesma nota (outro lado, outro texto) têm o mesmo grupo, em ordem de preferência: em cada faixa aparece só a primeira que tem lugar. */
+  grupo?: string;
 }
 
 /** px entre o ponto e a nota, na horizontal e na vertical (o mesmo do CSS de .nota). */
@@ -112,12 +114,15 @@ export function caixaDoPonto(x: number, y: number, diametro = 10): Caixa {
 /**
  * Onde cada nota aparece em cada faixa de LARGURAS_DO_PLANO: o primeiro lugar dela que fica dentro do
  * plano, fora das linhas, dos `obstaculos` e das notas anteriores, nas duas alturas do plano; sem
- * lugar, null. A ordem das notas é a prioridade. Devolve, para cada nota, um lugar por faixa.
+ * lugar, null. A ordem das notas é a prioridade; de um grupo, fica só a primeira versão com lugar. Devolve,
+ * para cada nota, um lugar por faixa.
  */
 export function lugaresDasNotas(notas: Nota[], obstaculos: Caixa[], linhas: Degraus[]): (Vertical | null)[][] {
   const porFaixa = LARGURAS_DO_PLANO.map((largura) => {
     const ocupados = [...obstaculos];
+    const gruposPostos = new Set<string>();
     return notas.map((n) => {
+      if (n.grupo && gruposPostos.has(n.grupo)) return null;
       const vertical =
         n.verticais.find((v) =>
           ALTURAS_DO_PLANO.every((altura) => {
@@ -132,7 +137,10 @@ export function lugaresDasNotas(notas: Nota[], obstaculos: Caixa[], linhas: Degr
             );
           }),
         ) ?? null;
-      if (vertical) ocupados.push(caixaDaNota(n, vertical));
+      if (vertical) {
+        ocupados.push(caixaDaNota(n, vertical));
+        if (n.grupo) gruposPostos.add(n.grupo);
+      }
       return vertical;
     });
   });

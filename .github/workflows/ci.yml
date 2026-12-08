@@ -67,13 +67,15 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Gitleaks (binário oficial, conferido pelo checksum)
+      - name: Gitleaks (binário oficial, conferido por um hash fixado aqui)
+        # O hash vem do checksums.txt da release, lido em 08/12/2026. Fixado no workflow, ele pega também
+        # um binário trocado na release junto com o checksums.txt. Mudou VERSAO, muda o hash.
         env:
           VERSAO: 8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
         run: |
           base="https://github.com/gitleaks/gitleaks/releases/download/v${VERSAO}"
           curl -sSfLO "${base}/gitleaks_${VERSAO}_linux_x64.tar.gz"
-          curl -sSfLO "${base}/gitleaks_${VERSAO}_checksums.txt"
-          sha256sum --check --ignore-missing "gitleaks_${VERSAO}_checksums.txt"
+          echo "${SHA256}  gitleaks_${VERSAO}_linux_x64.tar.gz" | sha256sum --check
           tar -xzf "gitleaks_${VERSAO}_linux_x64.tar.gz" gitleaks
           ./gitleaks git --redact --verbose --exit-code 1 .

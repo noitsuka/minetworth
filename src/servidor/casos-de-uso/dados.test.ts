@@ -1,13 +1,17 @@
-import { and, eq } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { PGlite } from '@electric-sql/pglite';
+import { and, eq, sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { TransacaoImportada } from '@/dominio/importacao/arquivo';
 import { comoUsuario, criarBancoDeTeste, criarUsuarioDeTeste } from '../banco/banco-de-teste';
-import { divida, lancamento, meta, movimentoDeMeta, orcamento } from '../banco/esquema';
+import { categoria, conta, divida, lancamento, meta, movimentoDeMeta, orcamento } from '../banco/esquema';
 import type { Banco } from '../banco/transacao';
+import { BYTES_LIDOS_POR_DIA } from '../limite-de-taxa';
 import { devolverCredito } from './cartoes';
 import { categoriaPeloNome } from './categorias';
 import { criarCartao, criarConta, definirArquivamento, listarContas } from './contas';
 import {
+  bytesDaConferencia,
+  bytesDaExportacao,
   confirmarImportacao,
   desfazerImportacao,
   exportarDados,
@@ -427,6 +431,97 @@ describe('importação', () => {
 
     expect((await bia.previa([t('2026-12-01', -4550, 'Mercado', 'X1')])).map((p) => p.situacao)).toEqual(['nova']);
     expect((await bia.importar([t('2026-12-01', -4550, 'Mercado', 'X1')])).importadas).toBe(1);
+  });
+});
+
+describe('bytes medidos antes das leituras pesadas', () => {
+  it('a conferência mede os da conta no período do arquivo e os de mesmo FITID; a exportação, a conta inteira ou os do período', async () => {
+    const u = await novoUsuario('contagem-de-leituras');
+    const outra = await u.como(HOJE, (e) => criarConta(e, { nome: 'Poupança', tipo: 'poupanca', cor: 'jade', saldoInicial: 0 }));
+    await u.importar([t('2026-10-01', -100, 'Outubro', 'C1'), t('2026-11-10', -200, 'Novembro'), t('2026-11-20', -300, 'Fim de novembro')]);
+    await u.importar([t('2026-11-15', -400, 'Na outra conta')], outra);
+    const conferencia = (transacoes: TransacaoImportada[], contaId = u.contaId) =>
+      u.como(HOJE, (e) => bytesDaConferencia(e, { contaId, transacoes }));
+    const exportacao = (periodo?: { de: string; ate: string }) => u.como(HOJE, (e) => bytesDaExportacao(e, periodo));
+    const antesDaOutraPessoa = await exportacao();
+    const outraPessoa = await novoUsuario('contagem-alheia');
+    await outraPessoa.importar([t('2026-11-12', -500, 'Alheio', 'C1'), t('2026-11-13', -600, 'Alheio também')]);
+
+    // Sem nenhuma linha, só a descrição das colunas.
+    expect(await conferencia([t('2026-12-01', -1, 'a')])).toBe(1000);
+    const novembro = await conferencia([t('2026-11-01', -1, 'a'), t('2026-11-30', -1, 'b')]);
+    const comFitid = await conferencia([t('2026-11-01', -1, 'a'), t('2026-11-30', -1, 'b', 'C1')]);
+    expect(novembro).toBeGreaterThan(1000);
+    expect(comFitid).toBeGreaterThan(novembro);
+    // Duas datas distantes trazem a conta inteira, e só ela: é por isso que o teto do app conta antes de ler.
+    expect(await conferencia([t('1900-01-01', -1, 'a'), t('2200-12-31', -1, 'b')])).toBe(comFitid);
+    await expect(conferencia([t('2026-11-01', -1, 'a')], outraPessoa.contaId)).rejects.toThrow(/Não encontramos/);
+
+    expect(await exportacao({ de: '2026-12-01', ate: '2026-12-31' })).toBe(1000);
+    expect(await exportacao({ de: '2026-11-01', ate: '2026-11-30' })).toBeGreaterThan(await exportacao({ de: '2026-10-01', ate: '2026-10-31' }));
+    // O JSON lê também contas, categorias e preferências, e nada de outra pessoa.
+    expect(await exportacao()).toBeGreaterThan(await exportacao({ de: '1900-01-01', ate: '2200-12-31' }));
+    expect(await exportacao()).toBe(antesDaOutraPessoa);
+  });
+
+  /** Mensagens que o Postgres manda enquanto `ler` roda: o que sairia do Neon, sem TLS e TCP. */
+  async function mensagensMandadas(ler: () => Promise<unknown>) {
+    const espiao = vi.spyOn((banco as unknown as { $client: PGlite }).$client, 'execProtocolStream');
+    try {
+      await ler();
+      return (await Promise.all(espiao.mock.results.map((r) => r.value as ReturnType<PGlite['execProtocolStream']>))).flat();
+    } finally {
+      espiao.mockRestore();
+    }
+  }
+  const tamanho = (mensagens: { length: number }[]) => mensagens.reduce((soma, mensagem) => soma + 1 + mensagem.length, 0);
+  const bytesMandados = async (ler: () => Promise<unknown>) => tamanho(await mensagensMandadas(ler));
+
+  it('a medida cobre o que cada leitura tira do banco, com o pior lançamento que a validação aceita', async () => {
+    const u = await novoUsuario('pior-lancamento');
+    // Todo texto no tamanho máximo: descrição importada de 120 caracteres de 4 bytes, FITID de 255 e, pelo formulário,
+    // 500 de observações e 10 etiquetas de 30, em caracteres de 3 bytes; nomes de conta e categoria de 40.
+    await u.importar(Array.from({ length: 100 }, (_, i) => t('2026-11-15', -99_999_999_999 + i, '\u{20000}'.repeat(120), `${i}`.padEnd(255, '€'))));
+    const etiquetas = `{${Array.from({ length: 10 }, (_, k) => `${'€'.repeat(29)}${k}`).join(',')}}`;
+    await banco.execute(sql`
+      update lancamento set observacoes = ${'€'.repeat(500)}, etiquetas = ${etiquetas}::text[], forma_de_pagamento = 'debito_automatico',
+        parcelamento_id = gen_random_uuid(), parcela = 480, total_de_parcelas = 480
+      where usuario_id = ${u.id}`);
+    await banco.update(conta).set({ nome: '€'.repeat(40) }).where(eq(conta.id, u.contaId));
+    await banco.update(categoria).set({ nome: '€'.repeat(40) }).where(eq(categoria.id, u.categoriaDeDespesaId));
+    const ano = { de: '2026-01-01', ate: '2026-12-31' };
+
+    const json = await u.como(HOJE, (e) => bytesMandados(() => exportarDados(e)));
+    expect(await u.como(HOJE, (e) => bytesDaExportacao(e))).toBeGreaterThanOrEqual(json);
+    const csv = await u.como(HOJE, (e) => bytesMandados(() => exportarLancamentosCsv(e, ano)));
+    expect(await u.como(HOJE, (e) => bytesDaExportacao(e, ano))).toBeGreaterThanOrEqual(csv);
+    // Cada um desses lançamentos sai com mais de 4 KB: dez vezes os 400 bytes que a conta antiga supunha.
+    expect(json / 100).toBeGreaterThan(4_000);
+
+    // A conferência lê também a conta, uma linha de tamanho fixo, como qualquer tela; o que cresce com os dados são as
+    // linhas dos lançamentos, a diferença para um arquivo de um mês sem nenhum. A importação faz a mesma consulta.
+    const arquivo = { contaId: u.contaId, transacoes: [t('1900-01-01', -1, 'a'), t('2200-12-31', -1, 'b')] };
+    const semLancamentos = { contaId: u.contaId, transacoes: [t('2026-12-01', -1, 'a')] };
+    const linhasDaPrevia = async (dados: typeof arquivo) =>
+      tamanho((await u.como(HOJE, (e) => mensagensMandadas(() => prepararImportacao(e, dados)))).filter((m) => m.name === 'dataRow'));
+    expect(await u.como(HOJE, (e) => bytesDaConferencia(e, semLancamentos))).toBe(1000);
+    const linhas = (await linhasDaPrevia(arquivo)) - (await linhasDaPrevia(semLancamentos));
+    expect(linhas).toBeGreaterThan(100 * 1_300);
+    expect((await u.como(HOJE, (e) => bytesDaConferencia(e, arquivo))) - 1000).toBeGreaterThanOrEqual(linhas);
+  });
+
+  it('quem tem 5 mil lançamentos comuns exporta tudo 10 vezes no dia, o teto da pessoa, com menos de metade do teto do app', async () => {
+    const u = await novoUsuario('uso-comum');
+    await u.importar(Array.from({ length: 5000 }, (_, i) => t('2026-11-15', -1000 - i, `Compra no mercado ${i}`, `FIT${i}`)));
+    const ano = { de: '2026-01-01', ate: '2026-12-31' };
+    // A medida passa do que sai do banco por pouco: a conta não cobra a mais de quem só usa o app.
+    const json = await u.como(HOJE, (e) => bytesMandados(() => exportarDados(e)));
+    const medida = await u.como(HOJE, (e) => bytesDaExportacao(e));
+    expect(medida).toBeGreaterThanOrEqual(json);
+    expect(medida).toBeLessThan(json * 1.05);
+    const csv = await u.como(HOJE, (e) => bytesMandados(() => exportarLancamentosCsv(e, ano)));
+    expect(await u.como(HOJE, (e) => bytesDaExportacao(e, ano))).toBeLessThan(csv * 1.05);
+    expect(10 * medida).toBeLessThan(BYTES_LIDOS_POR_DIA / 2);
   });
 });
 

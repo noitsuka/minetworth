@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test';
-import { cadastrarEEntrar, expect, ipDeTeste, novoNomeDeUsuario, test } from './apoio';
+import { cadastrarEEntrar, expect, ipDeTeste, novoNomeDeUsuario, SENHA, test } from './apoio';
 
 test.describe.configure({ mode: 'serial' });
 
-/** Do passo 2 das boas-vindas direto ao painel: a conta principal já existe. */
+/** De qualquer passo das boas-vindas direto ao painel. */
 async function terminarDepois(pagina: Page) {
   await pagina.getByRole('button', { name: 'Terminar depois' }).click();
   await expect(pagina).toHaveURL(/\/painel/);
@@ -35,6 +35,10 @@ test('boas-vindas completas, despesa, compra parcelada, edição e exclusão', a
   await page.getByRole('button', { name: 'Ir para o painel' }).click();
   // Espera o redirecionamento da ação: sem isso, ele chega depois e tira a página do formulário.
   await expect(page).toHaveURL(/\/painel/);
+  // O cartão recém-cadastrado aparece no painel, mesmo sem fatura a pagar.
+  const cartoes = page.getByRole('region', { name: 'Cartões', exact: true });
+  await expect(cartoes.getByRole('link', { name: 'Cartão de teste' })).toBeVisible();
+  await expect(cartoes.getByText('Sem fatura a pagar')).toBeVisible();
 
   // Despesa paga na conta
   await page.goto('/lancamentos/novo');
@@ -142,4 +146,17 @@ test('filtro: reenvio durante o pendente, foco depois do envio e campos que segu
   await expect(page).toHaveURL(/\/lancamentos$/);
   await expect(busca).toHaveValue('');
   await expect(tipo).toHaveValue('');
+});
+
+test('boas-vindas: terminar depois já no passo 1 leva ao painel, que convida a cadastrar a conta', async ({ page }) => {
+  await page.goto('/criar-conta');
+  await page.getByLabel('Nome de usuário').fill(novoNomeDeUsuario('passo-1'));
+  await page.getByLabel('Senha', { exact: true }).fill(SENHA);
+  await page.getByLabel('Repita a senha').fill(SENHA);
+  await page.getByRole('button', { name: 'Criar conta' }).click();
+  await page.getByRole('link', { name: 'Já guardei' }).click();
+  await expect(page.getByText('Passo 1 de 4', { exact: true })).toBeVisible();
+  await terminarDepois(page);
+  await expect(page.getByRole('heading', { name: 'Nenhuma conta cadastrada' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Adicionar conta' })).toBeVisible();
 });

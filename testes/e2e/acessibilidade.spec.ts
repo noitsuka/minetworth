@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { BANCO, ENDERECO_DO_APP, SEGREDO } from './ambiente';
-import { cadastrarEEntrar, entrarCom, expect, novoNomeDeUsuario, SENHA, semViolacoesGraves, test } from './apoio';
+import { cadastrarEEntrar, codigoDoAutenticador, entrarCom, expect, novoNomeDeUsuario, SENHA, semViolacoesGraves, test } from './apoio';
 
 // Verificação automática (axe-core, regras WCAG 2.2 A e AA; ver semViolacoesGraves em apoio.ts).
 // A senha que scripts/dados-de-exemplo.ts usa quando SENHA_DO_EXEMPLO não está definida.
@@ -51,6 +51,53 @@ test('tema escuro mantém o contraste', async ({ page }) => {
     await page.goto(caminho);
     await semViolacoesGraves(page);
   }
+});
+
+// Pelo teclado, o foco não cai no <body> na ativação: vai à instrução depois da senha e, depois de ativar ou
+// desativar, ao botão que tomou o lugar do que abriu o diálogo. Os códigos de reserva já vêm abertos, e a
+// entrada aceita o código de reserva como ele foi mostrado: sem teclado numérico nem maiúscula automática.
+test('verificação em duas etapas: foco, códigos de reserva à vista e campo do código', async ({ page }) => {
+  const nome = novoNomeDeUsuario('a11y-2fa');
+  await cadastrarEEntrar(page, nome);
+  await page.goto('/configuracoes');
+  await page.getByRole('button', { name: 'Ativar', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  const dialogo = page.getByRole('dialog', { name: 'Verificação em duas etapas' });
+  await dialogo.getByLabel('Sua senha').fill(SENHA);
+  await page.keyboard.press('Enter');
+  await expect(dialogo.getByText(/^Abra um app autenticador/)).toBeFocused();
+  await expect(dialogo.locator('details')).toHaveAttribute('open', '');
+  await expect(dialogo.locator('details ul code').first()).toBeVisible();
+  await semViolacoesGraves(page, 'ativação do 2FA');
+  const segredo = (await dialogo.locator('code').first().textContent())!.trim();
+  const reserva = (await dialogo.locator('details ul code').first().textContent())!.trim();
+  await dialogo.getByLabel('Código de 6 números').fill(codigoDoAutenticador(segredo));
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Desativar', exact: true })).toBeFocused();
+
+  await page.getByRole('button', { name: 'Sair' }).click();
+  await expect(page).toHaveURL(/\/entrar/);
+  await entrarCom(page, nome);
+  await expect(page).toHaveURL(/\/entrar\/verificacao/);
+  const campo = page.getByLabel('Código');
+  await expect(campo).not.toHaveAttribute('inputmode');
+  await expect(campo).toHaveAttribute('autocapitalize', 'none');
+  // A primeira letra com a caixa trocada, como faria a maiúscula automática: recusado, e o campo guarda o que foi digitado.
+  const trocado = reserva.replace(/[a-z]/i, (l) => (l === l.toLowerCase() ? l.toUpperCase() : l.toLowerCase()));
+  await campo.fill(trocado);
+  await page.getByRole('button', { name: 'Verificar' }).click();
+  await expect(page.getByText('Código incorreto ou expirado.')).toBeVisible();
+  await expect(campo).toHaveValue(trocado);
+  await campo.fill(reserva);
+  await page.getByRole('button', { name: 'Verificar' }).click();
+  await expect(page).toHaveURL(/\/painel/);
+
+  await page.goto('/configuracoes');
+  await page.getByRole('button', { name: 'Desativar', exact: true }).click();
+  const desativar = page.getByRole('dialog', { name: 'Desativar verificação em duas etapas' });
+  await desativar.getByLabel('Sua senha').fill(SENHA);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Ativar', exact: true })).toBeFocused();
 });
 
 // As contas novas acima só mostram estados vazios. Aqui, as mesmas telas com três meses de
@@ -113,8 +160,22 @@ test.describe('com dados de exemplo', () => {
     });
   }
 
-  // O aviso com Desfazer é o único que leva o foco, e só pelo teclado: com o foco nele, ele não some.
-  // Desfeito, o foco volta ao item.
+  // Cada valor aparece uma vez no painel: o cartão diz a situação e o limite, sem a fatura (que está nos
+  // vencimentos) nem o saldo de cada conta (que somado é o número do topo), e zero a receber não vira linha.
+  test('o painel não repete valores', async ({ page }) => {
+    await entrarCom(page, 'exemplo', SENHA_DO_EXEMPLO);
+    await expect(page).toHaveURL(/\/painel/);
+    const cartoes = page.getByRole('region', { name: 'Cartões', exact: true });
+    await expect(cartoes.getByRole('link').first()).toBeVisible();
+    await expect(cartoes.locator('.valor')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Contas e cartões' })).toHaveCount(0);
+    for (const aReceber of await page.locator('dt', { hasText: 'Ainda a receber' }).all()) {
+      await expect(aReceber.locator('xpath=following-sibling::dd')).not.toHaveText(/^R\$\s0,00$/);
+    }
+  });
+
+  // O aviso com Desfazer é o único que leva o foco, e só pelo teclado. Ele não tem prazo (WCAG 2.2.1):
+  // fica até ser fechado, desfeito ou trocado. Desfeito, o foco volta ao item.
   test('marcar como pago no painel avisa sem sair do lugar, leva o foco ao Desfazer e devolve o item', async ({ page }) => {
     await entrarCom(page, 'exemplo', SENHA_DO_EXEMPLO);
     await expect(page).toHaveURL(/\/painel/);
@@ -130,6 +191,7 @@ test.describe('com dados de exemplo', () => {
     const aviso = page.getByRole('status').filter({ hasText: `Marcado como pago: “${nome}”.` });
     await expect(aviso).toBeVisible();
     await expect(aviso.getByRole('button', { name: 'Desfazer' })).toBeFocused();
+    await expect(aviso.getByRole('button', { name: 'Fechar aviso' })).toBeVisible();
     expect(await page.evaluate(() => scrollY)).toBe(rolagem);
     await expect(page).toHaveURL(/\/painel$/);
     await semViolacoesGraves(page, 'painel com o aviso de pago');

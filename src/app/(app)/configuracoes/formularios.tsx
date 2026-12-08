@@ -1,6 +1,7 @@
 'use client';
 
 import { ChevronDown } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 import { type ReactNode, useActionState, useEffect, useRef, useState } from 'react';
 import { Aviso } from '@/componentes/basicos';
 import { Botao } from '@/componentes/botao';
@@ -12,6 +13,7 @@ import { Dialogo } from '@/componentes/dialogo';
 import estilosDoDialogo from '@/componentes/dialogo.module.css';
 import { useFocoNoErro } from '@/componentes/foco-no-erro';
 import { MOEDAS } from '@/dominio/dinheiro';
+import type { CodigoDeAviso } from '../aviso-da-acao';
 import type { EstadoDoFormulario } from '../resultado';
 import {
   confirmarDoisFatores,
@@ -141,7 +143,22 @@ type Ativacao = Extract<EstadoDoDoisFatores, { etapa: 'confirmar' }>;
 /** O prazo em que o servidor aceita a confirmação (PRAZO_DA_ATIVACAO_DO_2FA, em servidor/autenticacao.ts). */
 const PRAZO_DA_CHAVE_MS = 10 * 60_000;
 
+/**
+ * Ativar e desativar terminam num redirecionamento que troca um botão pelo outro, e o diálogo sai da página com
+ * o foco dentro dele, que cairia no <body>. O aviso na URL diz que a troca acabou de acontecer: o foco vai ao
+ * botão novo, e o leitor de tela anuncia o aviso.
+ */
+function useFocoDepoisDoAviso(aviso: CodigoDeAviso) {
+  const botao = useRef<HTMLButtonElement>(null);
+  const codigo = useSearchParams().get('aviso');
+  useEffect(() => {
+    if (codigo === aviso) botao.current?.focus();
+  }, [codigo, aviso]);
+  return botao;
+}
+
 export function AtivarDoisFatores() {
+  const botao = useFocoDepoisDoAviso('dois-fatores-desativado');
   // Fora do diálogo para sobreviver ao fechar: pedir de novo gera outro segredo e outros códigos, e o que o app já leu deixa de valer.
   // Vencida, a chave sai da tela mesmo com o diálogo fechado: reabrir pede a senha, e ninguém guarda códigos que nunca vão valer.
   const [ativacao, setAtivacao] = useState<Ativacao | 'vencida' | null>(null);
@@ -152,7 +169,7 @@ export function AtivarDoisFatores() {
     return () => clearTimeout(espera);
   }, [ativacao]);
   return (
-    <Dialogo rotuloDoBotao="Ativar" varianteDoBotao="primario" titulo="Verificação em duas etapas">
+    <Dialogo rotuloDoBotao="Ativar" varianteDoBotao="primario" titulo="Verificação em duas etapas" refDoBotao={botao}>
       {(fechar) =>
         ativacao && ativacao !== 'vencida' ? (
           <ConfirmacaoDaAtivacao ativacao={ativacao} fechar={fechar} aoVencer={() => setAtivacao('vencida')} />
@@ -173,9 +190,12 @@ function ConfirmacaoDaAtivacao({ ativacao, fechar, aoVencer }: { ativacao: Ativa
   }, null);
   // O fim do envio é o que muda a cada tentativa, inclusive com o mesmo código errado duas vezes.
   const formulario = useFocoNoErro(confirmando, !confirmando && Boolean(resposta));
+  const instrucao = useRef<HTMLParagraphElement>(null);
+  // O formulário da senha saiu com o foco dentro, que cairia no <body>: daqui o leitor de tela lê a instrução e o prazo.
+  useEffect(() => instrucao.current?.focus(), []);
   return (
     <form ref={formulario} action={confirmar} className={estilos.formulario}>
-      <p>
+      <p ref={instrucao} tabIndex={-1} className={estilos.instrucao}>
         Abra um app autenticador (Google Authenticator, Microsoft Authenticator, 1Password, Aegis) e leia o código abaixo. Esta chave vale por 10 minutos.
       </p>
       <svg className={estilos.qr} viewBox={`0 0 ${ativacao.qr.tamanho} ${ativacao.qr.tamanho}`} role="img" aria-label="Código QR para o app autenticador" shapeRendering="crispEdges">
@@ -188,7 +208,8 @@ function ConfirmacaoDaAtivacao({ ativacao, fechar, aoVencer }: { ativacao: Ativa
         </p>
         <Copiar texto={ativacao.segredo} rotulo="Copiar chave" />
       </div>
-      <details className={estilos.codigos}>
+      {/* Aberto: depois da ativação os códigos não aparecem de novo, e fechado dava para confirmar sem nunca vê-los. */}
+      <details open className={estilos.codigos}>
         <summary>
           Códigos de reserva (guarde agora)
           <ChevronDown aria-hidden />
@@ -344,8 +365,15 @@ function GeracaoDeCodigos({ aoGerar, fechar }: { aoGerar: (codigos: string[]) =>
 }
 
 export function DesativarDoisFatores() {
+  const botao = useFocoDepoisDoAviso('dois-fatores-ativado');
   return (
-    <Dialogo rotuloDoBotao="Desativar" varianteDoBotao="secundario" titulo="Desativar verificação em duas etapas" descricao="O acesso volta a pedir só a senha.">
+    <Dialogo
+      rotuloDoBotao="Desativar"
+      varianteDoBotao="secundario"
+      titulo="Desativar verificação em duas etapas"
+      descricao="O acesso volta a pedir só a senha."
+      refDoBotao={botao}
+    >
       {(fechar) => <FormularioDeDesativacao aoCancelar={fechar} />}
     </Dialogo>
   );

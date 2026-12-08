@@ -24,6 +24,7 @@ import estilos from './relatorios.module.css';
 export const metadata: Metadata = { title: 'Relatórios' };
 
 const somar = (valores: number[]) => valores.reduce((total, v) => total + v, 0);
+const LEGENDA_DO_PATRIMONIO = 'O que você tem e o que deve';
 
 export default async function PaginaDeRelatorios({ searchParams }: { searchParams: Promise<{ periodo?: string; regime?: string; analises?: string }> }) {
   const contexto = await obterContexto();
@@ -62,6 +63,9 @@ export default async function PaginaDeRelatorios({ searchParams }: { searchParam
   const ateHoje = { mes: mesAtual, nota: 'até hoje' };
   const receitas = fluxo.map((m) => m.receitas);
   const despesas = fluxo.map((m) => m.despesas);
+  // Despesas líquidas de estornos: num mês em que os estornos passam dos gastos, ela fica negativa, e o
+  // negativo dela sobe do zero, sobre as receitas. A coluna inteira acima do zero é então o que sobrou.
+  const estornoMaiorQueGasto = despesas.some((v) => v < 0);
   const maiorCategoria = Math.max(1, ...d.categorias.map((c) => c.total));
   const cartoes = [...new Map(faturas.flatMap((m) => m.faturas).map((f) => [f.cartaoId, f])).values()].sort((a, b) =>
     a.nome.localeCompare(b.nome, 'pt-BR'),
@@ -139,7 +143,9 @@ export default async function PaginaDeRelatorios({ searchParams }: { searchParam
               <Secao
                 titulo="Receitas e despesas por mês"
                 rotuloId="relatorio-fluxo"
-                descricao={`Só o que já foi pago ou recebido${filtros.regime === 'caixa' ? ', com o cartão no mês em que a fatura foi paga' : ''}. Receitas acima do zero, despesas abaixo.`}
+                descricao={`Só o que já foi pago ou recebido${filtros.regime === 'caixa' ? ', com o cartão no mês em que a fatura foi paga' : ''}. Receitas acima do zero, despesas abaixo.${
+                  estornoMaiorQueGasto ? ' Num mês em que os estornos passam dos gastos, a diferença sobe sobre as receitas, com sinal de mais.' : ''
+                }`}
               >
                 <GraficoDeColunas
                   rotulo={`Receitas e despesas por mês, ${filtros.regime === 'caixa' ? 'pelo que saiu da conta' : 'pela data da compra'}, de ${intervalo}`}
@@ -147,7 +153,7 @@ export default async function PaginaDeRelatorios({ searchParams }: { searchParam
                   // Despesas em neutro, sem cor como as saídas no resto do app e longe das cores das categorias logo abaixo.
                   series={[
                     { nome: 'Receitas', cor: 'var(--entrada)', valores: receitas },
-                    { nome: 'Despesas', cor: 'var(--saida)', valores: despesas.map((v) => -v) },
+                    { nome: 'Despesas', cor: 'var(--saida)', valores: despesas.map((v) => -v), sinal: 'sempre' },
                   ]}
                   resultado={{ nome: 'Sobrou', sinal: 'sempre' }}
                   parcial={ateHoje}
@@ -163,7 +169,7 @@ export default async function PaginaDeRelatorios({ searchParams }: { searchParam
                 >
                   <TabelaPorMes
                     titulo="Receitas e despesas por mês"
-                    colunas={[{ nome: 'Receitas' }, { nome: 'Despesas' }, { nome: 'Sobrou', sinal: 'sempre' }]}
+                    colunas={[{ nome: 'Receitas' }, { nome: 'Despesas', sinal: 'sempre' }, { nome: 'Sobrou', sinal: 'sempre' }]}
                     // Despesas com o sinal, como na legenda e na leitura do gráfico: a linha soma Receitas + Despesas = Sobrou.
                     linhas={fluxo.map((m) => ({ mes: m.mes, valores: [m.receitas, -m.despesas, m.receitas - m.despesas] }))}
                     oculto={oculto}
@@ -233,15 +239,16 @@ export default async function PaginaDeRelatorios({ searchParams }: { searchParam
                     <Secao
                       titulo="Patrimônio líquido no fim de cada mês"
                       rotuloId="relatorio-patrimonio"
-                      descricao="A linha é o patrimônio líquido: contas e investimentos menos cartões e dívidas. No mês atual, a posição de hoje."
+                      descricao="Acima do zero, o que você tem em contas e investimentos; abaixo, o que deve em cartões e dívidas. A linha é a diferença, o patrimônio líquido. No mês atual, a posição de hoje."
                     >
                       <GraficoDeColunas
                         rotulo={`Patrimônio líquido no fim de cada mês, de ${intervalo}`}
                         meses={patrimonio.map((m) => m.mes)}
                         series={[
-                          // Mesma cor nas duas: o lado do zero diz qual é qual, e a legenda diz o lado.
-                          { nome: 'Contas e investimentos', legenda: 'Contas e investimentos, acima do zero', cor: 'var(--contexto)', valores: patrimonio.map((m) => m.contas + m.investimentos) },
-                          { nome: 'Cartões e dívidas', legenda: 'Cartões e dívidas, abaixo do zero', cor: 'var(--contexto)', valores: patrimonio.map((m) => -(m.cartoes + m.dividas)) },
+                          // Mesma cor nas duas: o lado do zero diz qual é qual. Uma entrada só na legenda, com os dois lados,
+                          // em vez de dois quadrados iguais com nomes diferentes.
+                          { nome: 'Contas e investimentos', legenda: LEGENDA_DO_PATRIMONIO, cor: 'var(--contexto)', valores: patrimonio.map((m) => m.contas + m.investimentos) },
+                          { nome: 'Cartões e dívidas', legenda: LEGENDA_DO_PATRIMONIO, cor: 'var(--contexto)', valores: patrimonio.map((m) => -(m.cartoes + m.dividas)) },
                         ]}
                         resultado={{ nome: 'Líquido' }}
                         linha={{ nome: 'Patrimônio líquido' }}

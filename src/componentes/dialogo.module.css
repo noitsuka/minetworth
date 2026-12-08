@@ -335,7 +335,7 @@
 
 @keyframes item-esmaece {
   to {
-    opacity: 0.45;
+    opacity: var(--opacidade-pendente);
   }
 }
 

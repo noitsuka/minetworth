@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#12754e"/><path d="M5.5 16.5h4v-4h4v-4h5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+  <!-- MiNetworth, marca "Perna": a perna direita do M é a haste do i; a diagonal direita chega nela a dois terços da altura e acima sobra um toco livre com o pingo. Desenho próprio de 16 px na grade de pixel: hastes de 2 px, maiúscula de 15 px, haste do i de 12 px, toco de 4 px, pingo de 2 px. -->
+  <style>path{fill:#1a9161}@media (prefers-color-scheme:dark){path{fill:#3fbf89}}</style>
+  <path d="M1 16L1 1L3 1L8.151 13.878L13 8L13 4L15 4L15 16L13 16L13 11.152L9 16L7 16L3 6L3 16ZM15.1 1A1.1 1.1 0 1 0 12.9 1A1.1 1.1 0 1 0 15.1 1Z"/>
+</svg>

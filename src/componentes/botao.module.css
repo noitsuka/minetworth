@@ -139,7 +139,7 @@
 
 @keyframes esmaecer {
   to {
-    opacity: 0.45;
+    opacity: var(--opacidade-pendente);
   }
 }
 

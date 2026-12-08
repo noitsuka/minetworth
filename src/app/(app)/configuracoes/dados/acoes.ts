@@ -3,9 +3,15 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { MAXIMO_DE_TRANSACOES, type TransacaoImportada } from '@/dominio/importacao/arquivo';
-import { confirmarImportacao, desfazerImportacao, prepararImportacao, type TransacaoNaPrevia } from '@/servidor/casos-de-uso/dados';
+import {
+  bytesDaConferencia,
+  confirmarImportacao,
+  desfazerImportacao,
+  prepararImportacao,
+  type TransacaoNaPrevia,
+} from '@/servidor/casos-de-uso/dados';
 import { ErroDeNegocio } from '@/servidor/erros';
-import { limitarEscritas } from '@/servidor/limite-de-taxa';
+import { LEITURAS_DO_APP_ESGOTADAS, limitarBytesLidos, limitarEscritas, limitarLeitura } from '@/servidor/limite-de-taxa';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { zId } from '@/servidor/validacao';
 import { falha } from '../../resultado';
@@ -32,6 +38,10 @@ function lerTransacoes(json: unknown): TransacaoImportada[] {
   return zTransacoes.parse(JSON.parse(json));
 }
 
+/** A conferência e a importação leem os lançamentos da conta no período do arquivo: quantos bytes, para o teto do app contar antes. */
+const medirLidos = (contaId: string, transacoes: TransacaoImportada[]) =>
+  noEscopoDoUsuario((escopo) => bytesDaConferencia(escopo, { contaId, transacoes }));
+
 function emResposta(erro: unknown): { ok: false; erro: string } {
   const estado = falha(erro);
   return { ok: false, erro: (estado && !estado.ok && estado.erro) || 'Os dados do extrato chegaram incompletos. Leia o arquivo de novo.' };
@@ -41,6 +51,10 @@ export async function prepararPrevia(contaId: string, json: string): Promise<Res
   try {
     const transacoes = lerTransacoes(json);
     const id = zId.parse(contaId);
+    // 30 arquivos por pessoa por dia, e o teto de bytes lidos do app.
+    const recusa = await limitarLeitura('previa', (await obterContexto()).usuarioId, 30, () => medirLidos(id, transacoes));
+    if (recusa === 'usuario') throw new ErroDeNegocio('Você já conferiu 30 arquivos hoje. Tente de novo depois da meia-noite, no horário de Brasília.');
+    if (recusa === 'app') throw new ErroDeNegocio(LEITURAS_DO_APP_ESGOTADAS);
     return { ok: true, previa: await noEscopoDoUsuario((escopo) => prepararImportacao(escopo, { contaId: id, transacoes })) };
   } catch (erro) {
     return emResposta(erro);
@@ -59,10 +73,20 @@ export async function importar(dados: {
   try {
     const transacoes = lerTransacoes(dados.json);
     const campos = z.object({ contaId: zId, categoriaDeDespesaId: zCategoria, categoriaDeReceitaId: zCategoria }).parse(dados);
-    // O teto conta gravações: cada 500 linhas pesam como um lançamento digitado.
+    // Por minuto, cada 500 linhas pesam como um lançamento digitado; no teto do dia, cada linha conta.
     const { usuarioId } = await obterContexto();
-    await limitarEscritas(usuarioId, Math.ceil(transacoes.length / 500));
-    resultado = await noEscopoDoUsuario((escopo) => confirmarImportacao(escopo, { ...campos, transacoes }));
+    const devolverLinhas = await limitarEscritas(usuarioId, Math.ceil(transacoes.length / 500), transacoes.length);
+    // A importação lê o mesmo que a conferência: sem este teto, um arquivo de duas linhas com datas distantes lia a
+    // conta inteira a cada 2 linhas gravadas.
+    const gravar = async () => {
+      if (!(await limitarBytesLidos(await medirLidos(campos.contaId, transacoes)))) throw new ErroDeNegocio(LEITURAS_DO_APP_ESGOTADAS);
+      return noEscopoDoUsuario((escopo) => confirmarImportacao(escopo, { ...campos, transacoes }));
+    };
+    resultado = await gravar().catch(async (erro: unknown) => {
+      // A transação voltou atrás e nada foi gravado: o extrato recusado não gasta as linhas do dia.
+      await devolverLinhas();
+      throw erro;
+    });
   } catch (erro) {
     return emResposta(erro);
   }

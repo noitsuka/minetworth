@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { VERSAO_DOS_TERMOS } from '@/servidor/conta-por-usuario';
 import estilos from '../privacidade/leitura.module.css';
-import { AvisoDePendencia, lerResponsavel } from '../privacidade/responsavel';
+import { AvisoDePendencia, dataPorExtenso, lerResponsavel } from '../privacidade/responsavel';
 
 export const metadata: Metadata = {
   title: 'Termos de uso',
@@ -15,13 +16,14 @@ export default function TermosDeUso() {
     <article className={estilos.documento}>
       <h1>Termos de uso</h1>
       <p className={estilos.vigencia}>
-        Em vigor desde <time dateTime="2026-12-08">8 de dezembro de 2026</time>.
+        Em vigor desde <time dateTime={VERSAO_DOS_TERMOS}>{dataPorExtenso(VERSAO_DOS_TERMOS)}</time>.
       </p>
       {!pronto && <AvisoDePendencia titulo="Estes termos ainda não estão prontos para publicação" />}
 
       <p>
-        Estes termos definem as regras de uso da MiNetworth. Ao criar uma conta, você declara que os leu e concorda com eles.
-        O tratamento dos seus dados está descrito na <Link href="/privacidade">política de privacidade</Link>.
+        Estes termos definem as regras de uso da MiNetworth. Ao criar uma conta, você declara que os leu e concorda com eles, e
+        a conta guarda a data do cadastro e a versão destes termos que valia nesse dia. O tratamento dos seus dados está
+        descrito na <Link href="/privacidade">política de privacidade</Link>.
       </p>
 
       {/* Os itens repetem os títulos das seções abaixo. */}
@@ -136,8 +138,10 @@ export default function TermosDeUso() {
       <h2 id="secao-8">8. Disponibilidade</h2>
       <p>
         O serviço pode ficar fora do ar por manutenção, falhas de provedores ou outros motivos. O responsável trabalha para
-        mantê-lo estável e os dados protegidos, mas não garante funcionamento sem interrupções. Se quiser uma cópia própria dos
-        seus dados, exporte-os de tempos em tempos.
+        mantê-lo estável e os dados protegidos, mas <strong>não garante funcionamento sem interrupções</strong>. Para
+        continuar gratuito, o app tem um limite diário de verificações de senha e de contas novas; se ele acabar, entrar,
+        criar conta ou trocar a senha só volta a funcionar no dia seguinte. Se quiser uma cópia própria dos seus dados,
+        exporte-os de tempos em tempos.
       </p>
 
       <h2 id="secao-9">9. Suspensão e encerramento</h2>

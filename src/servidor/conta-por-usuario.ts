@@ -25,6 +25,10 @@ import { nomeDeExibicao, normalizarNomeDeUsuario, validarNomeDeUsuario } from '.
 export const CAMINHO_DO_CADASTRO = '/conta-por-usuario/criar';
 export const CAMINHO_DA_REDEFINICAO = '/conta-por-usuario/redefinir';
 
+/** Data de vigência dos textos em /termos e /privacidade. Mudou o texto de forma relevante, muda a data. */
+export const VERSAO_DOS_TERMOS = '2026-12-08';
+export const VERSAO_DA_POLITICA = '2026-12-08';
+
 const ERROS = {
   // Uma resposta só para conta inexistente e código errado ou gasto: o tempo e o texto não dizem se o nome existe.
   RECUPERACAO_RECUSADA: { code: 'RECUPERACAO_RECUSADA', message: 'Recovery data did not match' },
@@ -34,6 +38,9 @@ const ERROS = {
   // Tudo conferiu, o hash foi feito, e outro pedido simultâneo gastou o código antes. A ação não
   // devolve a vaga da cota de hashes: senão pedidos em paralelo fariam hashes de graça.
   RECUSADA_DEPOIS_DO_HASH: { code: 'RECUSADA_DEPOIS_DO_HASH', message: 'Recovery data did not match' },
+  // Dois cadastros simultâneos com o mesmo nome passaram pela checagem e fizeram o hash; o hook do plugin
+  // username ou o UNIQUE barrou o segundo. Mesma mensagem do nome em uso; a ação não devolve a vaga dos hashes.
+  NOME_EM_USO_DEPOIS_DO_HASH: { code: 'NOME_EM_USO_DEPOIS_DO_HASH', message: 'Username is already taken. Please try another.' },
   CONTA_JA_TEM_NOME: { code: 'CONTA_JA_TEM_NOME', message: 'Account already has a username' },
 } as const;
 
@@ -113,17 +120,23 @@ export const contaPorUsuario = () =>
               { method: 'nome-de-usuario-e-senha' },
             );
           } catch (erro) {
-            if (nomeEmUso(erro)) throw nomeJaUsado();
+            const codigo = erro instanceof APIError ? (erro.body as { code?: string } | undefined)?.code : undefined;
+            if (nomeEmUso(erro) || codigo === 'USERNAME_IS_ALREADY_TAKEN') throw APIError.from('BAD_REQUEST', ERROS.NOME_EM_USO_DEPOIS_DO_HASH);
             throw erro;
           }
           try {
             await ctx.context.internalAdapter.linkAccount({ userId: criado.id, providerId: 'credential', accountId: criado.id, password: hash });
+            // Registro do aceite dos termos: qual versão de cada texto valia quando a pessoa criou a conta.
+            await bancoDaAplicacao()
+              .update(user)
+              .set({ versaoDosTermos: VERSAO_DOS_TERMOS, versaoDaPolitica: VERSAO_DA_POLITICA, termosAceitosEm: new Date() })
+              .where(eq(user.id, criado.id));
             const codigos = await substituirCodigos(criado.id);
             const sessao = await ctx.context.internalAdapter.createSession(criado.id);
             await setSessionCookie(ctx, { session: sessao, user: criado });
             return ctx.json({ codigos });
           } catch (erro) {
-            // O adaptador roda sem transação: sem senha, códigos ou sessão, a conta não serviria e prenderia o nome.
+            // O adaptador roda sem transação: sem senha, aceite, códigos ou sessão, a conta não serviria e prenderia o nome.
             await ctx.context.internalAdapter.deleteUser(criado.id).catch(() => {});
             throw erro;
           }

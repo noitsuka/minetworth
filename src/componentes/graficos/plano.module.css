@@ -181,6 +181,11 @@
   gap: 0 var(--espaco-2);
 }
 
+/* Item de algumas faixas de largura só, como as notas (--e0 a --e3, nos @container das notas). */
+.legenda li[data-por-faixa] {
+  display: var(--e0);
+}
+
 /* Sem lugar ao lado do nome, o valor desce inteiro para a linha de baixo, sem partir o nome nem a data. */
 .valorDaLegenda {
   font-weight: 800;
@@ -212,6 +217,14 @@
   border-top-style: dashed;
 }
 
+/* O círculo do dia mais apertado, como no plano. */
+.chave[data-amostra='ponto'] {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--cor);
+  border-radius: 50%;
+}
+
 .chave[data-amostra='parcial'] {
   width: 10px;
   height: 10px;
@@ -238,7 +251,7 @@
   pointer-events: none;
 }
 
-/* O contexto pode vir em duas linhas, para a nota estreitar perto da borda do plano. */
+/* O contexto pode vir em mais de uma linha, para a nota estreitar perto da borda do plano ou da linha de hoje. */
 .nota > span {
   white-space: pre;
 }
@@ -262,6 +275,10 @@
     top: calc(var(--y) + var(--s1) * 8px);
     translate: 0 var(--d1);
   }
+
+  .legenda li[data-por-faixa] {
+    display: var(--e1);
+  }
 }
 
 @container (min-width: 480px) {
@@ -270,6 +287,10 @@
     top: calc(var(--y) + var(--s2) * 8px);
     translate: 0 var(--d2);
   }
+
+  .legenda li[data-por-faixa] {
+    display: var(--e2);
+  }
 }
 
 @container (min-width: 800px) {
@@ -277,6 +298,10 @@
     display: var(--e3);
     top: calc(var(--y) + var(--s3) * 8px);
     translate: 0 var(--d3);
+  }
+
+  .legenda li[data-por-faixa] {
+    display: var(--e3);
   }
 }
 

@@ -50,6 +50,12 @@ export const zValorComSinal = z.string().transform((texto, ctx) => {
 /** Como zValorComSinal, mas o campo vazio é recusado: num ajuste, vazio não pode virar zero. */
 export const zValorComSinalInformado = z.string().min(1, 'Informe o valor.').pipe(zValorComSinal);
 
+/** O dia vem vazio na tela: vazio pede o dia, e não "use um dia de 1 a 31". */
+export const zDia = z.preprocess(
+  (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+  z.coerce.number('Informe o dia.').int('Use um dia de 1 a 31.').min(1, 'Use um dia de 1 a 31.').max(31, 'Use um dia de 1 a 31.'),
+);
+
 export const zData = z.string('Informe a data.').refine(ehDataValida, 'Informe uma data válida.');
 
 export const zMes = z.string().refine(ehMesValido, 'Mês inválido.');

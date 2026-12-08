@@ -1,9 +1,11 @@
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { autenticacao } from '@/servidor/autenticacao';
 import { criarBancoDeTeste } from '@/servidor/banco/banco-de-teste';
+import { user } from '@/servidor/banco/esquema';
 import type { Banco } from '@/servidor/banco/transacao';
-import { consumirTentativa } from '@/servidor/limite-de-taxa';
+import { hojeNoFuso } from '@/dominio/datas';
+import { consumirTentativa, DIA, HASHES_POR_DIA, HASHES_POR_DIA_SEM_PROVA, navegadorReconhecido, reconhecerNavegador } from '@/servidor/limite-de-taxa';
 import { gerarNovosCodigos, trocarSenha } from './acoes';
 
 // As ações de senha das configurações com o Better Auth real e os limites reais, contra um PGlite.
@@ -13,7 +15,8 @@ const simulado = vi.hoisted(() => {
   vi.stubEnv('BETTER_AUTH_SECRET', 'segredo-dos-testes-de-unidade-0123456789');
   vi.stubEnv('BETTER_AUTH_URL', 'http://localhost:3000');
   vi.stubEnv('VERIFICAR_SENHA_VAZADA', 'nao');
-  return { banco: undefined as unknown, ip: '10.0.0.1', cookie: '' };
+  // `guardados`: os cookies que as ações leem e gravam por cookies(), como o do navegador reconhecido.
+  return { banco: undefined as unknown, ip: '10.0.0.1', cookie: '', guardados: new Map<string, string>() };
 });
 
 vi.mock('@/servidor/banco/cliente', async () => {
@@ -25,6 +28,10 @@ vi.mock('@/servidor/banco/cliente', async () => {
 });
 vi.mock('next/headers', () => ({
   headers: async () => new Headers({ 'x-forwarded-for': simulado.ip, ...(simulado.cookie ? { cookie: simulado.cookie } : {}) }),
+  cookies: async () => ({
+    get: (nome: string) => (simulado.guardados.has(nome) ? { name: nome, value: simulado.guardados.get(nome)! } : undefined),
+    set: (nome: string, valor: string) => simulado.guardados.set(nome, valor),
+  }),
 }));
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
 vi.mock('next/navigation', () => ({
@@ -51,7 +58,8 @@ async function entrarComContaNova() {
   const nome = `config${Date.now().toString(36)}${n++}`;
   const { headers, response } = await autenticacao().api.criarContaPorUsuario({ body: { nomeDeUsuario: nome, senha: SENHA }, returnHeaders: true });
   simulado.cookie = headers.get('set-cookie')?.match(/minetworth\.session_token=[^;]+/)?.[0] ?? '';
-  return { nome, codigos: response.codigos };
+  const [conta] = await banco.select({ id: user.id }).from(user).where(eq(user.username, nome));
+  return { nome, codigos: response.codigos, usuarioId: conta!.id };
 }
 
 beforeAll(async () => {
@@ -102,15 +110,54 @@ describe('gerar novos códigos de recuperação', () => {
   }, 60_000);
 });
 
-describe('cota de hashes de senha por IP nas configurações', () => {
-  const gastarCota = (quantos: number) => consumirTentativa(`hash:ip:${simulado.ip}`, 100, 24 * 60 * 60, quantos);
-  const COTA_ESGOTADA = 'Muitas tentativas com senha nesta conexão. Tente de novo daqui a algumas horas.';
+describe('trocar a senha', () => {
+  const NOVA = 'janela azul sobre a ponte';
 
-  it('trocar a senha conta dois hashes; gerar códigos, um', async () => {
+  it('este navegador ganha outro cookie de navegador reconhecido; o de antes, e o de qualquer outro navegador, deixa de valer', async () => {
+    const { nome } = await entrarComContaNova();
+    simulado.guardados.clear();
+    await reconhecerNavegador(nome);
+    const deAntes = new Map(simulado.guardados);
+    expect(await navegadorReconhecido(nome)).not.toBeNull();
+
+    expect(await trocarSenha(null, formulario({ atual: SENHA, nova: NOVA, confirmacao: NOVA }))).toEqual({
+      ok: true,
+      mensagem: 'Senha alterada. As outras sessões foram encerradas.',
+    });
+    expect(simulado.guardados).not.toEqual(deAntes);
+    expect(await navegadorReconhecido(nome)).not.toBeNull();
+    simulado.guardados = deAntes;
+    expect(await navegadorReconhecido(nome)).toBeNull();
+  });
+});
+
+describe('hashes do dia nas configurações', () => {
+  const ORCAMENTO_ESGOTADO =
+    'A MiNetworth chegou ao limite de verificações de senha de hoje, que existe para o app continuar gratuito. Tente de novo depois da meia-noite, no horário de Brasília.';
+  const MUITAS_CONFIRMACOES = 'Muitas confirmações de senha hoje. Tente de novo amanhã.';
+  const trocar = () => trocarSenha(null, formulario({ atual: 'senha atual errada', nova: 'janela azul sobre a ponte', confirmacao: 'janela azul sobre a ponte' }));
+
+  it('20 por usuário por dia, somando as ações; trocar a senha conta dois', async () => {
+    const { usuarioId } = await entrarComContaNova();
+    await consumirTentativa(`senha:usuario-dia:${usuarioId}`, 20, DIA, 19);
+    // Dois não cabem na última vaga; a recusa devolve o que consumiu, e um cabe.
+    expect(await trocar()).toEqual({ ok: false, erro: MUITAS_CONFIRMACOES });
+    expect((await gerar(SENHA))?.codigos).toHaveLength(10);
+    expect(await gerar(SENHA)).toEqual({ erro: MUITAS_CONFIRMACOES });
+  });
+
+  it('40 por IP por dia, somando contas diferentes', async () => {
     await entrarComContaNova();
-    await gastarCota(98);
-    const troca = await trocarSenha(null, formulario({ atual: 'senha atual errada', nova: 'janela azul sobre a ponte', confirmacao: 'janela azul sobre a ponte' }));
-    expect(troca).toEqual({ ok: false, erro: 'Senha atual incorreta.' });
-    expect(await gerar(SENHA)).toEqual({ erro: COTA_ESGOTADA });
+    await consumirTentativa(`senha:ip-dia:${simulado.ip}`, 40, DIA, 40);
+    expect(await gerar(SENHA)).toEqual({ erro: MUITAS_CONFIRMACOES });
+  });
+
+  it('com a sessão aberta, conta no orçamento reservado do app: passa da parte aberta e para no total', async () => {
+    await entrarComContaNova();
+    const doDia = `hash:dia:${hojeNoFuso('America/Sao_Paulo')}`;
+    await consumirTentativa(doDia, HASHES_POR_DIA, DIA, HASHES_POR_DIA_SEM_PROVA);
+    expect((await gerar(SENHA))?.codigos).toHaveLength(10);
+    await consumirTentativa(doDia, HASHES_POR_DIA, DIA, HASHES_POR_DIA - HASHES_POR_DIA_SEM_PROVA - 1);
+    expect(await gerar(SENHA)).toEqual({ erro: ORCAMENTO_ESGOTADO });
   });
 });

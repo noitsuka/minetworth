@@ -3,7 +3,8 @@
 // numa imagem pareceriam clicáveis, e a página diz que os dados são de exemplo.
 //
 //   npm run banco          (outro terminal; banco local)
-//   npm run exemplo        (uma vez: cria a conta exemplo)
+//   npm run exemplo        (antes de cada rodada: as datas da conta exemplo contam a partir de hoje,
+//                           e com dados de outro dia as contas vencidas saem como atrasadas)
 //   npm run dev            (outro terminal)
 //   npm run capturas -- http://localhost:3000
 //

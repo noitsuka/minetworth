@@ -7,6 +7,7 @@ import {
   custoAnual,
   custoMensal,
   diaCabeNoInicio,
+  FREQUENCIAS,
   type Frequencia,
   ocorrenciasEntre,
   periodoJaPago,
@@ -45,6 +46,15 @@ export interface DadosDaRecorrencia {
 
 function horizonte(hoje: string): string {
   return adicionarMeses(hoje, HORIZONTE_EM_MESES);
+}
+
+/**
+ * Teto de ocorrências que uma série nova grava de uma vez: do início do mês até o horizonte, no máximo
+ * 31 + 366 dias. O teto diário de gravações conta as linhas antes de gravar (limitarEscritas).
+ */
+export function ocorrenciasNoHorizonte(frequencia: Frequencia): number {
+  const regra = FREQUENCIAS[frequencia];
+  return 'dias' in regra ? Math.floor((31 + 366) / regra.dias) + 1 : HORIZONTE_EM_MESES / regra.meses + 1;
 }
 
 async function obterSerie({ tx, usuarioId }: Escopo, id: string): Promise<LinhaDaSerie> {

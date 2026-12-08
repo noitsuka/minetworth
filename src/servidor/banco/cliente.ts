@@ -16,11 +16,12 @@ function criarPool() {
     connectionString: url,
     max: local ? 1 : 5,
     idleTimeoutMillis: 10_000,
-    // Consulta presa, conexão que não abre ou pool cheio não devem segurar a função serverless
-    // até o limite de tempo (300 s no Hobby). Os 5 s não foram medidos contra o Neon acordando
-    // da suspensão; se aparecerem erros de conexão logo depois de um período parado, aumente.
+    // Conexão que não abre ou pool cheio não devem segurar a função serverless até o limite de
+    // tempo (300 s no Hobby). Os 5 s não foram medidos contra o Neon acordando da suspensão; se
+    // aparecerem erros de conexão logo depois de um período parado, aumente.
+    // O limite de 10 s por consulta fica no papel do banco (IMPLANTACAO.md, seção 2, passo 5), e não
+    // aqui: o pg mandaria statement_timeout na abertura da conexão, e o pooler do Neon a recusa.
     connectionTimeoutMillis: 5_000,
-    statement_timeout: 10_000,
   });
   // Na Vercel (Fluid compute), fecha conexões ociosas antes de a instância ser suspensa.
   attachDatabasePool(pool);

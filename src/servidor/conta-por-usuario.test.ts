@@ -9,6 +9,7 @@ import { comoUsuario, criarBancoDeTeste } from './banco/banco-de-teste';
 import { account, categoria, codigoDeRecuperacao, conta as contaFinanceira, session, twoFactor, user, verification } from './banco/esquema';
 import type { Banco } from './banco/transacao';
 import { criarConta } from './casos-de-uso/contas';
+import { VERSAO_DA_POLITICA, VERSAO_DOS_TERMOS } from './conta-por-usuario';
 import { gerarHashDeSenha } from './senha';
 
 // A configuração real do Better Auth (autenticacao.ts), com o plugin de conta por nome de usuário,
@@ -109,6 +110,27 @@ describe('cadastro por nome de usuário', () => {
     expect(await banco.select().from(categoria).where(eq(categoria.usuarioId, conta!.id))).not.toHaveLength(0);
   });
 
+  it('registra na conta a versão dos termos e da política em vigor e a hora do cadastro, sem que a sessão os exponha', async () => {
+    const antes = Date.now();
+    const nome = novoNome('termos');
+    const { cookie } = await cadastrar(nome);
+    const [conta] = await banco.select().from(user).where(eq(user.username, nome));
+    expect(conta).toMatchObject({ versaoDosTermos: VERSAO_DOS_TERMOS, versaoDaPolitica: VERSAO_DA_POLITICA });
+    expect(VERSAO_DOS_TERMOS).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(conta!.termosAceitosEm!.getTime()).toBeGreaterThanOrEqual(antes - 1000);
+    expect(conta!.termosAceitosEm!.getTime()).toBeLessThanOrEqual(Date.now());
+    // O Better Auth só devolve as colunas que conhece.
+    expect(Object.keys((await api().getSession({ headers: comCookie(cookie) }))!.user)).not.toContain('versaoDosTermos');
+  });
+
+  it('se o cadastro falha depois de criar o usuário, não sobra conta sem aceite registrado', async () => {
+    const nome = novoNome('falha');
+    const { internalAdapter } = await autenticacao().$context;
+    vi.spyOn(internalAdapter, 'createSession').mockRejectedValueOnce(new Error('banco caiu'));
+    await expect(api().criarContaPorUsuario({ body: { nomeDeUsuario: nome, senha: SENHA } })).rejects.toThrow();
+    expect(await banco.select().from(user).where(eq(user.username, nome))).toHaveLength(0);
+  });
+
   it('nome já usado, em qualquer caixa, é recusado sem criar outra conta', async () => {
     const nome = novoNome('bruna');
     await cadastrar(nome);
@@ -117,12 +139,13 @@ describe('cadastro por nome de usuário', () => {
     expect(contas).toHaveLength(1);
   });
 
-  it('dois cadastros simultâneos com o mesmo nome: um cria, o outro recebe nome em uso', async () => {
+  it('dois cadastros simultâneos com o mesmo nome: um cria, o outro recebe nome em uso com o código de quem já fez o hash', async () => {
     const nome = novoNome('dupla');
     const resultados = await Promise.allSettled([cadastrar(nome), cadastrar(nome.toUpperCase())]);
     expect(resultados.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     const recusa = resultados.find((r) => r.status === 'rejected') as PromiseRejectedResult;
-    expect((recusa.reason as APIError).body?.code).toBe('USERNAME_IS_ALREADY_TAKEN');
+    // Os dois passaram pela checagem antes do hash; quem perde não pode devolver a vaga do orçamento de hashes.
+    expect((recusa.reason as APIError).body).toMatchObject({ code: 'NOME_EM_USO_DEPOIS_DO_HASH', message: 'Username is already taken. Please try another.' });
     expect(await banco.select().from(user).where(eq(user.username, nome))).toHaveLength(1);
   }, 20_000);
 

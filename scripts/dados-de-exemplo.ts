@@ -23,6 +23,7 @@ import { criarMeta, registrarMovimentoDeMeta } from '@/servidor/casos-de-uso/met
 import { garantirDadosIniciais } from '@/servidor/casos-de-uso/novo-usuario';
 import { definirOrcamento } from '@/servidor/casos-de-uso/orcamentos';
 import { criarRecorrencia } from '@/servidor/casos-de-uso/recorrencias';
+import { zerarTentativas } from '@/servidor/limite-de-taxa';
 
 const SENHA = process.env.SENHA_DO_EXEMPLO ?? 'exemplo local do minetworth';
 const SENHA_DA_VAZIA = 'conta vazia local da auditoria';
@@ -42,7 +43,8 @@ const hoje = hojeNoFuso('America/Sao_Paulo');
 
 /**
  * Recria a conta pelo mesmo cadastro da tela, já com as boas-vindas concluídas. Apaga também a versão
- * antiga, de e-mail, que os bancos locais de antes do cadastro por nome ainda têm.
+ * antiga, de e-mail, que os bancos locais de antes do cadastro por nome ainda têm, e as contagens de
+ * entrada do nome: scripts que entram de novo e de novo esbarrariam nas 10 entradas certas por dia.
  */
 async function recriarConta(nomeDeUsuario: string, senha: string, nome: string): Promise<string> {
   const anteriores = await db
@@ -50,6 +52,7 @@ async function recriarConta(nomeDeUsuario: string, senha: string, nome: string):
     .from(user)
     .where(or(eq(user.username, nomeDeUsuario), eq(user.email, `${nomeDeUsuario}@minetworth.test`)));
   for (const { id } of anteriores) await db.delete(user).where(eq(user.id, id));
+  await zerarTentativas(`entrar:sucessos:${nomeDeUsuario}`, `entrar:falhas:${nomeDeUsuario}`);
   await autenticacao().api.criarContaPorUsuario({ body: { nomeDeUsuario, senha } });
   const [criada] = await db.select({ id: user.id }).from(user).where(eq(user.username, nomeDeUsuario));
   const id = criada!.id;

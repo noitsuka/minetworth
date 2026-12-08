@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { VERSAO_DA_POLITICA } from '@/servidor/conta-por-usuario';
 import estilos from './leitura.module.css';
-import { AvisoDePendencia, lerResponsavel } from './responsavel';
+import { AvisoDePendencia, dataPorExtenso, lerResponsavel } from './responsavel';
 
 export const metadata: Metadata = {
   title: 'Política de privacidade',
@@ -19,7 +20,7 @@ export default function PoliticaDePrivacidade() {
     <article className={estilos.documento}>
       <h1>Política de privacidade</h1>
       <p className={estilos.vigencia}>
-        Em vigor desde <time dateTime="2026-12-08">8 de dezembro de 2026</time>.
+        Em vigor desde <time dateTime={VERSAO_DA_POLITICA}>{dataPorExtenso(VERSAO_DA_POLITICA)}</time>.
       </p>
       {!pronto && <AvisoDePendencia titulo="Esta política ainda não está pronta para publicação" />}
 
@@ -90,6 +91,10 @@ export default function PoliticaDePrivacidade() {
         O responsável pelo tratamento dos seus dados (o controlador, na linguagem da LGPD) é {nome}. Para qualquer assunto de
         privacidade, inclusive pedidos sobre os seus direitos, escreva para {contato}.
       </p>
+      <p>
+        O responsável é agente de tratamento de pequeno porte e, como permite a Resolução CD/ANPD nº 2/2022 (art. 11), não
+        indica encarregado de dados. Esse e-mail é o canal de comunicação que a mesma resolução exige.
+      </p>
 
       <h2 id="secao-2">2. Quais dados tratamos</h2>
       <ul>
@@ -99,16 +104,16 @@ export default function PoliticaDePrivacidade() {
           resumo criptográfico dela (hash scrypt), que não permite recuperá-la.
         </li>
         <li>
+          <strong>Registro do aceite:</strong> a versão dos termos de uso e a desta política que estavam em vigor quando você
+          criou a conta, e a data e a hora do cadastro.
+        </li>
+        <li>
           <strong>Códigos de recuperação de senha:</strong> de cada código fica só um resumo criptográfico (HMAC-SHA256) e a data
           em que ele foi usado. O código em si não é guardado e não aparece de novo depois da tela em que foi mostrado.
         </li>
         <li>
           <strong>Verificação em duas etapas</strong>, se você ativar: o segredo do aplicativo autenticador e os códigos de
           reserva, guardados cifrados.
-        </li>
-        <li>
-          <strong>Contas antigas</strong>, de quando o acesso era por e-mail: o e-mail fica guardado só até a pessoa escolher um
-          nome de usuário, e é apagado nesse momento.
         </li>
         <li>
           <strong>Seus registros financeiros:</strong> contas, cartões (nome, limite e dias de fechamento e de vencimento, nunca
@@ -122,7 +127,9 @@ export default function PoliticaDePrivacidade() {
         </li>
         <li>
           <strong>Segurança:</strong> para cada sessão aberta, o endereço IP, o navegador e o sistema do aparelho (user agent) e
-          as datas de início e de expiração; e contagens de tentativas de acesso, que barram quem tenta adivinhar senhas.
+          as datas de início e de expiração; contagens de tentativas de acesso, que barram quem tenta adivinhar senhas; e, no
+          cookie do navegador reconhecido (<a href="#secao-6">seção 6</a>), um número aleatório que identifica o navegador em
+          que você já entrou.
         </li>
       </ul>
       <p>
@@ -146,10 +153,14 @@ export default function PoliticaDePrivacidade() {
           exportação. Base legal: execução do contrato (art. 7º, V).
         </li>
         <li>
-          <strong>Proteger a sua conta e o serviço</strong>: limitar tentativas,{' '}
+          <strong>Proteger a sua conta e o serviço</strong>: limitar tentativas, reconhecer o navegador em que você já entrou,{' '}
           {checaSenhaVazada && 'recusar senhas que já apareceram em vazamentos, '}recusar nomes de usuário que imitam a
           MiNetworth ou ofendem e mostrar as sessões abertas. Base legal: legítimo interesse (art. 7º, IX), voltado à segurança
           da própria conta e do serviço.
+        </li>
+        <li>
+          <strong>Guardar o registro do aceite</strong>, para que você e o responsável saibam quais termos e qual política
+          valiam no cadastro. Base legal: exercício regular de direitos (art. 7º, VI).
         </li>
         <li>
           <strong>Lembrar o tema</strong> claro ou escuro que você escolheu. Base legal: execução do contrato (art. 7º, V).
@@ -202,14 +213,20 @@ export default function PoliticaDePrivacidade() {
 
       <h2 id="secao-6">6. Cookies</h2>
       <p>
-        A MiNetworth usa só cookies necessários para funcionar. Nenhum é de terceiros, de análise de uso ou de publicidade:
+        A MiNetworth usa só cookies necessários para funcionar. Nenhum é de terceiros, de análise de uso ou de publicidade.
+        Os da conta têm nomes que começam com <code>minetworth</code> ou <code>__Secure-minetworth</code>:
       </p>
       <ul>
         <li>
-          <strong>Sessão e verificação em duas etapas</strong> (nomes que começam com <code>minetworth</code> ou{' '}
-          <code>__Secure-minetworth</code>): mantêm você conectado. Com “Manter conectado” marcado, a sessão dura até 14 dias
+          <strong>Sessão e verificação em duas etapas</strong>: mantêm você conectado. Com “Manter conectado” marcado, a sessão dura até 14 dias
           e se renova com o uso; desmarcado, termina quando o navegador fecha. O cookie da verificação em duas etapas existe
           só durante a entrada, por até 10 minutos.
+        </li>
+        <li>
+          <strong>Navegador reconhecido</strong> (<code>navegador</code> no fim do nome): depois que você entra, guarda um
+          número aleatório e uma assinatura, sem o seu nome de usuário ou a sua senha. Com ele, você continua entrando
+          nesse navegador mesmo quando alguém erra muitas senhas no seu nome de usuário ou na mesma rede que você. Dura até
+          um ano e deixa de valer quando a senha da conta muda.
         </li>
         <li>
           <strong>Tema</strong> (<code>tema</code>): lembra se você escolheu o tema claro ou o escuro, por até um ano.
@@ -244,12 +261,21 @@ export default function PoliticaDePrivacidade() {
           códigos ou excluir a conta.
         </li>
         <li>
-          <strong>Contagens de tentativas:</strong> guardam só um código derivado (HMAC) do IP, do nome de usuário, do e-mail de
-          conta antiga ou da conta, nunca o dado em si. Cada contagem vale de um minuto a um dia, e as limpezas automáticas apagam
-          as que passaram de um dia.
+          <strong>Registro do aceite:</strong> enquanto a conta existir; sai com ela.
+        </li>
+        <li>
+          <strong>Contagens de tentativas:</strong> guardam só um código derivado (HMAC) do IP, do nome de usuário, da conta ou
+          do navegador, nunca o dado em si. Cada contagem vale de um minuto a um dia, e as limpezas automáticas apagam as que
+          ficaram um dia sem uso.
         </li>
         <li>
           <strong>Registros técnicos do provedor de hospedagem</strong> (Vercel): pelos prazos do plano contratado.
+        </li>
+        <li>
+          <strong>Registros de acesso:</strong> o Marco Civil da Internet (Lei 12.965/2014, art. 15) obriga a guardá-los por seis
+          meses o provedor que é pessoa jurídica e atua com fins econômicos. O responsável pela MiNetworth é pessoa física e não
+          cobra nem ganha com o serviço, então não mantém esse arquivo; o que existe é o que esta seção lista. Uma ordem judicial
+          pode exigir a guarda de registros de fatos específicos (art. 15, § 1º).
         </li>
         <li>
           <strong>Conta sem acesso:</strong> se você perder a senha e os códigos de recuperação, a conta e os dados continuam no

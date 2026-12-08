@@ -218,11 +218,12 @@ export async function obterPainel(escopo: Escopo, mes: string): Promise<Painel> 
           .filter((m) => m.receitas !== 0 || m.despesas !== 0)
           .map((m) => ({ mes: m.mes, sobra: m.receitas - m.despesas }));
 
+  // Toda fatura com saldo, de qualquer mês: a seção Cartões só diz "Sem fatura a pagar" quando não há nenhuma. Num
+  // cartão que vence no mês seguinte ao do fechamento, a fatura aberta vence daqui a dois meses.
   const faturas: FaturaDoPainel[] = [];
   for (const cartao of contas.filter((c) => c.cartao)) {
-    for (const f of await listarFaturas(escopo, cartao.id, { desde: adicionarMeses(inicio, -2), ate: adicionarMeses(inicio, 1) })) {
-      const relevante = f.saldo > 0 && (f.situacao !== 'aberta' || mesDaData(f.vencimento) <= mesDaData(adicionarMeses(inicio, 1)));
-      if (relevante) faturas.push({ ...f, cartaoId: cartao.id, cartaoNome: cartao.nome });
+    for (const f of await listarFaturas(escopo, cartao.id)) {
+      if (f.saldo > 0) faturas.push({ ...f, cartaoId: cartao.id, cartaoNome: cartao.nome });
     }
   }
 

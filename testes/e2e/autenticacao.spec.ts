@@ -23,18 +23,26 @@ async function recuperar(pagina: Page, usuario: string, codigo: string, opcoes: 
   await pagina.getByRole('button', { name: 'Trocar a senha' }).click();
 }
 
-/** Ativa a verificação em duas etapas pela tela de Configurações e devolve o segredo do app autenticador. */
-async function ativarDoisFatores(pagina: Page): Promise<string> {
+/** Ativa a verificação em duas etapas pela tela de Configurações; devolve o segredo do app e os códigos de reserva. */
+async function ativarDoisFatores(pagina: Page): Promise<{ segredo: string; reservas: string[] }> {
   await pagina.goto('/configuracoes');
   await pagina.getByRole('button', { name: 'Ativar', exact: true }).click();
   const dialogo = pagina.getByRole('dialog', { name: 'Verificação em duas etapas' });
   await dialogo.getByLabel('Sua senha').fill(SENHA);
   await dialogo.getByRole('button', { name: 'Continuar' }).click();
   const segredo = (await dialogo.locator('code').first().textContent())!.trim();
+  const reservas = (await dialogo.locator('details ul code').allTextContents()).map((c) => c.trim());
   await dialogo.getByLabel('Código de 6 números').fill(codigoDoAutenticador(segredo));
   await dialogo.getByRole('button', { name: 'Confirmar e ativar' }).click();
   await expect(pagina.getByRole('button', { name: 'Desativar' })).toBeVisible();
-  return segredo;
+  return { segredo, reservas };
+}
+
+/** Sai pela casca da área logada. */
+async function sair(pagina: Page) {
+  await pagina.goto('/painel');
+  await pagina.getByRole('button', { name: 'Sair' }).click();
+  await expect(pagina).toHaveURL(/\/entrar/);
 }
 
 test('área logada sem sessão leva para a entrada e volta depois', async ({ page }) => {
@@ -45,6 +53,27 @@ test('área logada sem sessão leva para a entrada e volta depois', async ({ pag
 test('cadastro e boas-vindas levam ao painel', async ({ page }) => {
   await cadastrarEEntrar(page, novoNomeDeUsuario('cadastro'));
   await expect(page.getByText(/Livre para gastar até/)).toBeVisible();
+});
+
+test('o cadastro avisa dos termos e da política antes do botão e guarda as versões aceitas, sem caixa de consentimento', async ({ page }) => {
+  await page.goto('/criar-conta');
+  const aviso = page.getByText('Ao criar a conta, você aceita os');
+  await expect(aviso.getByRole('link', { name: /termos de uso/ })).toHaveAttribute('href', '/termos');
+  await expect(aviso.getByRole('link', { name: /política de privacidade/ })).toHaveAttribute('href', '/privacidade');
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+
+  const nome = novoNomeDeUsuario('aceite');
+  await cadastrarEEntrar(page, nome);
+  await page.goto('about:blank');
+  const [conta] = await noBanco(
+    `select versao_dos_termos, versao_da_politica, termos_aceitos_em > now() - interval '10 minutes' as agora from "user" where username = ${textoSql(nome)}`,
+  );
+  // A data de vigência no topo de cada texto é a versão gravada.
+  await page.goto('/termos');
+  await expect(page.locator('time').first()).toHaveAttribute('datetime', conta!.versao_dos_termos);
+  await page.goto('/privacidade');
+  await expect(page.locator('time').first()).toHaveAttribute('datetime', conta!.versao_da_politica);
+  expect(conta!.agora).toBe(true);
 });
 
 test('os códigos de recuperação aparecem uma vez, logo depois do cadastro, e saem num .txt montado no navegador', async ({ page }) => {
@@ -181,7 +210,7 @@ test('código inventado, vindo de vários IPs, não trava a recuperação do don
 test('conta com verificação em duas etapas só troca a senha com o código do app, e o 2FA continua ligado', async ({ page }) => {
   const nome = novoNomeDeUsuario('recuperar-2fa');
   const codigos = await cadastrarEEntrar(page, nome);
-  const segredo = await ativarDoisFatores(page);
+  const { segredo } = await ativarDoisFatores(page);
   await page.context().clearCookies();
 
   // Só com a folha de códigos, nada muda.
@@ -372,19 +401,67 @@ test('verificação em duas etapas: a chave vale 10 minutos, fechar o diálogo n
   await expect(page).toHaveURL(/\/painel/);
 });
 
-test('senhas erradas de outro IP não bloqueiam a entrada do dono da conta', async ({ page, browser }) => {
+test('senhas erradas de outro IP põem o nome em espera, mas o dono entra no navegador de sempre', async ({ page, browser }) => {
   const nome = novoNomeDeUsuario('bloqueio');
-  await cadastrarEEntrar(page, nome);
-  await page.context().clearCookies();
+  const codigos = await cadastrarEEntrar(page, nome);
+  // Sem a sessão, mas com o cookie do navegador reconhecido que o cadastro deixou.
+  await page.context().clearCookies({ name: /session_token$/ });
 
   const atacante = await browser.newContext({ extraHTTPHeaders: { 'x-forwarded-for': ipDeTeste() } });
   const pagina = await atacante.newPage();
-  for (let tentativa = 0; tentativa < 9; tentativa++) {
+  for (let tentativa = 0; tentativa < 6; tentativa++) {
     await entrarCom(pagina, nome, 'senha errada de proposito');
-    await expect(alerta(pagina)).toHaveText(tentativa < 8 ? ENTRADA_RECUSADA : /Muitas tentativas/);
+    await expect(alerta(pagina)).toHaveText(tentativa < 5 ? ENTRADA_RECUSADA : /^Muitas senhas erradas para este nome de usuário/);
   }
+  // A espera vale para qualquer navegador desconhecido, mesmo com a senha certa, e a senha nem é conferida.
+  await entrarCom(pagina, nome);
+  await expect(alerta(pagina)).toHaveText(/^Muitas senhas erradas para este nome de usuário/);
   await atacante.close();
 
+  await entrarCom(page, nome);
+  await expect(page).toHaveURL(/\/painel/);
+
+  // Num navegador novo, o código de recuperação também acaba com a espera.
+  const outroAparelho = await browser.newContext({ extraHTTPHeaders: { 'x-forwarded-for': ipDeTeste() } });
+  const novo = await outroAparelho.newPage();
+  await recuperar(novo, nome, codigos[0]!);
+  await expect(novo).toHaveURL(/\/entrar\?senha=redefinida&restantes=9$/);
+  await entrarCom(novo, nome, NOVA_SENHA);
+  await expect(novo).toHaveURL(/\/painel/);
+  await outroAparelho.close();
+});
+
+test('2FA: código de reserva entra, o navegador reconhecido não pula o segundo fator, e desativar volta a pedir só a senha', async ({ page }) => {
+  const nome = novoNomeDeUsuario('reserva');
+  await cadastrarEEntrar(page, nome);
+  const { reservas } = await ativarDoisFatores(page);
+  expect(reservas.length).toBeGreaterThan(0);
+
+  await sair(page);
+  await entrarCom(page, nome);
+  await expect(page).toHaveURL(/\/entrar\/verificacao/);
+  await page.getByLabel('Código').fill(reservas[0]!);
+  await page.getByRole('button', { name: 'Verificar' }).click();
+  await expect(page).toHaveURL(/\/painel/);
+
+  // O mesmo navegador, já reconhecido, ainda passa pelo segundo fator; o código de reserva usado não vale de novo.
+  await sair(page);
+  await entrarCom(page, nome);
+  await expect(page).toHaveURL(/\/entrar\/verificacao/);
+  await page.getByLabel('Código').fill(reservas[0]!);
+  await page.getByRole('button', { name: 'Verificar' }).click();
+  await expect(alerta(page)).toHaveText('Código incorreto ou expirado.');
+  await page.getByLabel('Código').fill(reservas[1]!);
+  await page.getByRole('button', { name: 'Verificar' }).click();
+  await expect(page).toHaveURL(/\/painel/);
+
+  await page.goto('/configuracoes');
+  await page.getByRole('button', { name: 'Desativar' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Desativar verificação em duas etapas' });
+  await dialogo.getByLabel('Sua senha').fill(SENHA);
+  await dialogo.getByRole('button', { name: 'Desativar' }).click();
+  await expect(page.getByRole('button', { name: 'Ativar', exact: true })).toBeVisible();
+  await sair(page);
   await entrarCom(page, nome);
   await expect(page).toHaveURL(/\/painel/);
 });

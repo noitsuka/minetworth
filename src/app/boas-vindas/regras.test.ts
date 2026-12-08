@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { inicioDaContaFixa, inicioDaRenda, mudaOInicio, nomeDaConta, serieRepetida, zDia } from './regras';
+import { zDia } from '@/servidor/validacao';
+import { inicioDaContaFixa, inicioDaRenda, mudaOInicio, nomeDaConta, serieRepetida } from './regras';
 
 const erroDoDia = (valor: unknown) => zDia.safeParse(valor).error?.issues[0]?.message;
 

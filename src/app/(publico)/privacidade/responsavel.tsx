@@ -16,6 +16,10 @@ export function lerResponsavel(): { pronto: boolean; nome: ReactNode; contato: R
   };
 }
 
+/** "2026-12-08" vira "8 de dezembro de 2026": a data de vigência no topo é a mesma versão gravada no aceite. */
+export const dataPorExtenso = (data: string) =>
+  new Date(`${data}T12:00:00Z`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
 /** Só aparece até quem publica definir RESPONSAVEL_PELOS_DADOS e EMAIL_DE_PRIVACIDADE no ambiente. */
 export function AvisoDePendencia({ titulo }: { titulo: string }) {
   return (

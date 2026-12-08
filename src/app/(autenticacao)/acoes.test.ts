@@ -1,15 +1,16 @@
 import { base32 } from '@better-auth/utils/base32';
 import { createOTP } from '@better-auth/utils/otp';
 import { APIError } from 'better-auth/api';
+import { createHmac } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hojeNoFuso } from '@/dominio/datas';
 import { autenticacao } from '@/servidor/autenticacao';
 import { criarBancoDeTeste } from '@/servidor/banco/banco-de-teste';
-import { account, user } from '@/servidor/banco/esquema';
+import { account, limiteDeTaxa, user } from '@/servidor/banco/esquema';
 import type { Banco } from '@/servidor/banco/transacao';
 import { contarCodigosRestantes } from '@/servidor/codigos-de-recuperacao';
-import { consumirTentativa } from '@/servidor/limite-de-taxa';
+import { consumirTentativa, DIA, HASHES_POR_DIA, HASHES_POR_DIA_SEM_PROVA } from '@/servidor/limite-de-taxa';
 import { gerarHashDeSenha } from '@/servidor/senha';
 import { obterContexto } from '@/servidor/sessao';
 import { criarConta, entrar, escolherNomeDeUsuario, recuperarConta, verificarCodigo } from './acoes';
@@ -21,7 +22,9 @@ const simulado = vi.hoisted(() => {
   vi.stubEnv('BETTER_AUTH_SECRET', 'segredo-dos-testes-de-unidade-0123456789');
   vi.stubEnv('BETTER_AUTH_URL', 'http://localhost:3000');
   vi.stubEnv('VERIFICAR_SENHA_VAZADA', 'nao');
-  return { banco: undefined as unknown, ip: '10.0.0.1', cookie: '' };
+  // `guardados`: os cookies que as ações leem e gravam por cookies(), como o do navegador reconhecido.
+  // `extras`: outros cabeçalhos do pedido, como o x-action-forwarded.
+  return { banco: undefined as unknown, ip: '10.0.0.1', cookie: '', guardados: new Map<string, string>(), extras: {} as Record<string, string> };
 });
 
 vi.mock('@/servidor/banco/cliente', async () => {
@@ -32,7 +35,11 @@ vi.mock('@/servidor/banco/cliente', async () => {
   };
 });
 vi.mock('next/headers', () => ({
-  headers: async () => new Headers({ 'x-forwarded-for': simulado.ip, ...(simulado.cookie ? { cookie: simulado.cookie } : {}) }),
+  headers: async () => new Headers({ 'x-forwarded-for': simulado.ip, ...(simulado.cookie ? { cookie: simulado.cookie } : {}), ...simulado.extras }),
+  cookies: async () => ({
+    get: (nome: string) => (simulado.guardados.has(nome) ? { name: nome, value: simulado.guardados.get(nome)! } : undefined),
+    set: (nome: string, valor: string) => simulado.guardados.set(nome, valor),
+  }),
 }));
 vi.mock('next/navigation', () => ({
   redirect: (url: string) => {
@@ -47,6 +54,13 @@ const novoNome = (prefixo = 'pessoa') => `${prefixo}${Date.now().toString(36)}${
 const SENHA = 'lampada verde no corredor';
 const NOVA = 'janela azul sobre a ponte';
 const MUITAS_TENTATIVAS = 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.';
+const ENTRADA_RECUSADA = 'Nome de usuário ou senha incorretos.';
+const ESPERA_NO_NOME =
+  'Muitas senhas erradas para este nome de usuário. Tente de novo mais tarde ou troque a senha com um código de recuperação.';
+const CONEXAO_NO_LIMITE = 'Muitas senhas erradas a partir desta conexão. Tente de novo mais tarde.';
+const MUITAS_ENTRADAS = 'Muitas entradas com este nome de usuário hoje. Tente de novo amanhã.';
+const ORCAMENTO_ESGOTADO =
+  'A MiNetworth chegou ao limite de verificações de senha de hoje, que existe para o app continuar gratuito. Tente de novo depois da meia-noite, no horário de Brasília.';
 const RECUSADA =
   'Não deu para trocar a senha com esses dados. Confira o nome de usuário, o código de recuperação e, se você ativou a verificação em duas etapas, o código do app autenticador.';
 
@@ -81,6 +95,8 @@ beforeEach(async () => {
   await banco.execute(sql`delete from limite_de_taxa`);
   simulado.ip = `10.0.${n % 250}.${(n * 7) % 250}`;
   simulado.cookie = '';
+  simulado.guardados.clear();
+  simulado.extras = {};
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 afterEach(() => vi.restoreAllMocks());
@@ -106,14 +122,6 @@ describe('entrar', () => {
     expect((await tentarEntrar('ana paula'))?.campos?.usuario).toBe('Use só letras sem acento, números, ponto e sublinhado.');
     expect((await tentarEntrar('ana', ''))?.campos?.senha).toBe('Informe a senha.');
   });
-
-  it('8 tentativas por nome no mesmo IP a cada 15 minutos; de outro IP o dono ainda entra', async () => {
-    const { nome } = await contaComCodigos();
-    for (let i = 0; i < 8; i++) expect((await tentarEntrar(nome, 'senha errada de novo'))?.erro).toBe('Nome de usuário ou senha incorretos.');
-    expect((await tentarEntrar(nome))?.erro).toBe(MUITAS_TENTATIVAS);
-    simulado.ip = '10.200.0.1';
-    expect(await redirecionou(tentarEntrar(nome))).toBe('redirect /painel');
-  }, 30_000);
 
   it('conta com verificação em duas etapas vai para o código, com o destino preservado', async () => {
     const { nome } = await contaComCodigos();
@@ -178,16 +186,19 @@ describe('criar conta', () => {
     expect((await cadastrar(novoNome()))?.erro).toBe('Muitos cadastros seguidos desta conexão. Tente de novo mais tarde.');
   }, 30_000);
 
-  it('teto de 300 contas por dia no app inteiro: avisa com franqueza e não gasta os cadastros da conexão', async () => {
+  it('teto de 100 contas por dia no app inteiro: avisa com franqueza e não gasta os cadastros da conexão', async () => {
     const doDia = `cadastro:app:${hojeNoFuso('America/Sao_Paulo')}`;
-    await consumirTentativa(doDia, 300, 24 * 60 * 60, 300);
+    await consumirTentativa(doDia, 100, 24 * 60 * 60, 99);
+    expect((await cadastrar(novoNome()))?.codigos).toHaveLength(10);
     const nome = novoNome();
     expect((await cadastrar(nome))?.erro).toBe(
       'A MiNetworth chegou ao limite de contas novas de hoje, que existe para o app continuar gratuito. Tente de novo amanhã.',
     );
     expect(await banco.select().from(user).where(eq(user.username, nome))).toHaveLength(0);
-    await consumirTentativa(doDia, 300, 24 * 60 * 60, -300);
-    for (let i = 0; i < 3; i++) expect((await cadastrar(novoNome()))?.codigos).toBeDefined();
+    await consumirTentativa(doDia, 100, 24 * 60 * 60, -100);
+    // A recusada não gastou vaga da conexão: 1 + 2 completam as 3 da hora.
+    for (let i = 0; i < 2; i++) expect((await cadastrar(novoNome()))?.codigos).toBeDefined();
+    expect((await cadastrar(novoNome()))?.erro).toBe('Muitos cadastros seguidos desta conexão. Tente de novo mais tarde.');
   }, 30_000);
 
   it('senha recusada pelo Better Auth (vazada) aparece no campo e não gasta os cadastros da conexão', async () => {
@@ -309,45 +320,260 @@ describe('recuperar a conta', () => {
   });
 });
 
-describe('cota de hashes de senha por IP', () => {
-  const COTA_ESGOTADA = 'Muitas tentativas com senha nesta conexão. Tente de novo daqui a algumas horas.';
-  const gastarCota = (quantos: number) => consumirTentativa(`hash:ip:${simulado.ip}`, 100, 24 * 60 * 60, quantos);
+describe('limites da entrada', () => {
+  /** Chave como o banco a guarda (HMAC com o segredo dos testes), para mexer numa contagem só. */
+  const guardada = (chave: string) => createHmac('sha256', 'segredo-dos-testes-de-unidade-0123456789').update(chave).digest('base64url');
+  const voltarNoTempo = (segundos: number) =>
+    banco.execute(sql`update limite_de_taxa set janela_iniciada_em = janela_iniciada_em - make_interval(secs => ${segundos})`);
+  /** Entra e devolve o cookie do navegador reconhecido que a entrada gravou. */
+  async function entrarEGuardarNavegador(nome: string) {
+    simulado.guardados.clear();
+    expect(await redirecionou(tentarEntrar(nome))).toBe('redirect /painel');
+    const guardados = new Map(simulado.guardados);
+    expect(guardados.size).toBe(1);
+    simulado.guardados.clear();
+    return guardados;
+  }
 
-  it('100 por dia, somando entrada, cadastro e recuperação; de outro IP, tudo volta a funcionar', async () => {
+  it('5 senhas erradas livres por nome, de qualquer IP; depois, espera de 30 s que dobra a cada erro, até para a senha certa', async () => {
+    const { nome } = await contaComCodigos();
+    for (let i = 0; i < 5; i++) {
+      simulado.ip = `10.20.${i}.1`;
+      expect((await tentarEntrar(nome, 'senha errada de novo'))?.erro).toBe(ENTRADA_RECUSADA);
+    }
+    simulado.ip = '10.20.9.9';
+    const espiao = vi.spyOn(autenticacao().api, 'signInUsername');
+    expect((await tentarEntrar(nome))?.erro).toBe(ESPERA_NO_NOME);
+    // Na espera, a senha nem é conferida: não há hash.
+    expect(espiao).not.toHaveBeenCalled();
+    espiao.mockRestore();
+    await voltarNoTempo(31);
+    expect((await tentarEntrar(nome, 'senha errada de novo'))?.erro).toBe(ENTRADA_RECUSADA);
+    // Depois do 6º erro, a espera passa a 60 s.
+    await voltarNoTempo(31);
+    expect((await tentarEntrar(nome))?.erro).toBe(ESPERA_NO_NOME);
+    await voltarNoTempo(30);
+    expect(await redirecionou(tentarEntrar(nome))).toBe('redirect /painel');
+    // A senha certa zerou as falhas: outras 5 livres.
+    simulado.guardados.clear();
+    for (let i = 0; i < 5; i++) expect((await tentarEntrar(nome, 'senha errada de novo'))?.erro).toBe(ENTRADA_RECUSADA);
+  }, 30_000);
+
+  it('nome que não existe passa pela mesma espera, com as mesmas mensagens', async () => {
+    const inexistente = novoNome('ninguem');
+    for (let i = 0; i < 5; i++) expect((await tentarEntrar(inexistente, 'senha errada de novo'))?.erro).toBe(ENTRADA_RECUSADA);
+    expect((await tentarEntrar(inexistente))?.erro).toBe(ESPERA_NO_NOME);
+  });
+
+  it('a espera chega a 1 hora; com 100 erros seguidos, para até a senha certa num navegador reconhecido ou um código de recuperação', async () => {
     const { nome, codigos } = await contaComCodigos();
-    await gastarCota(100);
-    expect((await tentarEntrar(nome))?.erro).toBe(COTA_ESGOTADA);
-    expect((await cadastrar(novoNome()))?.erro).toBe(COTA_ESGOTADA);
-    expect((await recuperar({ usuario: nome, codigo: codigos[0]! }))?.erro).toBe(COTA_ESGOTADA);
-    simulado.ip = '10.250.0.1';
+    const doDono = await entrarEGuardarNavegador(nome);
+    const falhas = guardada(`entrar:falhas:${nome}`);
+    await banco.execute(sql`insert into limite_de_taxa values (${falhas}, 20, now() - interval '59 minutes')`);
+    expect((await tentarEntrar(nome))?.erro).toBe(ESPERA_NO_NOME);
+    await banco.execute(sql`update limite_de_taxa set janela_iniciada_em = now() - interval '61 minutes' where chave = ${falhas}`);
+    expect((await tentarEntrar(nome, 'senha errada de novo'))?.erro).toBe(ENTRADA_RECUSADA);
+
+    await banco.execute(sql`update limite_de_taxa set contagem = 100, janela_iniciada_em = now() - interval '23 hours' where chave = ${falhas}`);
+    expect((await tentarEntrar(nome))?.erro).toBe(ESPERA_NO_NOME);
+    // O dono, no navegador de sempre, entra; e a entrada dele zera a contagem do nome.
+    simulado.guardados = new Map(doDono);
+    expect(await redirecionou(tentarEntrar(nome))).toBe('redirect /painel');
+    simulado.guardados.clear();
+    expect(await banco.execute(sql`select 1 from limite_de_taxa where chave = ${falhas}`)).toMatchObject({ rows: [] });
+
+    // Sem navegador reconhecido: o código de recuperação troca a senha e acaba com a espera.
+    await banco.execute(sql`insert into limite_de_taxa values (${falhas}, 100, now())`);
+    expect((await tentarEntrar(nome))?.erro).toBe(ESPERA_NO_NOME);
+    expect(await redirecionou(recuperar({ usuario: nome, codigo: codigos[0]! }))).toBe('redirect /entrar?senha=redefinida&restantes=9');
+    expect(await redirecionou(tentarEntrar(nome, NOVA))).toBe('redirect /painel');
+  }, 30_000);
+
+  it('o navegador reconhecido entra com o nome em espera; conta só as próprias falhas e vale só para aquele nome', async () => {
+    const { nome } = await contaComCodigos();
+    const outro = (await contaComCodigos()).nome;
+    const doDono = await entrarEGuardarNavegador(nome);
+    for (let i = 0; i < 5; i++) expect((await tentarEntrar(nome, 'senha errada de novo'))?.erro).toBe(ENTRADA_RECUSADA);
+    expect((await tentarEntrar(nome))?.erro).toBe(ESPERA_NO_NOME);
+
+    simulado.guardados = new Map(doDono);
+    expect(await redirecionou(tentarEntrar(nome))).toBe('redirect /painel');
+    // O cookie é de outra conta: para esta, o navegador é desconhecido.
+    simulado.guardados = new Map(doDono);
+    for (let i = 0; i < 5; i++) expect((await tentarEntrar(outro, 'senha errada de novo'))?.erro).toBe(ENTRADA_RECUSADA);
+    expect((await tentarEntrar(outro))?.erro).toBe(ESPERA_NO_NOME);
+    // Cookie adulterado também não vale.
+    const [nomeDoCookie, valor] = [...doDono][0]!;
+    simulado.guardados = new Map([[nomeDoCookie!, `${valor!.split('.')[0]}.assinatura-falsa`]]);
+    expect((await tentarEntrar(outro))?.erro).toBe(ESPERA_NO_NOME);
+    // Erros vindos do próprio navegador reconhecido também esperam, contados à parte.
+    simulado.guardados = new Map(doDono);
+    for (let i = 0; i < 5; i++) expect((await tentarEntrar(nome, 'senha errada de novo'))?.erro).toBe(ENTRADA_RECUSADA);
+    expect((await tentarEntrar(nome))?.erro).toBe(ESPERA_NO_NOME);
+  }, 40_000);
+
+  it('trocar a senha com um código de recuperação invalida o navegador reconhecido de quem entrou com a senha antiga', async () => {
+    const { nome, codigos } = await contaComCodigos();
+    const comSenhaAntiga = await entrarEGuardarNavegador(nome);
+    expect(await redirecionou(recuperar({ usuario: nome, codigo: codigos[0]! }))).toBe('redirect /entrar?senha=redefinida&restantes=9');
+    for (let i = 0; i < 5; i++) expect((await tentarEntrar(nome, 'senha errada de novo'))?.erro).toBe(ENTRADA_RECUSADA);
+    // O cookie antigo não pula mais a espera do nome, nem com a senha nova.
+    simulado.guardados = new Map(comSenhaAntiga);
+    expect((await tentarEntrar(nome, NOVA))?.erro).toBe(ESPERA_NO_NOME);
+  }, 30_000);
+
+  it('CGNAT: muita gente atrás do mesmo IP entra; um atacante no IP só esgota as falhas, e quem já entrou no navegador continua entrando', async () => {
+    simulado.ip = '10.77.0.1';
+    const contas: { nome: string; navegador: Map<string, string> }[] = [];
+    // 25 entradas certas seguidas passam das 20 falhas por conexão a cada 15 minutos: as certas não contam.
+    for (let i = 0; i < 25; i++) {
+      const { nome } = await contaComCodigos();
+      contas.push({ nome, navegador: await entrarEGuardarNavegador(nome) });
+    }
+    for (let i = 0; i < 20; i++) expect((await tentarEntrar(novoNome('robo'), 'senha errada de novo'))?.erro).toBe(ENTRADA_RECUSADA);
+    expect((await tentarEntrar(contas[0]!.nome))?.erro).toBe(CONEXAO_NO_LIMITE);
+    for (const { nome, navegador } of contas.slice(0, 5)) {
+      simulado.guardados = new Map(navegador);
+      expect(await redirecionou(tentarEntrar(nome))).toBe('redirect /painel');
+    }
+    // De outra conexão, todo mundo entra.
+    simulado.guardados.clear();
+    simulado.ip = '10.78.0.1';
+    expect(await redirecionou(tentarEntrar(contas[0]!.nome))).toBe('redirect /painel');
+  }, 90_000);
+
+  it.each([
+    ['entrar:ip', 20, 15 * 60],
+    ['entrar:ip-hora', 40, 60 * 60],
+    ['entrar:ip-dia', 80, 24 * 60 * 60],
+  ] as const)('falhas por conexão: %s aceita %i; a recusada não conta e não confere a senha', async (prefixo, maximo, janela) => {
+    const { nome } = await contaComCodigos();
+    await consumirTentativa(`${prefixo}:${simulado.ip}`, maximo, janela, maximo - 1);
+    expect((await tentarEntrar(novoNome('robo'), 'senha errada de novo'))?.erro).toBe(ENTRADA_RECUSADA);
+    const espiao = vi.spyOn(autenticacao().api, 'signInUsername');
+    expect((await tentarEntrar(nome))?.erro).toBe(CONEXAO_NO_LIMITE);
+    expect((await tentarEntrar(nome))?.erro).toBe(CONEXAO_NO_LIMITE);
+    expect(espiao).not.toHaveBeenCalled();
+    espiao.mockRestore();
+    // A falha a mais de antes devolvida libera exatamente uma vaga.
+    await consumirTentativa(`${prefixo}:${simulado.ip}`, maximo, janela, -1);
     expect(await redirecionou(tentarEntrar(nome))).toBe('redirect /painel');
   });
 
-  it('o cadastro barrado pela cota não gasta os 3 cadastros da conexão', async () => {
-    await gastarCota(100);
-    expect((await cadastrar(novoNome()))?.erro).toBe(COTA_ESGOTADA);
-    await gastarCota(-100);
+  it('navegador reconhecido: 20 senhas erradas por nome por dia, somando os cookies; a 21ª para antes do hash, sem gastar o orçamento', async () => {
+    const { nome } = await contaComCodigos();
+    const navegadores = [];
+    for (let i = 0; i < 5; i++) navegadores.push(await entrarEGuardarNavegador(nome));
+    // Cada cookie tem 5 erros livres antes da própria espera: 4 cookies dão os 20 erros do dia, todos conferidos.
+    for (const navegador of navegadores.slice(0, 4)) {
+      simulado.guardados = new Map(navegador);
+      for (let i = 0; i < 5; i++) expect((await tentarEntrar(nome, 'senha errada de novo'))?.erro).toBe(ENTRADA_RECUSADA);
+    }
+    const orcamento = guardada(`hash:dia:${hojeNoFuso('America/Sao_Paulo')}`);
+    const gastos = async () => (await banco.select({ contagem: limiteDeTaxa.contagem }).from(limiteDeTaxa).where(eq(limiteDeTaxa.chave, orcamento)))[0]?.contagem;
+    const antes = await gastos();
+    const espiao = vi.spyOn(autenticacao().api, 'signInUsername');
+    simulado.guardados = new Map(navegadores[4]);
+    expect((await tentarEntrar(nome, 'senha errada de novo'))?.erro).toBe(ESPERA_NO_NOME);
+    // Com o teto do dia cheio, nem a senha certa é conferida por esse caminho.
+    expect((await tentarEntrar(nome))?.erro).toBe(ESPERA_NO_NOME);
+    expect(espiao).not.toHaveBeenCalled();
+    expect(await gastos()).toBe(antes);
+    // Sem o cookie, o caminho comum continua valendo para o dono.
+    espiao.mockRestore();
+    simulado.guardados.clear();
+    expect(await redirecionou(tentarEntrar(nome))).toBe('redirect /painel');
+  }, 60_000);
+
+  it('ação reenviada (x-action-forwarded) é recusada antes de qualquer contagem e de qualquer hash', async () => {
+    const { nome, codigos } = await contaComCodigos();
+    simulado.extras = { 'x-action-forwarded': '1' };
+    const espiao = vi.spyOn(autenticacao().api, 'signInUsername');
+    await expect(tentarEntrar(nome, 'senha errada de novo')).rejects.toThrow('Ação reenviada recusada.');
+    await expect(cadastrar(novoNome())).rejects.toThrow('Ação reenviada recusada.');
+    await expect(recuperar({ usuario: nome, codigo: codigos[0]! })).rejects.toThrow('Ação reenviada recusada.');
+    await expect(verificarCodigo(null, formulario({ codigo: '123456' }))).rejects.toThrow('Ação reenviada recusada.');
+    expect(espiao).not.toHaveBeenCalled();
+    expect(await banco.select().from(limiteDeTaxa)).toHaveLength(0);
+  });
+
+  it('10 entradas certas por nome por dia; senha errada não gasta essa vaga', async () => {
+    const { nome } = await contaComCodigos();
+    await consumirTentativa(`entrar:sucessos:${nome}`, 10, DIA, 9);
+    expect((await tentarEntrar(nome, 'senha errada de novo'))?.erro).toBe(ENTRADA_RECUSADA);
+    expect(await redirecionou(tentarEntrar(nome))).toBe('redirect /painel');
+    simulado.guardados.clear();
+    expect((await tentarEntrar(nome))?.erro).toBe(MUITAS_ENTRADAS);
+  });
+});
+
+describe('orçamento de hashes do app', () => {
+  const doDia = () => `hash:dia:${hojeNoFuso('America/Sao_Paulo')}`;
+  const gastar = (quantos: number) => consumirTentativa(doDia(), HASHES_POR_DIA, DIA, quantos);
+
+  it('a conta de docs/SEGURANCA.md: 351 hashes por dia, 234 deles abertos a quem ainda não provou nada além do nome', () => {
+    expect(HASHES_POR_DIA).toBe(351);
+    expect(HASHES_POR_DIA_SEM_PROVA).toBe(234);
+  });
+
+  it('com a parte aberta gasta, entrada de navegador desconhecido e cadastro param; navegador reconhecido e recuperação continuam até o total', async () => {
+    const { nome, codigos } = await contaComCodigos();
+    simulado.guardados.clear();
+    expect(await redirecionou(tentarEntrar(nome))).toBe('redirect /painel');
+    const doDono = new Map(simulado.guardados);
+    await banco.execute(sql`delete from limite_de_taxa`);
+    await gastar(HASHES_POR_DIA_SEM_PROVA);
+
+    simulado.guardados.clear();
+    expect((await tentarEntrar(nome))?.erro).toBe(ORCAMENTO_ESGOTADO);
+    expect((await cadastrar(novoNome()))?.erro).toBe(ORCAMENTO_ESGOTADO);
+    simulado.guardados = new Map(doDono);
+    expect(await redirecionou(tentarEntrar(nome))).toBe('redirect /painel');
+    expect(await redirecionou(recuperar({ usuario: nome, codigo: codigos[0]! }))).toBe('redirect /entrar?senha=redefinida&restantes=9');
+
+    await gastar(HASHES_POR_DIA - HASHES_POR_DIA_SEM_PROVA - 2);
+    simulado.guardados = new Map(doDono);
+    expect((await tentarEntrar(nome, NOVA))?.erro).toBe(ORCAMENTO_ESGOTADO);
+    expect((await recuperar({ usuario: nome, codigo: codigos[1]! }))?.erro).toBe(ORCAMENTO_ESGOTADO);
+  });
+
+  it('o cadastro barrado pelo orçamento não gasta os 3 cadastros da conexão', async () => {
+    await gastar(HASHES_POR_DIA_SEM_PROVA);
+    expect((await cadastrar(novoNome()))?.erro).toBe(ORCAMENTO_ESGOTADO);
+    await gastar(-HASHES_POR_DIA_SEM_PROVA);
     for (let i = 0; i < 3; i++) expect((await cadastrar(novoNome()))?.codigos).toHaveLength(10);
   }, 30_000);
 
   it('recusa sem hash devolve a vaga: código errado na recuperação e nome já usado no cadastro', async () => {
     const { nome } = await contaComCodigos();
-    await gastarCota(99);
+    await gastar(HASHES_POR_DIA_SEM_PROVA - 1);
     expect((await recuperar({ usuario: nome, codigo: 'ZZZZ-ZZZZ-ZZZZ-ZZZZ' }))?.erro).toBe(RECUSADA);
     expect((await cadastrar(nome))?.campos?.usuario).toBe('Esse nome de usuário já está em uso. Escolha outro.');
-    // A centésima vaga continua livre.
+    // A última vaga aberta continua livre.
     expect(await redirecionou(tentarEntrar(nome))).toBe('redirect /painel');
-    expect((await tentarEntrar(nome))?.erro).toBe(COTA_ESGOTADA);
+    simulado.guardados.clear();
+    expect((await tentarEntrar(nome))?.erro).toBe(ORCAMENTO_ESGOTADO);
   });
+
+  it('dois cadastros simultâneos com o mesmo nome: quem perde vê o nome em uso, e os dois hashes ficam no orçamento', async () => {
+    const nome = novoNome('dupla');
+    const resultados = await Promise.all([cadastrar(nome), cadastrar(nome.toUpperCase())]);
+    expect(resultados.filter((r) => r?.codigos)).toHaveLength(1);
+    expect(resultados.filter((r) => r?.campos?.usuario === 'Esse nome de usuário já está em uso. Escolha outro.')).toHaveLength(1);
+    // 2 hashes + 232 = 234: a próxima entrada sem navegador reconhecido já passa da parte aberta.
+    await gastar(HASHES_POR_DIA_SEM_PROVA - 2);
+    simulado.guardados.clear();
+    expect((await tentarEntrar(nome))?.erro).toBe(ORCAMENTO_ESGOTADO);
+  }, 20_000);
 
   it('dois pedidos simultâneos com o mesmo código: quem perde a corrida já fez o hash e não devolve a vaga', async () => {
     const { nome, codigos } = await contaComCodigos();
     const resultados = await Promise.all([0, 1].map(() => recuperar({ usuario: nome, codigo: codigos[0]! }).catch((e: Error) => e.message)));
     expect(resultados).toContain('redirect /entrar?senha=redefinida&restantes=9');
     expect(resultados).toContainEqual({ erro: RECUSADA, usuario: nome });
-    // 2 hashes + 98 = 100: a próxima entrada já passa do teto.
-    await gastarCota(98);
-    expect((await tentarEntrar(nome, NOVA))?.erro).toBe(COTA_ESGOTADA);
+    // 2 hashes + 232 = 234: a próxima entrada sem navegador reconhecido já passa da parte aberta.
+    await gastar(HASHES_POR_DIA_SEM_PROVA - 2);
+    expect((await tentarEntrar(nome, NOVA))?.erro).toBe(ORCAMENTO_ESGOTADO);
   }, 20_000);
 });
 
@@ -393,6 +619,35 @@ describe('código da verificação em duas etapas', () => {
   it('código errado não aparece em inglês', async () => {
     simulado.cookie = await desafioDeDoisFatores();
     expect((await verificar('123456'))?.erro).toBe('Código incorreto ou expirado.');
+  });
+
+  it('o navegador só é reconhecido depois do código certo, não com a senha sozinha', async () => {
+    const { nome } = await contaComCodigos();
+    const segredo = await ativarDoisFatores(nome);
+    expect(await redirecionou(tentarEntrar(nome))).toBe('redirect /entrar/verificacao?para=%2Fpainel');
+    expect(simulado.guardados.size).toBe(0);
+    const { headers } = await autenticacao().api.signInUsername({ body: { username: nome, password: SENHA }, returnHeaders: true });
+    simulado.cookie = cookieDaSessao(headers);
+    expect(await redirecionou(verificar(await createOTP(segredo).totp()))).toBe('redirect /painel');
+    expect(simulado.guardados.size).toBe(1);
+  });
+
+  it('30 códigos por IP a cada 15 minutos', async () => {
+    for (let i = 0; i < 30; i++) expect((await verificar('123456'))?.erro).toBe('Esta verificação não vale mais. Entre de novo com a senha.');
+    expect((await verificar('123456'))?.erro).toBe(MUITAS_TENTATIVAS);
+  });
+
+  it('o código certo devolve a vaga do IP: atrás de um IP compartilhado, só os erros somam', async () => {
+    await consumirTentativa(`2fa:ip:${simulado.ip}`, 30, 15 * 60, 29);
+    const { nome } = await contaComCodigos();
+    const segredo = await ativarDoisFatores(nome);
+    const { headers } = await autenticacao().api.signInUsername({ body: { username: nome, password: SENHA }, returnHeaders: true });
+    simulado.cookie = cookieDaSessao(headers);
+    expect(await redirecionou(verificar(await createOTP(segredo).totp()))).toBe('redirect /painel');
+    // A 30ª vaga continua livre para um erro; a 31ª tentativa para.
+    simulado.cookie = '';
+    expect((await verificar('123456'))?.erro).toBe('Esta verificação não vale mais. Entre de novo com a senha.');
+    expect((await verificar('123456'))?.erro).toBe(MUITAS_TENTATIVAS);
   });
 
   it('sem desafio ou depois de 5 códigos errados, manda entrar de novo, porque outro código não adiantaria', async () => {

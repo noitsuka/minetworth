@@ -6,7 +6,8 @@ import type { Banco } from '../banco/transacao';
 import { categoriaPeloNome } from './categorias';
 import { criarConta } from './contas';
 import { garantirDadosIniciais } from './novo-usuario';
-import { criarRecorrencia, type DadosDaRecorrencia, editarRecorrencia, listarRecorrencias } from './recorrencias';
+import { LISTA_DE_FREQUENCIAS } from '@/dominio/recorrencia';
+import { criarRecorrencia, type DadosDaRecorrencia, editarRecorrencia, listarRecorrencias, ocorrenciasNoHorizonte } from './recorrencias';
 
 let banco: Banco;
 let encerrar: () => Promise<void>;
@@ -114,5 +115,34 @@ describe('próximas datas', () => {
     expect(proximas(aluguel)).toMatchObject({ proximaData: '2026-12-08', proximasDatas: ['2026-12-08', '2027-02-10', '2027-03-10'] });
     expect(proximas(ipva)).toMatchObject({ proximaData: '2028-01-20', proximasDatas: ['2028-01-20', '2029-01-20', '2030-01-20'] });
     expect(proximas(seguro)).toMatchObject({ proximaData: '2027-03-15', proximasDatas: ['2027-03-15', '2028-03-20', '2029-03-20'] });
+  });
+});
+
+describe('teto de linhas de uma série nova', () => {
+  // Pior caso: começa no dia 1º e é criada no dia 31, com um fevereiro de 29 dias até o horizonte (396 dias).
+  it.each(LISTA_DE_FREQUENCIAS)('%s: ocorrenciasNoHorizonte é o que criarRecorrencia grava no pior caso', async (frequencia) => {
+    const usuarioId = await criarUsuarioDeTeste(banco, `teto-${frequencia}`);
+    const como = comoUsuario(banco, usuarioId);
+    const hoje = '2027-12-31';
+    await como(hoje, (e) => garantirDadosIniciais(e.tx, usuarioId));
+    const contaId = await como(hoje, (e) => criarConta(e, { nome: 'Corrente', tipo: 'corrente', cor: 'azul', saldoInicial: 0 }));
+    const categoriaId = (await como(hoje, (e) => categoriaPeloNome(e, 'Lazer', 'despesa')))!;
+    const serieId = await como(hoje, (e) =>
+      criarRecorrencia(e, {
+        tipo: 'despesa',
+        descricao: 'Teto',
+        valor: 1000,
+        contaId,
+        categoriaId,
+        formaDePagamento: 'boleto',
+        frequencia,
+        inicio: '2027-12-01',
+        fim: null,
+        observacoes: null,
+        primeiraJaEfetivada: false,
+      }),
+    );
+    const linhas = await como(hoje, (e) => e.tx.select({ id: lancamento.id }).from(lancamento).where(eq(lancamento.recorrenciaId, serieId)));
+    expect(linhas).toHaveLength(ocorrenciasNoHorizonte(frequencia));
   });
 });

@@ -17,6 +17,7 @@ import {
   registrarLancamento,
   registrarTransferencia,
 } from '@/servidor/casos-de-uso/lancamentos';
+import { ocorrenciasNoHorizonte } from '@/servidor/casos-de-uso/recorrencias';
 import { ErroDeNegocio } from '@/servidor/erros';
 import { limitarEscritas } from '@/servidor/limite-de-taxa';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
@@ -66,9 +67,10 @@ export async function registrar(_: EstadoDoFormulario, dados: FormData): Promise
   const campos = lerFormulario(dados);
   let para: string;
   try {
-    await limitarEscritas((await obterContexto()).usuarioId);
+    const { usuarioId } = await obterContexto();
     if (campos.tipo === 'transferencia') {
       const t = zTransferencia.parse(campos);
+      await limitarEscritas(usuarioId, 1, 2);
       await noEscopoDoUsuario(async (escopo) => {
         const alvo = await obterConta(escopo, t.destinoId);
         if (alvo.cartao) {
@@ -83,6 +85,8 @@ export async function registrar(_: EstadoDoFormulario, dados: FormData): Promise
       para = destino(campos.voltar, `/lancamentos?mes=${mesDaData(t.data)}`, 'transferencia-registrada');
     } else {
       const l = zReceitaOuDespesa.parse(campos);
+      // Parcelas e conta fixa gravam várias linhas de uma vez, e o teto do dia conta cada uma (o +1 é o lançamento de mês passado).
+      await limitarEscritas(usuarioId, 1, l.repetir ? ocorrenciasNoHorizonte(l.repetir) + 1 : l.parcelas);
       await noEscopoDoUsuario(async (escopo) => {
         if (l.repetir) {
           if (l.parcelas > 1) throw new ErroDeNegocio('Escolha entre parcelar e repetir.');

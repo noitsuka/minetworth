@@ -1,13 +1,6 @@
-import { z } from 'zod';
 import { ROTULOS_DOS_TIPOS, type TipoDeConta } from '@/dominio/contas';
 import { adicionarMeses, diasNoMes, montarData, separarData } from '@/dominio/datas';
 import { diaDaSerie, type RegraDeRecorrencia } from '@/dominio/recorrencia';
-
-/** O dia vem vazio na tela: vazio pede o dia, e não "use um dia de 1 a 31". */
-export const zDia = z.preprocess(
-  (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
-  z.coerce.number('Informe o dia.').int('Use um dia de 1 a 31.').min(1, 'Use um dia de 1 a 31.').max(31, 'Use um dia de 1 a 31.'),
-);
 
 /** Nas boas-vindas e em Nova conta o nome é opcional: sem nome digitado, a conta leva o nome do tipo. */
 export function nomeDaConta(nome: string | null, tipo: TipoDeConta): string {

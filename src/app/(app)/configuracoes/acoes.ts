@@ -15,7 +15,17 @@ import {
   rotularUriDoAutenticador,
 } from '@/servidor/autenticacao';
 import { atualizarPreferencias } from '@/servidor/casos-de-uso/preferencias';
-import { COTA_DE_HASHES_ESGOTADA, consumirTentativa, cotaDeHashes, ipDaRequisicao, limitarEscritas } from '@/servidor/limite-de-taxa';
+import {
+  consumir,
+  consumirTentativa,
+  DIA,
+  ipDaRequisicao,
+  type Limite,
+  limitarEscritas,
+  ORCAMENTO_ESGOTADO,
+  orcamentoDeHashes,
+  reconhecerNavegador,
+} from '@/servidor/limite-de-taxa';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { tokenDaSessao } from '@/servidor/sessoes-abertas';
 import { errosPorCampo, lerFormulario, zCodigoDoAutenticador, zTexto } from '@/servidor/validacao';
@@ -25,6 +35,7 @@ import { registrarFalha } from '@/servidor/registro';
 
 const zSenhaNova = z.string().min(10, 'Use pelo menos 10 caracteres.').max(128, 'Use no máximo 128 caracteres.');
 const MUITAS_TENTATIVAS = 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.';
+const MUITAS_CONFIRMACOES = 'Muitas confirmações de senha hoje. Tente de novo amanhã.';
 
 function mensagemDaAutenticacao(erro: unknown): string | null {
   if (!(erro instanceof APIError)) return null;
@@ -37,8 +48,9 @@ function mensagemDaAutenticacao(erro: unknown): string | null {
 }
 
 /**
- * Senha conferida contra força bruta, por usuário e por IP, e a cota de hashes do IP, que soma todas as
- * telas: `hashes` é quantos scrypt a ação faz. Devolve a mensagem da recusa, ou null.
+ * Senha conferida contra força bruta: 5 por usuário e 20 por IP a cada 15 minutos, por ação. E, somando as
+ * ações, os hashes do dia: 20 por usuário, 40 por IP e o orçamento reservado do app (sessão aberta é prova).
+ * `hashes` é quantos scrypt a ação faz. Devolve a mensagem da recusa, ou null.
  */
 async function limitarSenha(chave: string, hashes: number): Promise<string | null> {
   const { usuarioId } = await obterContexto();
@@ -46,7 +58,14 @@ async function limitarSenha(chave: string, hashes: number): Promise<string | nul
   if (!(await consumirTentativa(`${chave}:usuario:${usuarioId}`, 5, 15 * 60)) || !(await consumirTentativa(`${chave}:ip:${ip}`, 20, 15 * 60))) {
     return MUITAS_TENTATIVAS;
   }
-  return hashes === 0 || (await consumirTentativa(...cotaDeHashes(ip), hashes)) ? null : COTA_DE_HASHES_ESGOTADA;
+  if (hashes === 0) return null;
+  const doDia: Limite[] = [[`senha:usuario-dia:${usuarioId}`, 20, DIA], [`senha:ip-dia:${ip}`, 40, DIA], orcamentoDeHashes(true)];
+  for (const [i, limite] of doDia.entries()) {
+    if (await consumir(limite, hashes)) continue;
+    for (const consumido of doDia.slice(0, i + 1)) await consumir(consumido, -hashes);
+    return limite === doDia[2] ? ORCAMENTO_ESGOTADO : MUITAS_CONFIRMACOES;
+  }
+  return null;
 }
 
 export async function salvarPerfil(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
@@ -86,6 +105,8 @@ export async function trocarSenha(_: EstadoDoFormulario, dados: FormData): Promi
   // O Better Auth calcula o hash da senha nova antes de conferir a atual: são dois.
   const recusa = await limitarSenha('trocar-senha', 2);
   if (recusa) return { ok: false, erro: recusa };
+  // Antes da troca: com revokeOtherSessions, o Better Auth troca também a sessão desta requisição.
+  const { nomeDeUsuario } = await obterContexto();
   try {
     await autenticacao().api.changePassword({
       body: { currentPassword: resultado.data.atual, newPassword: resultado.data.nova, revokeOtherSessions: true },
@@ -96,6 +117,8 @@ export async function trocarSenha(_: EstadoDoFormulario, dados: FormData): Promi
     if (!mensagem) registrarFalha('configuracoes', erro);
     return { ok: false, erro: mensagem ?? 'Não foi possível trocar a senha agora.' };
   }
+  // O cookie do navegador reconhecido leva o hash da senha: os de outros navegadores deixam de valer, e este ganha um novo.
+  await reconhecerNavegador(nomeDeUsuario);
   revalidatePath('/configuracoes');
   return { ok: true, mensagem: 'Senha alterada. As outras sessões foram encerradas.' };
 }

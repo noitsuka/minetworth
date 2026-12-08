@@ -4,8 +4,8 @@ import { categoriaPeloNome } from '@/servidor/casos-de-uso/categorias';
 import { criarRecorrencia, listarRecorrencias } from '@/servidor/casos-de-uso/recorrencias';
 import { ErroDeNegocio } from '@/servidor/erros';
 import { noEscopoDoUsuario } from '@/servidor/sessao';
-import { zId, zValor } from '@/servidor/validacao';
-import { inicioDaContaFixa, serieRepetida, zDia } from './regras';
+import { zDia, zId, zValor } from '@/servidor/validacao';
+import { inicioDaContaFixa, serieRepetida } from './regras';
 import type { ContaSugerida } from './sugestoes';
 
 /**

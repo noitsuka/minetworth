@@ -5,16 +5,17 @@ import { z } from 'zod';
 import { categoriaPeloNome } from '@/servidor/casos-de-uso/categorias';
 import { criarCartao, criarConta } from '@/servidor/casos-de-uso/contas';
 import { concluirBoasVindas } from '@/servidor/casos-de-uso/preferencias';
-import { criarRecorrencia, editarRecorrencia, listarRecorrencias } from '@/servidor/casos-de-uso/recorrencias';
+import { criarRecorrencia, editarRecorrencia, listarRecorrencias, ocorrenciasNoHorizonte } from '@/servidor/casos-de-uso/recorrencias';
 import { limitarEscritas } from '@/servidor/limite-de-taxa';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
-import { lerFormulario, zId, zMarcado, zTexto, zTextoOpcional, zValor, zValorComSinal } from '@/servidor/validacao';
+import { lerFormulario, zDia, zId, zMarcado, zTexto, zTextoOpcional, zValor, zValorComSinal } from '@/servidor/validacao';
 import { type EstadoDoFormulario, falha } from '../(app)/resultado';
 import { salvarGrade } from './grade';
-import { inicioDaRenda, mudaOInicio, nomeDaConta, serieRepetida, zDia } from './regras';
+import { inicioDaRenda, mudaOInicio, nomeDaConta, serieRepetida } from './regras';
 import { CONTAS_SUGERIDAS } from './sugestoes';
 
-const limitar = async () => limitarEscritas((await obterContexto()).usuarioId);
+/** `linhas`: quantos lançamentos o passo pode gravar de uma vez (os vencimentos das contas fixas novas). */
+const limitar = async (linhas = 1) => limitarEscritas((await obterContexto()).usuarioId, 1, linhas);
 
 export async function salvarContaPrincipal(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
   const campos = lerFormulario(dados);
@@ -38,7 +39,7 @@ export async function salvarContaPrincipal(_: EstadoDoFormulario, dados: FormDat
 export async function salvarRenda(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
   const campos = lerFormulario(dados);
   try {
-    await limitar();
+    await limitar(ocorrenciasNoHorizonte('mensal'));
     const entrada = z
       .object({ descricao: zTexto(120), valor: zValor, dia: zDia, contaId: zId, jaRecebi: zMarcado })
       .parse(campos);
@@ -86,7 +87,7 @@ export async function salvarRenda(_: EstadoDoFormulario, dados: FormData): Promi
 export async function salvarContasFixas(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
   const campos = lerFormulario(dados);
   try {
-    await limitar();
+    await limitar(CONTAS_SUGERIDAS.length * ocorrenciasNoHorizonte('mensal'));
     await salvarGrade(campos, CONTAS_SUGERIDAS);
   } catch (erro) {
     return falha(erro, campos);

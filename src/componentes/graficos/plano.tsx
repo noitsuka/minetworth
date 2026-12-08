@@ -13,8 +13,8 @@ export function semValores(pontos: PontoDaLeitura[]): PontoDaLeitura[] {
   return pontos.map((p) => ({ ...p, series: p.series.map(soSinal), detalhes: p.detalhes?.map(soSinal) }));
 }
 
-/** parcial: o mês que não terminou, claro e com contorno, como as barras dele. */
-export type Amostra = 'linha' | 'tracejado' | 'bloco' | 'parcial';
+/** parcial: o mês que não terminou, claro e com contorno, como as barras dele; ponto: o círculo do dia mais apertado. */
+export type Amostra = 'linha' | 'tracejado' | 'bloco' | 'parcial' | 'ponto';
 
 /**
  * Coluna dos valores à esquerda do plano, nas colunas. O rótulo mais longo fica invisível e no fluxo,
@@ -79,6 +79,8 @@ export interface ItemDaLegenda {
   cor: string;
   /** Valor que resume a série, como o saldo final de cada linha do simulador. */
   valor?: string;
+  /** Em que faixas de LARGURAS_DO_PLANO o item aparece, como as notas; sem isso, em todas. */
+  faixas?: boolean[];
 }
 
 /** Legenda no formato da marca (traço para linha, bloco para coluna), desenhada com borda para sobreviver às cores forçadas. */
@@ -87,7 +89,11 @@ export function Legenda({ itens }: { itens: ItemDaLegenda[] }) {
   return (
     <ul className={estilos.legenda} aria-label="Legenda do gráfico">
       {itens.map((item, i) => (
-        <li key={`${i}-${item.nome}`}>
+        <li
+          key={`${i}-${item.nome}`}
+          data-por-faixa={item.faixas ? true : undefined}
+          style={item.faixas && (Object.fromEntries(item.faixas.map((v, f) => [`--e${f}`, v ? 'flex' : 'none'])) as CSSProperties)}
+        >
           <Chave amostra={item.amostra} cor={item.cor} serie={i} />
           {item.nome}
           {item.valor && <strong className={estilos.valorDaLegenda}>{item.valor}</strong>}

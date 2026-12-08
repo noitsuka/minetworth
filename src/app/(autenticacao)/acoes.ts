@@ -7,7 +7,18 @@ import { z } from 'zod';
 import { hojeNoFuso } from '@/dominio/datas';
 import { autenticacao } from '@/servidor/autenticacao';
 import { normalizarCodigo } from '@/servidor/codigos-de-recuperacao';
-import { COTA_DE_HASHES_ESGOTADA, consumirTentativa, cotaDeHashes, ipDaRequisicao } from '@/servidor/limite-de-taxa';
+import {
+  consumir,
+  consumirComEspera,
+  devolver,
+  ipDaRequisicao,
+  type Limite,
+  navegadorReconhecido,
+  ORCAMENTO_ESGOTADO,
+  orcamentoDeHashes,
+  reconhecerNavegador,
+  zerarTentativas,
+} from '@/servidor/limite-de-taxa';
 import { erroDeFormato, normalizarNomeDeUsuario, validarNomeDeUsuario } from '@/servidor/nome-de-usuario';
 import { registrarFalha } from '@/servidor/registro';
 import { obterSessao } from '@/servidor/sessao';
@@ -62,26 +73,26 @@ const SENHA_VAZADA = 'Essa senha já apareceu em vazamentos de dados públicos. 
 const RECUPERACAO_RECUSADA =
   'Não deu para trocar a senha com esses dados. Confira o nome de usuário, o código de recuperação e, se você ativou a verificação em duas etapas, o código do app autenticador.';
 
+const SENHAS_ERRADAS_NO_NOME =
+  'Muitas senhas erradas para este nome de usuário. Tente de novo mais tarde ou troque a senha com um código de recuperação.';
+const SENHAS_ERRADAS_NA_CONEXAO = 'Muitas senhas erradas a partir desta conexão. Tente de novo mais tarde.';
+const MUITAS_ENTRADAS = 'Muitas entradas com este nome de usuário hoje. Tente de novo amanhã.';
+
 const MINUTO = 60;
 const HORA = 60 * MINUTO;
 const DIA = 24 * HORA;
 
-/** Limite em janela fixa, contado no Postgres (limite-de-taxa.ts): chave, máximo e janela em segundos. */
-type Limite = readonly [chave: string, maximo: number, janela: number];
-const consumir = (limite: Limite) => consumirTentativa(...limite);
-const devolver = (...limites: Limite[]) => Promise.all(limites.map(([chave, maximo, janela]) => consumirTentativa(chave, maximo, janela, -1)));
-
 /**
- * Teto por identificador no mesmo IP, e um teto por identificador bem mais alto contra ataque vindo
- * de muitos IPs. Sem o IP na chave, qualquer pessoa trancaria a entrada de outra só sabendo o nome.
+ * Entrada sem navegador reconhecido: falhas por conexão em três janelas, e a senha certa devolve a vaga.
+ * Muita gente atrás do mesmo IP (CGNAT, empresa) entra à vontade; só os erros enchem estas contagens.
  */
-async function dentroDoLimiteDaEntrada(identificador: string, ip: string) {
-  return (
-    (await consumir([`entrar:ip:${ip}`, 30, 15 * MINUTO])) &&
-    (await consumir([`entrar:id:${identificador}:ip:${ip}`, 8, 15 * MINUTO])) &&
-    (await consumir([`entrar:id:${identificador}`, 50, 15 * MINUTO]))
-  );
-}
+const falhasPorConexao = (ip: string): Limite[] => [
+  [`entrar:ip:${ip}`, 20, 15 * MINUTO],
+  [`entrar:ip-hora:${ip}`, 40, HORA],
+  [`entrar:ip-dia:${ip}`, 80, DIA],
+];
+/** Falhas seguidas do nome, de qualquer IP, com espera crescente (consumirComEspera). */
+const falhasDoNome = (usuario: string) => `entrar:falhas:${usuario}`;
 
 /** Só caminhos internos: um "para=https://site-falso" não pode virar redirecionamento. */
 function destinoSeguro(para: unknown): string {
@@ -111,10 +122,32 @@ export async function entrar(_: EstadoDaAutenticacao, dados: FormData): Promise<
   if (!resultado.success) return { campos: errosPorCampo(resultado.error), ...preenchido };
   const { usuario, senha } = resultado.data;
 
+  // Toda entrada faz um hash, mesmo com nome inexistente. Tudo é contado antes dele e devolvido se a
+  // tentativa parar aqui. Navegador reconhecido: 20 falhas por nome por dia, a espera do próprio cookie e o
+  // orçamento reservado. Os outros: as falhas da conexão, a espera crescente do nome e a parte aberta do
+  // orçamento. Todos: 10 entradas certas por nome por dia. Com isso, uma conta própria gasta no máximo
+  // 30 hashes por dia pelo navegador reconhecido, entrando ou errando a senha de propósito.
   const ip = await ipDaRequisicao();
-  if (!(await dentroDoLimiteDaEntrada(usuario, ip))) return { erro: MUITAS_TENTATIVAS, ...preenchido };
-  // Toda entrada faz um hash, mesmo com nome inexistente.
-  if (!(await consumir(cotaDeHashes(ip)))) return { erro: COTA_DE_HASHES_ESGOTADA, ...preenchido };
+  const navegador = porEmail ? null : await navegadorReconhecido(usuario);
+  // Só quem já entrou naquele nome tem o cookie: as falhas dele contam por nome, e não travam o dono num IP compartilhado.
+  const falhas: Limite[] = navegador ? [[`entrar:falhas-reconhecidas:${usuario}`, 20, DIA]] : falhasPorConexao(ip);
+  const entradasDoDia: Limite = [`entrar:sucessos:${usuario}`, 10, DIA];
+  const consumidos: Limite[] = [];
+  const parar = async (erro: string) => {
+    await devolver(...consumidos);
+    return { erro, ...preenchido };
+  };
+  for (const limite of falhas) {
+    consumidos.push(limite);
+    if (!(await consumir(limite))) return parar(navegador ? SENHAS_ERRADAS_NO_NOME : SENHAS_ERRADAS_NA_CONEXAO);
+  }
+  consumidos.push(entradasDoDia);
+  if (!(await consumir(entradasDoDia))) return parar(MUITAS_ENTRADAS);
+  const orcamento = orcamentoDeHashes(navegador !== null);
+  consumidos.push(orcamento);
+  if (!(await consumir(orcamento))) return parar(ORCAMENTO_ESGOTADO);
+  const espera = navegador ? `entrar:navegador:${navegador}` : falhasDoNome(usuario);
+  if (!(await consumirComEspera(espera))) return parar(SENHAS_ERRADAS_NO_NOME);
 
   let resposta: unknown;
   try {
@@ -124,6 +157,8 @@ export async function entrar(_: EstadoDaAutenticacao, dados: FormData): Promise<
       ? await api.signInEmail({ body: { email: usuario, password: senha, rememberMe: preenchido.lembrar }, headers: cabecalhos })
       : await api.signInUsername({ body: { username: usuario, password: senha, rememberMe: preenchido.lembrar }, headers: cabecalhos });
   } catch (erro) {
+    // Senha não conferiu: a falha fica nas contagens; só a vaga das entradas certas volta.
+    await devolver(entradasDoDia);
     const codigo = codigoDoErro(erro);
     if (['INVALID_USERNAME_OR_PASSWORD', 'INVALID_EMAIL_OR_PASSWORD', 'INVALID_USERNAME', 'USERNAME_TOO_SHORT', 'USERNAME_TOO_LONG'].includes(codigo ?? '')) {
       return { erro: porEmail ? ENTRADA_POR_EMAIL_RECUSADA : ENTRADA_RECUSADA, ...preenchido };
@@ -132,9 +167,15 @@ export async function entrar(_: EstadoDaAutenticacao, dados: FormData): Promise<
     return { erro: 'Não foi possível entrar agora. Tente de novo mais tarde.', ...preenchido };
   }
 
+  // Senha certa: a vaga desta tentativa volta, e as esperas do nome e deste navegador são esquecidas. As
+  // falhas reconhecidas de antes ficam no dia: zerá-las daria mais 20 a cada uma das 10 entradas certas.
+  await devolver(...falhas);
+  await zerarTentativas(...new Set([espera, falhasDoNome(usuario)]));
   if (resposta && typeof resposta === 'object' && 'twoFactorRedirect' in resposta) {
+    // O navegador só é reconhecido depois do segundo fator (verificarCodigo).
     redirect(`/entrar/verificacao?para=${encodeURIComponent(destinoSeguro(campos.para))}` as never);
   }
+  if (!porEmail) await reconhecerNavegador(usuario);
   // Conta antiga vai para "Escolha seu nome de usuário" pelo obterContexto, a partir de qualquer página.
   redirect(destinoSeguro(campos.para) as never);
 }
@@ -151,15 +192,15 @@ export async function criarConta(_: EstadoComCodigos, dados: FormData): Promise<
 
   // Tudo consumido antes e devolvido conforme o resultado. Por IP: 3 contas por hora e 10 por dia;
   // 10 nomes já usados por hora (dizer que o nome existe é inevitável, então isso tem teto próprio).
-  // No app inteiro: 300 contas por dia, para robôs com muitos IPs não esgotarem as cotas gratuitas.
-  // E 20 tentativas por IP por hora que nunca voltam: a senha vazada devolve as outras vagas, e cada
-  // uma custa uma consulta ao Have I Been Pwned.
+  // No app inteiro: 100 contas por dia, menos da metade da parte aberta do orçamento de hashes, para uma
+  // onda de cadastros não tirar a vez de quem só quer entrar. E 20 tentativas por IP por hora que nunca
+  // voltam: a senha vazada devolve as outras vagas, e cada uma custa uma consulta ao Have I Been Pwned.
   const ip = await ipDaRequisicao();
   const tentativas: Limite = [`cadastro:tentativa:ip:${ip}`, 20, HORA];
   const porHora: Limite = [`cadastro:ip:${ip}`, 3, HORA];
   const porDia: Limite = [`cadastro:ip-dia:${ip}`, 10, DIA];
   const nomesUsados: Limite = [`cadastro:nome-em-uso:ip:${ip}`, 10, HORA];
-  const doApp: Limite = [`cadastro:app:${hojeNoFuso('America/Sao_Paulo')}`, 300, DIA];
+  const doApp: Limite = [`cadastro:app:${hojeNoFuso('America/Sao_Paulo')}`, 100, DIA];
   if (!(await consumir(tentativas)) || !(await consumir(porHora)) || !(await consumir(porDia))) {
     return { erro: 'Muitos cadastros seguidos desta conexão. Tente de novo mais tarde.', ...preenchido };
   }
@@ -174,22 +215,26 @@ export async function criarConta(_: EstadoComCodigos, dados: FormData): Promise<
       ...preenchido,
     };
   }
-  const hashes = cotaDeHashes(ip);
+  const hashes = orcamentoDeHashes(false);
   if (!(await consumir(hashes))) {
     await devolver(porHora, porDia, nomesUsados, doApp);
-    return { erro: COTA_DE_HASHES_ESGOTADA, ...preenchido };
+    return { erro: ORCAMENTO_ESGOTADO, ...preenchido };
   }
 
   try {
     const { codigos } = await autenticacao().api.criarContaPorUsuario({ body: { nomeDeUsuario: usuario, senha }, headers: await headers() });
     await devolver(nomesUsados);
     // O nome como ele entra e aparece no Perfil, e não como foi digitado ("Ana.Lima" vira "ana.lima").
-    return { codigos, usuario: normalizarNomeDeUsuario(usuario) };
+    const nome = normalizarNomeDeUsuario(usuario);
+    await reconhecerNavegador(nome);
+    return { codigos, usuario: nome };
   } catch (erro) {
     const codigo = codigoDoErro(erro);
-    // Nome em uso e senha recusada param antes do hash.
-    if (codigo === 'USERNAME_IS_ALREADY_TAKEN') {
-      await devolver(porHora, porDia, doApp, hashes);
+    // Nome em uso para antes do hash, salvo quando outro cadastro simultâneo com o mesmo nome venceu
+    // depois que os dois fizeram o hash: aí a vaga do orçamento fica gasta, senão pedidos em paralelo
+    // fariam hashes de graça. Senha recusada também para antes do hash.
+    if (codigo === 'USERNAME_IS_ALREADY_TAKEN' || codigo === 'NOME_EM_USO_DEPOIS_DO_HASH') {
+      await devolver(porHora, porDia, doApp, ...(codigo === 'USERNAME_IS_ALREADY_TAKEN' ? [hashes] : []));
       return { campos: { usuario: NOME_EM_USO }, ...preenchido };
     }
     const senhaRecusada = mensagemDaSenhaRecusada(codigo);
@@ -253,10 +298,11 @@ export async function recuperarConta(_: EstadoDaAutenticacao, dados: FormData): 
     // Só falhas do 2FA com o código certo enchem esse teto: "muitas tentativas" diria a qualquer um que a conta existe e tem 2FA.
     return { erro: RECUPERACAO_RECUSADA, ...preenchido };
   }
-  const hashes = cotaDeHashes(ip);
+  // Quem chega ao hash já mostrou um código de recuperação válido: conta no orçamento reservado.
+  const hashes = orcamentoDeHashes(true);
   if (!(await consumir(hashes))) {
     await devolver(...porNome);
-    return { erro: COTA_DE_HASHES_ESGOTADA, ...preenchido };
+    return { erro: ORCAMENTO_ESGOTADO, ...preenchido };
   }
 
   let restantes: number;
@@ -279,6 +325,8 @@ export async function recuperarConta(_: EstadoDaAutenticacao, dados: FormData): 
     return { erro: 'Não foi possível trocar a senha agora. Tente de novo mais tarde.', ...preenchido };
   }
   await devolver(...porNome);
+  // Senha nova: as esperas por senhas erradas naquele nome acabam, e o dono entra de qualquer navegador.
+  await zerarTentativas(falhasDoNome(usuario));
   redirect(`/entrar?senha=redefinida&restantes=${restantes}`);
 }
 
@@ -316,14 +364,17 @@ export async function verificarCodigo(_: EstadoDaAutenticacao, dados: FormData):
   // pendente e ativaria a verificação sem pedir a senha.
   if (await obterSessao()) redirect(destinoSeguro(campos.para) as never);
 
-  if (!(await consumir([`2fa:ip:${await ipDaRequisicao()}`, 10, 15 * MINUTO]))) return { erro: MUITAS_TENTATIVAS };
+  // O que protege o código é o bloqueio por conta do Better Auth (10 erros seguidos, 15 minutos) e o limite
+  // de 5 por desafio; este, por IP, só atrasa quem tem as senhas de muitas contas. O código certo devolve a
+  // vaga: atrás de um IP compartilhado, só os erros somam.
+  const porConexao: Limite = [`2fa:ip:${await ipDaRequisicao()}`, 30, 15 * MINUTO];
+  if (!(await consumir(porConexao))) return { erro: MUITAS_TENTATIVAS };
+  let nomeDeUsuario: string | null | undefined;
   try {
     const api = autenticacao().api;
-    if (/^\d{6}$/.test(codigo)) {
-      await api.verifyTOTP({ body: { code: codigo }, headers: await headers() });
-    } else {
-      await api.verifyBackupCode({ body: { code: codigo }, headers: await headers() });
-    }
+    const corpo = { body: { code: codigo }, headers: await headers() };
+    const resposta = /^\d{6}$/.test(codigo) ? await api.verifyTOTP(corpo) : await api.verifyBackupCode(corpo);
+    nomeDeUsuario = (resposta.user as { username?: string | null }).username;
   } catch (erro) {
     const codigoDoProblema = codigoDoErro(erro);
     // O desafio acabou (prazo ou códigos errados demais): só a senha abre outro.
@@ -333,5 +384,7 @@ export async function verificarCodigo(_: EstadoDaAutenticacao, dados: FormData):
     if (erro instanceof APIError && erro.status === 'TOO_MANY_REQUESTS') return { erro: MUITAS_TENTATIVAS };
     return { erro: 'Código incorreto ou expirado.' };
   }
+  await devolver(porConexao);
+  if (nomeDeUsuario) await reconhecerNavegador(nomeDeUsuario);
   redirect(destinoSeguro(campos.para) as never);
 }

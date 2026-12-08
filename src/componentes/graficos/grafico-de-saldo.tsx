@@ -14,13 +14,14 @@ import {
   contextoDaQueda,
   type Degraus,
   emPorcento,
+  LARGURAS_DO_PLANO,
   lugaresDasNotas,
   maiorQueda,
   medirNota,
   type Nota as GeometriaDaNota,
   type SaidaDoDia,
 } from './notas';
-import { Grade, Legenda, Nota, semValores, ValoresNoPlano } from './plano';
+import { Grade, type ItemDaLegenda, Legenda, Nota, semValores, ValoresNoPlano } from './plano';
 import plano from './plano.module.css';
 
 export interface PontoDoGrafico {
@@ -61,7 +62,7 @@ export function GraficoDeSaldo({
 }: {
   pontos: PontoDoGrafico[];
   hoje?: string;
-  /** O dia mais apertado, marcado com um ponto. `rotulo` entra no resumo para o leitor de tela. */
+  /** O dia mais apertado, marcado com um ponto e, sem a régua, com uma nota que diz só o dia (sem lugar no plano, na legenda). `rotulo` entra no resumo para o leitor de tela. */
   destaque?: { data: string; saldo: number; rotulo: string } | null;
   /** Total reservado em metas: a faixa sobre o zero, com o livre para gastar. */
   reservado?: number;
@@ -125,10 +126,27 @@ export function GraficoDeSaldo({
       contexto,
     });
   }
+  // Sem a régua, a nota diz só qual é o dia: o saldo dele sai da folha do painel (saldo menos o que falta pagar,
+  // mais o que entra até ele), e repetir o número no plano só somaria um valor à tela. Ele fica na leitura e na tabela.
+  // Em três linhas curtas, do lado com mais espaço: até a linha de hoje, quando ela vem antes do ponto, ou até a borda.
+  // Onde não cabe, a mesma nota tenta o outro lado e, no plano largo, a quina do degrau do dia, fora da descida até o
+  // ponto e da subida depois dele (no fundo do plano, embaixo não há lugar). Depois, duas linhas mais largas e mais
+  // baixas e, por último, só a data. Onde nenhuma cabe, o nome vai para a legenda. Ela vem antes da queda.
   if (!regua && comHoje && comDestaque) {
-    const valor = oculto ? undefined : textoDoValor(comDestaque.saldo);
-    const contexto = `dia mais apertado · ${formatarDataCurta(comDestaque.data, hoje)}`;
-    notas.push({ geometria: { x: xDoDestaque, y: y(comDestaque.saldo), lado: xDoDestaque > 60 ? 'esquerda' : 'direita', verticais: ['abaixo', 'acima'], ...medirNota(valor, contexto) }, valor, contexto });
+    const dia = formatarDataCurta(comDestaque.data, hoje);
+    const aEsquerda = xDoDestaque - (hoje < comDestaque.data ? x(hoje) + meio : 0);
+    const lados = aEsquerda > 100 - xDoDestaque ? (['esquerda', 'direita'] as const) : (['direita', 'esquerda'] as const);
+    // Com hoje na véspera, a linha de hoje passa entre a quina da esquerda e o ponto: a nota ali pareceria ser de hoje.
+    const naVespera = diferencaEmDias(hoje, comDestaque.data) === 1;
+    for (const contexto of [`dia mais\napertado\n${dia}`, `dia mais apertado\n${dia}`, dia]) {
+      for (const quina of [0, meio]) {
+        for (const lado of lados) {
+          if (quina > 0 && lado === 'esquerda' && naVespera) continue;
+          const xDaNota = lado === 'esquerda' ? xDoDestaque - quina : xDoDestaque + quina;
+          notas.push({ geometria: { x: xDaNota, y: y(comDestaque.saldo), lado, verticais: ['abaixo', 'acima'], grupo: 'apertado', ...medirNota(undefined, contexto) }, contexto });
+        }
+      }
+    }
   }
   const queda = umDia ? null : maiorQueda(linhaPrevista);
   const saidasDaQueda = queda ? movimentos.filter((m) => m.data === queda.data && m.valor < 0) : [];
@@ -152,9 +170,23 @@ export function GraficoDeSaldo({
   const lugares = lugaresDasNotas(
     notas.map((n) => n.geometria),
     obstaculos,
-    // A linha de hoje também: de cima a baixo do plano, como um degrau vertical.
-    xDeHoje === null ? linhas : [...linhas, { pontos: [{ x: xDeHoje, y: 0 }, { x: xDeHoje, y: 100 }], fim: xDeHoje }],
+    [
+      ...linhas,
+      // A linha de hoje também: de cima a baixo do plano, como um degrau vertical.
+      ...(xDeHoje === null ? [] : [{ pontos: [{ x: xDeHoje, y: 0 }, { x: xDeHoje, y: 100 }], fim: xDeHoje }]),
+      // E, com saldo negativo, o zero tracejado, como no gráfico da projeção.
+      ...(inicio < 0 ? [{ pontos: [{ x: 0, y: y(0) }] }] : []),
+    ],
   );
+  // Na faixa de largura em que nenhuma versão da nota do dia mais apertado tem lugar no plano, a legenda diz o que é o círculo.
+  const versoes = notas.flatMap((n, i) => (n.geometria.grupo === 'apertado' ? [lugares[i]!] : []));
+  const semLugar = LARGURAS_DO_PLANO.map((_, f) => versoes.length > 0 && versoes.every((l) => l[f] === null));
+  const itensDaLegenda: ItemDaLegenda[] = [
+    ...(legenda && realizados.length > 0 && previstos.length > 0 ? [ATE_HOJE, PREVISTO] : []),
+    ...(comDestaque && semLugar.includes(true)
+      ? [{ nome: `Dia mais apertado, ${formatarDataCurta(comDestaque.data, hoje ?? de)}`, amostra: 'ponto' as const, cor: comDestaque.saldo < 0 ? 'var(--alerta)' : 'var(--previsto)', faixas: semLugar }]
+      : []),
+  ];
 
   const porDia = Map.groupBy(pontos, (p) => p.data);
   const dias = [...porDia.keys()];
@@ -184,7 +216,7 @@ export function GraficoDeSaldo({
   return (
     <figure className={plano.figura}>
       <figcaption className="so-leitor">{`${rotulo}.${resumo}`}</figcaption>
-      {legenda && realizados.length > 0 && previstos.length > 0 && <Legenda itens={[ATE_HOJE, PREVISTO]} />}
+      <Legenda itens={itensDaLegenda} />
       <div className={plano.area} data-sem-calha>
         <div className={plano.plano} aria-hidden>
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" className={plano.svg}>

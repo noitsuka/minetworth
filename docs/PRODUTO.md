@@ -22,7 +22,7 @@ Todos os módulos abaixo estão na primeira versão. A prioridade definiu a prof
 | Relatórios | P1 | Cada relatório diz se é pela data da compra ou pelo que saiu da conta (o Organizze faz isso e a pesquisa apontou a confusão nos outros). |
 | Calendário | P1 | Compras no cartão aparecem pelo vencimento da fatura. |
 | Importação e exportação | P1 | OFX e CSV com prévia e duplicatas, desfazer importação; exportação completa. Nenhuma conexão com bancos (Open Finance fica fora). |
-| Configurações e segurança | P0 | Sessões, 2FA, troca de senha, exclusão da conta. |
+| Configurações e segurança | P0 | Sessões, 2FA, troca de senha, códigos de recuperação novos, exclusão da conta. A conta é só nome de usuário e senha, sem e-mail. |
 | Modo que oculta valores | P2 | Troca os números por "R$ ••••" sem borrar a tela. |
 
 ## Fora da primeira versão
@@ -31,7 +31,7 @@ Todos os módulos abaixo estão na primeira versão. A prioridade definiu a prof
 - Várias moedas com conversão: a moeda é só de exibição.
 - Contas compartilhadas entre pessoas.
 - Juros calculados de dívidas e do rotativo: o app registra o que o banco cobra.
-- Detecção de transferências em extratos importados (o pagamento da fatura vem como despesa no OFX da conta corrente).
+- Transferência ou pagamento de fatura que aparece no extrato importado sem estar registrado no app: entra como despesa. Os já registrados ou agendados casam com a linha do extrato (DOMINIO-FINANCEIRO.md, importação).
 
 ## Estados de cada tela
 

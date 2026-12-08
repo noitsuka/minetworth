@@ -13,6 +13,9 @@ permissions:
 jobs:
   analisar:
     name: Análise estática de segurança
+    # Code scanning só existe em repositório público (ou de organização com GitHub Code Security).
+    # Enquanto o repositório for privado numa conta pessoal, o envio do resultado falharia.
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:

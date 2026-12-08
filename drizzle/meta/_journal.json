@@ -50,6 +50,13 @@
       "when": 1796702210145,
       "tag": "0006_conta_por_nome_de_usuario",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796714719823,
+      "tag": "0007_registro_do_aceite_dos_termos",
+      "breakpoints": true
     }
   ]
 }

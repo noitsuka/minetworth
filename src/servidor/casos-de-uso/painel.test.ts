@@ -209,6 +209,21 @@ describe('números do mês', () => {
   });
 });
 
+describe('faturas da seção Cartões', () => {
+  it('a fatura com saldo chega ao painel mesmo vencendo daqui a dois meses; a sem saldo, não', async () => {
+    const { como, mercado } = await novoUsuario('fatura-distante');
+    // Fecha no dia 4 e vence no dia 1: a compra de 8/12 entra na fatura que fecha em 4/1 e vence em 1/2.
+    const cartaoId = await como('2026-12-01', (e) => criarCartao(e, { nome: 'Cartão', cor: 'violeta', limite: 300000, diaFechamento: 4, diaVencimento: 1 }));
+    // Sem compra: a fatura aberta dele tem saldo zero, e a seção diz "Sem fatura a pagar".
+    await como('2026-12-01', (e) => criarCartao(e, { nome: 'Sem compras', cor: 'jade', limite: 100000, diaFechamento: 10, diaVencimento: 20 }));
+    await como('2026-12-08', (e) => despesa(e, { contaId: cartaoId, categoriaId: mercado, valor: 25000, data: '2026-12-08' }));
+    const faturas = async (mes: string) => (await como('2026-12-08', (e) => obterPainel(e, mes))).faturas.map((f) => [f.cartaoId, f.fatura, f.situacao, f.saldo]);
+    expect(await faturas('2026-12')).toEqual([[cartaoId, '2027-02-01', 'aberta', 25000]]);
+    // Num mês passado, a seção mostra as faturas de hoje.
+    expect(await faturas('2026-09')).toEqual([[cartaoId, '2027-02-01', 'aberta', 25000]]);
+  });
+});
+
 describe('vencimentos', () => {
   it('vão até o fim do mês, a mesma janela do total a pagar, sem mudar o livre para gastar', async () => {
     const { como, mercado, contaId } = await novoUsuario('virada');

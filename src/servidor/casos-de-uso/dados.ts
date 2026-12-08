@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, asc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
+import { type SQLWrapper, and, asc, eq, getTableColumns, gte, inArray, lte, or, sql } from 'drizzle-orm';
 import { faturaDaCompra } from '@/dominio/cartao';
 import { diferencaEmDias, ehDataValida } from '@/dominio/datas';
 import { MAXIMO_DE_TRANSACOES, type TransacaoImportada, ehTransacaoValida } from '@/dominio/importacao/arquivo';
@@ -88,6 +88,55 @@ const mesmaTransacao = (e: Existente, t: TransacaoImportada) =>
     : (e.data === t.data && e.valor === t.valor) ||
       (normalizar(e.descricao) === normalizar(t.descricao) && Math.abs(diferencaEmDias(e.data, t.data)) <= 7);
 
+/** O que a conferência e a importação leem: os lançamentos da conta no período do arquivo e os de mesmo FITID. */
+function lidosNaConferencia(usuarioId: string, contaId: string, transacoes: TransacaoImportada[]) {
+  const datas = transacoes.map((t) => t.data).sort();
+  const ids = transacoes.flatMap((t) => (t.idExterno ? [t.idExterno] : []));
+  return and(
+    eq(lancamento.usuarioId, usuarioId),
+    eq(lancamento.contaId, contaId),
+    or(and(gte(lancamento.data, datas[0]!), lte(lancamento.data, datas.at(-1)!)), ids.length ? inArray(lancamento.idExterno, ids) : undefined),
+  );
+}
+
+/**
+ * Bytes que uma leitura tira do banco, para o teto diário do app contar antes de ler (limitarBytesLidos). O Postgres
+ * manda cada linha com 7 bytes de cabeçalho e cada campo como texto, com 4 bytes de tamanho; row(campos)::text tem os
+ * mesmos textos, com aspas quando precisa, mais parênteses e vírgulas (n + 1 bytes): por linha, faltam no máximo
+ * 3n + 6. Os 1.000 bytes por consulta cobrem a descrição das colunas. Conferido contra o protocolo em dados.test.ts.
+ */
+const bytesDasLinhas = (campos: SQLWrapper[]) =>
+  sql<number>`1000 + coalesce(sum(octet_length(row(${sql.join(campos, sql`, `)})::text) + ${3 * campos.length + 6}), 0)`.mapWith(Number);
+
+const lidosDeCadaLancamento = {
+  id: lancamento.id,
+  data: lancamento.data,
+  valor: lancamento.valor,
+  descricao: lancamento.descricao,
+  idExterno: lancamento.idExterno,
+  efetivado: lancamento.efetivado,
+  transferenciaId: lancamento.transferenciaId,
+  importadoData: lancamento.importadoData,
+  importadoValor: lancamento.importadoValor,
+  // Entrar no cartão separa o pagamento da devolução de crédito, que sai dele. Coluna sem interpolar: no select o Drizzle omite a tabela e ela viraria a de o.
+  pagamentoDeFatura: sql<boolean>`exists (
+    select 1 from lancamento o where o.transferencia_id = lancamento.transferencia_id and o.fatura is not null and o.valor > 0
+  )`,
+};
+
+/**
+ * Quantos bytes a conferência ou a importação deste arquivo vão ler: um arquivo com duas datas distantes traz todos os
+ * lançamentos da conta.
+ */
+export async function bytesDaConferencia(escopo: Escopo, dados: { contaId: string; transacoes: TransacaoImportada[] }): Promise<number> {
+  const c = await contaParaImportar(escopo, dados.contaId, dados.transacoes);
+  const [linha] = await escopo.tx
+    .select({ bytes: bytesDasLinhas(Object.values(lidosDeCadaLancamento)) })
+    .from(lancamento)
+    .where(lidosNaConferencia(escopo.usuarioId, c.id, dados.transacoes));
+  return linha?.bytes ?? 0;
+}
+
 /**
  * Cada lançamento da conta absorve no máximo uma transação do arquivo, então duas compras
  * iguais no mesmo dia continuam sendo duas. Primeiro casa o FITID; depois data, valor e
@@ -96,35 +145,10 @@ const mesmaTransacao = (e: Existente, t: TransacaoImportada) =>
  * de fatura, só com linha que fale de fatura ou cartão, e essa linha o prefere a outra transferência.
  */
 async function marcar({ tx, usuarioId }: Escopo, c: Conta, transacoes: TransacaoImportada[]): Promise<Marcada[]> {
-  const datas = transacoes.map((t) => t.data).sort();
-  const ids = transacoes.flatMap((t) => (t.idExterno ? [t.idExterno] : []));
   const existentes: Existente[] = await tx
-    .select({
-      id: lancamento.id,
-      data: lancamento.data,
-      valor: lancamento.valor,
-      descricao: lancamento.descricao,
-      idExterno: lancamento.idExterno,
-      efetivado: lancamento.efetivado,
-      transferenciaId: lancamento.transferenciaId,
-      importadoData: lancamento.importadoData,
-      importadoValor: lancamento.importadoValor,
-      // Entrar no cartão separa o pagamento da devolução de crédito, que sai dele. Coluna sem interpolar: no select o Drizzle omite a tabela e ela viraria a de o.
-      pagamentoDeFatura: sql<boolean>`exists (
-        select 1 from lancamento o where o.transferencia_id = lancamento.transferencia_id and o.fatura is not null and o.valor > 0
-      )`,
-    })
+    .select(lidosDeCadaLancamento)
     .from(lancamento)
-    .where(
-      and(
-        eq(lancamento.usuarioId, usuarioId),
-        eq(lancamento.contaId, c.id),
-        or(
-          and(gte(lancamento.data, datas[0]!), lte(lancamento.data, datas.at(-1)!)),
-          ids.length ? inArray(lancamento.idExterno, ids) : undefined,
-        ),
-      ),
-    );
+    .where(lidosNaConferencia(usuarioId, c.id, transacoes));
 
   const chaveDe = (e: Existente) => (e.transferenciaId ? chaveDeTransferencia(e) : chave(e));
   // Efetivados primeiro: havendo um igual já pago e outro pendente, a transação é a já paga.
@@ -284,27 +308,58 @@ export async function exportarDados({ tx, usuarioId }: Escopo) {
   };
 }
 
+const doPeriodo = (usuarioId: string, periodo: { de: string; ate: string }) =>
+  and(eq(lancamento.usuarioId, usuarioId), gte(lancamento.data, periodo.de), lte(lancamento.data, periodo.ate));
+
+const colunasDoCsv = {
+  data: lancamento.data,
+  descricao: lancamento.descricao,
+  valor: lancamento.valor,
+  tipo: lancamento.tipo,
+  conta: conta.nome,
+  categoria: categoria.nome,
+  efetivado: lancamento.efetivado,
+  fatura: lancamento.fatura,
+  observacoes: lancamento.observacoes,
+};
+
+/**
+ * Quantos bytes a exportação vai ler, para o teto diário do app contar antes: as tabelas de exportarDados inteiras
+ * (JSON) ou os lançamentos do período com os nomes da conta e da categoria (CSV). Cada tabela conta, e não só os
+ * lançamentos: categorias, metas e movimentos também crescem sem limite de quantidade.
+ */
+export async function bytesDaExportacao({ tx, usuarioId }: Escopo, periodo?: { de: string; ate: string }): Promise<number> {
+  if (periodo) {
+    const [linha] = await tx
+      .select({ bytes: bytesDasLinhas(Object.values(colunasDoCsv)) })
+      .from(lancamento)
+      .innerJoin(conta, eq(conta.id, lancamento.contaId))
+      .leftJoin(categoria, eq(categoria.id, lancamento.categoriaId))
+      .where(doPeriodo(usuarioId, periodo));
+    return linha?.bytes ?? 0;
+  }
+  let bytes = 0;
+  for (const tabela of [conta, categoria, lancamento, recorrencia, divida, meta, movimentoDeMeta, orcamento, preferencia]) {
+    const [linha] = await tx
+      .select({ bytes: bytesDasLinhas(Object.values(getTableColumns(tabela))) })
+      .from(tabela)
+      .where(eq(tabela.usuarioId, usuarioId));
+    bytes += linha?.bytes ?? 0;
+  }
+  return bytes;
+}
+
 /** Todos os lançamentos do período, as duas pernas de cada transferência, na ordem do extrato. */
 export async function exportarLancamentosCsv({ tx, usuarioId }: Escopo, periodo: { de: string; ate: string }): Promise<string> {
   if (!ehDataValida(periodo.de) || !ehDataValida(periodo.ate) || periodo.de > periodo.ate) {
     throw new ErroDeNegocio('Escolha um período válido.');
   }
   const linhas = await tx
-    .select({
-      data: lancamento.data,
-      descricao: lancamento.descricao,
-      valor: lancamento.valor,
-      tipo: lancamento.tipo,
-      conta: conta.nome,
-      categoria: categoria.nome,
-      efetivado: lancamento.efetivado,
-      fatura: lancamento.fatura,
-      observacoes: lancamento.observacoes,
-    })
+    .select(colunasDoCsv)
     .from(lancamento)
     .innerJoin(conta, eq(conta.id, lancamento.contaId))
     .leftJoin(categoria, eq(categoria.id, lancamento.categoriaId))
-    .where(and(eq(lancamento.usuarioId, usuarioId), gte(lancamento.data, periodo.de), lte(lancamento.data, periodo.ate)))
+    .where(doPeriodo(usuarioId, periodo))
     .orderBy(asc(lancamento.data), asc(lancamento.criadoEm));
   return gerarCsvDeLancamentos(linhas);
 }

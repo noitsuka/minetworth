@@ -141,12 +141,17 @@
 }
 
 /* O único movimento da página: a primeira tela assenta ao carregar. Só transform, para não atrasar a
-   pintura da imagem. Com movimento reduzido, os tokens zeram deslocamento e escala e fica um esmaecer curto. */
-.primeira img {
-  animation: assentar var(--duracao-longa) var(--curva) both;
+   pintura da imagem. Com movimento reduzido, os tokens zeram deslocamento e escala e fica um esmaecer curto.
+   Até 480 px não há movimento: a imagem fica na dobra ou abaixo dela (top de 846 px numa janela de
+   390 × 844, de 772 px em 430 × 932), e a animação, que roda ao carregar, ou acaba antes de alguém rolar
+   até lá ou aparece só como um tranco na borda da tela. */
+@media (min-width: 481px) {
+  .primeira img {
+    animation: assentar var(--duracao-longa) var(--curva) both;
+  }
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media (min-width: 481px) and (prefers-reduced-motion: reduce) {
   .primeira img {
     animation-name: esmaecer;
   }
@@ -232,9 +237,12 @@
   font-weight: 650;
 }
 
+/* Ocupa a linha inteira, para ir sempre abaixo do botão, mas o texto para em 72ch: o padding (o % é
+   da largura de .fechamento) come o que sobra. Com max-width, o parágrafo poderia subir para o lado do botão. */
 .fechamento .letraMiuda {
   flex-basis: 100%;
   max-width: none;
+  padding-inline-end: max(0px, 100% - 72ch);
 }
 
 /* No desktop as linhas dividem as mesmas duas colunas: a da direita tem a largura dos recortes. O

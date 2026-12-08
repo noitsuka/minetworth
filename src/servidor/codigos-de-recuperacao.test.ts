@@ -86,6 +86,19 @@ describe('verificador', () => {
     expect(a).not.toContain(codigo);
     expect(a).toMatch(/^[\w-]{43}$/);
   });
+
+  it('a rotação do segredo (BETTER_AUTH_SECRETS) não muda o verificador: os códigos já entregues continuam valendo', async () => {
+    const codigo = 'ABCDEFGHJKMNPQRS';
+    const antes = verificadorDoCodigo('usuario-a', codigo);
+    vi.stubEnv('BETTER_AUTH_SECRETS', '2:segredo-novo-da-rotacao-com-mais-de-32-caracteres,1:segredo-dos-testes-de-unidade-0123456789');
+    try {
+      vi.resetModules();
+      const depois = await import('./codigos-de-recuperacao');
+      expect(depois.verificadorDoCodigo('usuario-a', codigo)).toBe(antes);
+    } finally {
+      delete process.env.BETTER_AUTH_SECRETS;
+    }
+  });
 });
 
 describe('no banco', () => {

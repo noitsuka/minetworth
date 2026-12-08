@@ -38,6 +38,10 @@ export const user = pgTable('user', {
   /** Normalizado (servidor/nome-de-usuario.ts). Vazio só em conta antiga que ainda não escolheu. */
   username: text().unique(),
   displayUsername: text(),
+  /** Versões dos termos de uso e da política de privacidade em vigor no cadastro, e quando ele aconteceu. Vazio nas contas anteriores a esse registro. */
+  versaoDosTermos: text(),
+  versaoDaPolitica: text(),
+  termosAceitosEm: timestamp({ withTimezone: true }),
   createdAt: quando(),
   updatedAt: quando(),
 });

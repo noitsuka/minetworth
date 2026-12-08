@@ -11,15 +11,34 @@ const esquema = z
     BETTER_AUTH_SECRET: z
       .string('BETTER_AUTH_SECRET é obrigatória: gere um valor com o comando do .env.exemplo.')
       .min(32, 'BETTER_AUTH_SECRET precisa de pelo menos 32 caracteres aleatórios.'),
+    // Rotação do segredo pelo Better Auth: "2:novo,1:antigo". Ver docs/SEGURANCA.md, "Troca do segredo". O
+    // primeiro assina as sessões e o cookie do navegador reconhecido, e o Better Auth só avisa no log se for curto.
+    BETTER_AUTH_SECRETS: z
+      .string()
+      .optional()
+      .refine(
+        (valor) => !valor || valor.split(',').every((entrada) => /^\s*\d+\s*:\s*\S{32,}\s*$/.test(entrada)),
+        'BETTER_AUTH_SECRETS precisa de entradas "versão:segredo", separadas por vírgula, cada segredo com pelo menos 32 caracteres.',
+      ),
     BETTER_AUTH_URL: z.url('BETTER_AUTH_URL precisa do endereço da aplicação, como http://localhost:3000.'),
+    RESPONSAVEL_PELOS_DADOS: z.string().trim().optional(),
+    EMAIL_DE_PRIVACIDADE: z.email('EMAIL_DE_PRIVACIDADE precisa ser um endereço de e-mail.').optional(),
   })
   .superRefine((v, ctx) => {
     if (v.NODE_ENV !== 'production') return;
-    // Em produção o cookie de sessão sai com Secure, e o navegador não o devolve sem HTTPS. (URL
-    // inválida já tem o próprio erro: o Zod roda esta checagem mesmo assim.)
+    // URL inválida já tem o próprio erro: o Zod roda esta checagem mesmo assim.
     const url = URL.parse(v.BETTER_AUTH_URL);
-    if (url && url.protocol !== 'https:' && !LOCAIS.includes(url.hostname)) {
+    if (!url || LOCAIS.includes(url.hostname)) return;
+    // Em produção o cookie de sessão sai com Secure, e o navegador não o devolve sem HTTPS.
+    if (url.protocol !== 'https:') {
       ctx.addIssue({ code: 'custom', path: ['BETTER_AUTH_URL'], message: 'BETTER_AUTH_URL precisa começar com https:// em produção.' });
+    }
+    // A LGPD (art. 9º) pede a identidade e o contato do controlador: publicado, o app não sobe sem eles.
+    if (!v.RESPONSAVEL_PELOS_DADOS) {
+      ctx.addIssue({ code: 'custom', path: ['RESPONSAVEL_PELOS_DADOS'], message: 'RESPONSAVEL_PELOS_DADOS é obrigatória em produção: o nome que a política de privacidade mostra.' });
+    }
+    if (!v.EMAIL_DE_PRIVACIDADE) {
+      ctx.addIssue({ code: 'custom', path: ['EMAIL_DE_PRIVACIDADE'], message: 'EMAIL_DE_PRIVACIDADE é obrigatória em produção: o contato que a política de privacidade mostra.' });
     }
   });
 
@@ -47,4 +66,14 @@ let validado: Ambiente | undefined;
 export function ambiente(): Ambiente {
   validado ??= lerAmbiente(process.env);
   return validado;
+}
+
+/**
+ * Segredo em uso: o primeiro de BETTER_AUTH_SECRETS, quando a rotação está ligada, ou o BETTER_AUTH_SECRET.
+ * Os contadores de tentativas e o cookie do navegador reconhecido trocam de chave junto com a rotação; os
+ * verificadores dos códigos de recuperação ficam no BETTER_AUTH_SECRET, para os códigos já entregues continuarem valendo.
+ */
+export function segredoAtual(): string {
+  const primeiro = ambiente().BETTER_AUTH_SECRETS?.split(',')[0] ?? '';
+  return primeiro.slice(primeiro.indexOf(':') + 1).trim() || ambiente().BETTER_AUTH_SECRET;
 }

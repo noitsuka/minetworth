@@ -12,6 +12,7 @@ import {
   editarRecorrencia,
   encerrarRecorrencia,
   excluirRecorrencia,
+  ocorrenciasNoHorizonte,
   pausarRecorrencia,
   retomarRecorrencia,
 } from '@/servidor/casos-de-uso/recorrencias';
@@ -43,8 +44,9 @@ const zContaFixa = z.object({
 export async function criarContaFixa(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
   const campos = lerFormulario(dados);
   try {
-    await limitarEscritas((await obterContexto()).usuarioId);
     const { jaPaguei, ...serie } = zContaFixa.extend({ jaPaguei: zMarcado }).parse(campos);
+    // A série nova grava os vencimentos até o horizonte de uma vez, e o teto do dia conta cada um.
+    await limitarEscritas((await obterContexto()).usuarioId, 1, ocorrenciasNoHorizonte(serie.frequencia));
     await noEscopoDoUsuario((escopo) => criarRecorrencia(escopo, { ...serie, primeiraJaEfetivada: jaPaguei }));
   } catch (erro) {
     return falha(erro, campos);
@@ -58,7 +60,8 @@ export async function adicionarVarias(_: EstadoDoFormulario, dados: FormData): P
   const campos = lerFormulario(dados);
   let quantas = 0;
   try {
-    await limitarEscritas((await obterContexto()).usuarioId);
+    // Até uma série mensal por linha da grade.
+    await limitarEscritas((await obterContexto()).usuarioId, 1, GRADE_DO_APP.length * ocorrenciasNoHorizonte('mensal'));
     const { preenchidas, criadas } = await salvarGrade(campos, GRADE_DO_APP);
     if (preenchidas === 0) throw new ErroDeNegocio('Preencha o valor de pelo menos uma conta.');
     if (criadas === 0) {
@@ -75,8 +78,9 @@ export async function adicionarVarias(_: EstadoDoFormulario, dados: FormData): P
 export async function salvarContaFixa(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
   const campos = lerFormulario(dados);
   try {
-    await limitarEscritas((await obterContexto()).usuarioId);
     const { id, ...serie } = zContaFixa.extend({ id: zId }).parse(campos);
+    // Mudar a frequência ou a data recria os vencimentos pendentes: uma série anual que vira semanal grava 55 linhas novas.
+    await limitarEscritas((await obterContexto()).usuarioId, 1, ocorrenciasNoHorizonte(serie.frequencia));
     await noEscopoDoUsuario((escopo) => editarRecorrencia(escopo, id, serie));
   } catch (erro) {
     return falha(erro, campos);

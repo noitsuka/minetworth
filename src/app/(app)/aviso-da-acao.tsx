@@ -1,7 +1,7 @@
 'use client';
 
-import { CircleAlert, CircleCheck } from 'lucide-react';
-import { useSearchParams } from 'next/navigation';
+import { CircleAlert, CircleCheck, X } from 'lucide-react';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { type KeyboardEvent, Suspense, useActionState, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Botao } from '@/componentes/botao';
 import estilos from './aviso-da-acao.module.css';
@@ -13,7 +13,8 @@ import type { EstadoDoFormulario } from './resultado';
  * código conhecido na URL, nunca texto livre: nada que alguém escreva num link aparece
  * na tela. O parâmetro sai da URL assim que o aviso é lido, para não voltar no recarregar.
  * Marcar como pago é à parte: o nome vem do cookie que a própria ação grava, e o aviso traz
- * o "Desfazer".
+ * o "Desfazer". Esse aviso não tem prazo (WCAG 2.2.1): fica até a pessoa fechar, apertar Esc,
+ * marcar outro item ou ir para outra página.
  */
 export const AVISOS = {
   'despesa-registrada': 'Despesa registrada.',
@@ -72,8 +73,6 @@ export const AVISOS = {
 export type CodigoDeAviso = keyof typeof AVISOS;
 
 const TEMPO_NA_TELA = 4000;
-// Com Desfazer, mais tempo: no toque o foco não vai até ele, e depois que some só resta editar o lançamento.
-const TEMPO_COM_DESFAZER = 10000;
 
 interface Desfazer {
   id: string;
@@ -118,6 +117,8 @@ interface EstadoDoAviso {
   vez: number;
   visivel: boolean;
   desfazer: Desfazer | null;
+  /** A página em que o aviso apareceu: em outra, ele fecha. */
+  caminho: string | null;
   /** O motivo quando o Desfazer é recusado; o botão continua para tentar de novo. */
   erro?: string;
 }
@@ -135,10 +136,11 @@ const visiveis = (seletor: string) => [...document.querySelectorAll(seletor)].fi
 
 function Conteudo() {
   const codigo = useSearchParams().get('aviso');
+  const caminho = usePathname();
   // Marcar como pago não navega: a página volta do servidor com a lista nova e desenha este
   // componente de novo, e é aí que o cookie aparece. No servidor e na hidratação ele não é lido.
   const cookie = useSyncExternalStore(semAssinatura, cookieDoDesfazer, semCookieNoServidor);
-  const [aviso, setAviso] = useState<EstadoDoAviso>({ codigo: null, cookie: null, mensagem: null, vez: 0, visivel: false, desfazer: null });
+  const [aviso, setAviso] = useState<EstadoDoAviso>({ codigo: null, cookie: null, mensagem: null, vez: 0, visivel: false, desfazer: null, caminho: null });
   const ref = useRef<HTMLDivElement>(null);
   const botaoDoDesfazer = useRef<HTMLButtonElement>(null);
   // A última entrada foi ponteiro (mouse, toque) ou teclado: o foco só se move para quem usa o teclado.
@@ -158,7 +160,10 @@ function Conteudo() {
     const desfazer = cookie && cookie !== aviso.cookie ? lerDesfazer(cookie) : null;
     const nova = codigo && codigo !== aviso.codigo && Object.hasOwn(AVISOS, codigo) ? AVISOS[codigo as CodigoDeAviso] : null;
     const mensagem = desfazer ? marcado(desfazer) : nova;
-    setAviso(mensagem ? { codigo, cookie, mensagem, vez: aviso.vez + 1, visivel: true, desfazer } : { ...aviso, codigo, cookie });
+    setAviso(mensagem ? { codigo, cookie, mensagem, vez: aviso.vez + 1, visivel: true, desfazer, caminho } : { ...aviso, codigo, cookie });
+  } else if (aviso.visivel && aviso.caminho !== caminho) {
+    // Sem prazo, o Desfazer não pode seguir a pessoa para outra página, onde o item nem aparece.
+    setAviso({ ...aviso, visivel: false });
   }
 
   // replaceState nativo atualiza useSearchParams sem pedir a página de novo ao servidor.
@@ -198,9 +203,9 @@ function Conteudo() {
   }, []);
 
   // Pelo teclado, o foco vai para o Desfazer, saia o item da lista (painel) ou fique no lugar com outra
-  // parcela (Dívidas); com o foco nele o aviso não some, e o Esc devolve o foco ao item, ao menu dele ou, se o
-  // item saiu da lista, ao que ficou no lugar. Com o ponteiro, o foco fica onde está, e o aviso some no
-  // tempo dele. Quem está digitando num campo não perde o lugar.
+  // parcela (Dívidas); o Esc ou o Fechar devolvem o foco ao item, ao menu dele ou, se o item saiu da lista,
+  // ao que ficou no lugar. Com o ponteiro, o foco fica onde está, e o aviso espera o Fechar. Quem está
+  // digitando num campo não perde o lugar.
   useEffect(() => {
     if (!aviso.visivel || !aviso.desfazer || peloPonteiro.current) return;
     const ativo = document.activeElement;
@@ -209,10 +214,13 @@ function Conteudo() {
     botaoDoDesfazer.current?.focus();
   }, [aviso.vez, aviso.visivel, aviso.desfazer]);
 
-  // preventDefault: o mesmo Esc fecharia também o menu de onde o item foi marcado (Lançamentos).
-  const fecharPeloTeclado = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape') return;
-    e.preventDefault();
+  // Pelo teclado, o foco volta para onde estava, para o item marcado ou, se ele saiu da lista, para o que
+  // ficou no lugar. Com o ponteiro, o foco não se move: levar a página até o título seria um salto.
+  const fechar = () => {
+    if (peloPonteiro.current) {
+      setAviso((atual) => ({ ...atual, visivel: false }));
+      return;
+    }
     const restantes = origem.current ? visiveis(origem.current.seletor) : [];
     const noLugar = origem.current ? restantes[Math.min(origem.current.posicao, restantes.length - 1)] : null;
     const alvo = [anterior.current, origem.current?.referencia, noLugar, origem.current?.titulo, document.querySelector('main h1')].find(visivel);
@@ -220,6 +228,12 @@ function Conteudo() {
     alvo?.focus();
     anterior.current = null;
     setAviso((atual) => ({ ...atual, visivel: false }));
+  };
+  // preventDefault: o mesmo Esc fecharia também o menu de onde o item foi marcado (Lançamentos).
+  const fecharPeloTeclado = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    fechar();
   };
 
   // Sem dependências: o item desfeito volta à lista quando a página chega do servidor, num desenho
@@ -253,14 +267,14 @@ function Conteudo() {
     return resultado;
   }, null);
 
-  // O tempo para enquanto o ponteiro está sobre o aviso, enquanto ele tem o foco (um toque no
-  // aviso o segura no celular) e enquanto a aba está oculta; depois continua de onde parou.
+  // Só o aviso sem Desfazer some sozinho. O tempo para enquanto o ponteiro está sobre ele, enquanto ele
+  // tem o foco e enquanto a aba está oculta; depois continua de onde parou.
   useEffect(() => {
     const elemento = ref.current;
-    if (!aviso.visivel || !elemento) return;
-    // O foco pode ter chegado antes dos ouvintes, como no Desfazer.
+    if (!aviso.visivel || aviso.desfazer || !elemento) return;
+    // O foco pode ter chegado antes dos ouvintes, como depois de desfazer pelo teclado.
     const pausas = { ponteiro: false, foco: elemento.contains(document.activeElement), aba: document.hidden };
-    let restante = aviso.desfazer ? TEMPO_COM_DESFAZER : TEMPO_NA_TELA;
+    let restante = TEMPO_NA_TELA;
     let inicio = 0;
     let tempo: number | undefined;
     const atualizar = () => {
@@ -309,6 +323,11 @@ function Conteudo() {
                 Desfazer
               </Botao>
             </form>
+          )}
+          {aviso.desfazer && (
+            <Botao variante="fantasma" pequeno icone aria-label="Fechar aviso" className={estilos.fechar} onClick={fechar}>
+              <X aria-hidden />
+            </Botao>
           )}
         </div>
       )}

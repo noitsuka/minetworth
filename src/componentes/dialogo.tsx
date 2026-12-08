@@ -16,6 +16,7 @@ export function Dialogo({
   botaoPequeno = true,
   titulo,
   descricao,
+  refDoBotao,
   children,
 }: {
   rotuloDoBotao: ReactNode;
@@ -23,6 +24,8 @@ export function Dialogo({
   botaoPequeno?: boolean;
   titulo: string;
   descricao?: ReactNode;
+  /** O botão que abre o diálogo, para quem precisa levar o foco até ele. */
+  refDoBotao?: Ref<HTMLButtonElement>;
   /** Pode receber a função de fechar, para formulários que fecham ao concluir. */
   children: ReactNode | ((fechar: () => void) => ReactNode);
 }) {
@@ -54,7 +57,7 @@ export function Dialogo({
   const fechar = () => (document.getElementById(idDoDialogo) as HTMLDialogElement | null)?.close();
   return (
     <>
-      <Botao variante={varianteDoBotao} pequeno={botaoPequeno} onClick={abrir} aria-haspopup="dialog">
+      <Botao ref={refDoBotao} variante={varianteDoBotao} pequeno={botaoPequeno} onClick={abrir} aria-haspopup="dialog">
         {rotuloDoBotao}
       </Botao>
       <dialog

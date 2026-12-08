@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { comoUsuario, criarBancoDeTeste, criarUsuarioDeTeste } from '../banco/banco-de-teste';
 import { lancamento, movimentoDeMeta } from '../banco/esquema';
@@ -27,6 +27,7 @@ import {
 } from './metas';
 import { garantirDadosIniciais } from './novo-usuario';
 import { definirOrcamento, listarOrcamentosDoMes, removerOrcamento } from './orcamentos';
+import { criarRecorrencia } from './recorrencias';
 
 let banco: Banco;
 let encerrar: () => Promise<void>;
@@ -408,6 +409,99 @@ describe('orçamentos', () => {
 
     const [orcamento] = await como('2026-12-01', (e) => listarOrcamentosDoMes(e, '2026-12'));
     expect(orcamento).toMatchObject({ utilizado: 30000, avaliacao: { nivel: 'ok', projecaoNoFimDoMes: 30000 } });
+  });
+
+  it('conta fixa e parcela já pagas entram no fim do mês uma vez só; o ritmo vale para os outros gastos', async () => {
+    const { como, categoria, contaId } = await novoUsuario('ritmo-sem-fixas');
+    const lazer = await categoria('Lazer');
+    await como('2026-12-05', async (e) => {
+      await definirOrcamento(e, { categoriaId: lazer, mes: '2026-12', valor: 30000, somenteEsteMes: false });
+      await criarRecorrencia(e, {
+        tipo: 'despesa',
+        descricao: 'Academia',
+        valor: 9990,
+        contaId,
+        categoriaId: lazer,
+        formaDePagamento: 'debito',
+        frequencia: 'mensal',
+        inicio: '2026-12-05',
+        fim: null,
+        observacoes: null,
+        primeiraJaEfetivada: true,
+      });
+      await registrarLancamento(e, {
+        tipo: 'despesa',
+        descricao: 'Bicicleta',
+        valor: 6000,
+        data: '2026-12-02',
+        contaId,
+        categoriaId: lazer,
+        efetivado: true,
+        formaDePagamento: 'pix',
+        parcelas: 3,
+        fatura: null,
+        observacoes: null,
+        etiquetas: [],
+      });
+    });
+
+    // Só a conta fixa e a parcela: o fim do mês é a soma delas, e não 119,90 ÷ 8 × 31 = 464,61.
+    const [soAFixaEAParcela] = await como('2026-12-08', (e) => listarOrcamentosDoMes(e, '2026-12'));
+    expect(soAFixaEAParcela).toMatchObject({ utilizado: 11990, avaliacao: { nivel: 'ok', projecaoNoFimDoMes: 11990 } });
+
+    // R$ 80,00 de gasto comum em 8 dias vira R$ 310,00 em 31; academia e parcela entram uma vez.
+    await como('2026-12-08', (e) => despesa(e, { contaId, categoriaId: lazer, valor: 8000, data: '2026-12-04' }));
+    const [comGastoComum] = await como('2026-12-08', (e) => listarOrcamentosDoMes(e, '2026-12'));
+    expect(comGastoComum).toMatchObject({ utilizado: 19990, avaliacao: { projecaoNoFimDoMes: 31000 + 11990 } });
+  });
+
+  it('o estorno de uma conta fixa ou de uma parcela sai do ritmo junto com ela', async () => {
+    const { como, categoria, contaId } = await novoUsuario('ritmo-com-estornos');
+    const lazer = await categoria('Lazer');
+    const serie = await como('2026-12-05', async (e) => {
+      await definirOrcamento(e, { categoriaId: lazer, mes: '2026-12', valor: 30000, somenteEsteMes: false });
+      return criarRecorrencia(e, {
+        tipo: 'despesa',
+        descricao: 'Academia',
+        valor: 9990,
+        contaId,
+        categoriaId: lazer,
+        formaDePagamento: 'debito',
+        frequencia: 'mensal',
+        inicio: '2026-12-05',
+        fim: null,
+        observacoes: null,
+        primeiraJaEfetivada: true,
+      });
+    });
+    const [academia] = await como('2026-12-05', (e) =>
+      e.tx.select({ id: lancamento.id }).from(lancamento).where(and(eq(lancamento.recorrenciaId, serie), eq(lancamento.efetivado, true))),
+    );
+    const [bicicleta] = await como('2026-12-02', (e) =>
+      registrarLancamento(e, {
+        tipo: 'despesa',
+        descricao: 'Bicicleta',
+        valor: 6000,
+        data: '2026-12-02',
+        contaId,
+        categoriaId: lazer,
+        efetivado: true,
+        formaDePagamento: 'pix',
+        parcelas: 3,
+        fatura: null,
+        observacoes: null,
+        etiquetas: [],
+      }),
+    );
+    await como('2026-12-06', async (e) => {
+      await estornarLancamento(e, academia!.id, { valor: 3000, data: '2026-12-06', fatura: null });
+      await estornarLancamento(e, bicicleta!, { valor: 2000, data: '2026-12-06', fatura: null });
+    });
+
+    // Academia de 99,90 com 30,00 de volta e parcela de 20,00 devolvida inteira: o mês termina em 69,90. Com os
+    // estornos no ritmo, seriam −50,00 ÷ 8 × 31 + 119,90 = −73,85.
+    const [orcamento] = await como('2026-12-08', (e) => listarOrcamentosDoMes(e, '2026-12'));
+    expect(orcamento).toMatchObject({ utilizado: 6990, depoisDeHoje: 6990, avaliacao: { projecaoNoFimDoMes: 6990 } });
   });
 
   it('remover tira o orçamento do mês em diante e preserva os meses anteriores', async () => {

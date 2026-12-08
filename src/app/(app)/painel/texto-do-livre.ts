@@ -1,4 +1,15 @@
 import { formatarData } from '@/dominio/datas';
+import type { Projecao } from '@/dominio/projecao';
+
+/**
+ * Rótulo da sobra do que entra depois do dia mais apertado: ela só conta no dia em que o dinheiro entra, e a
+ * primeira entrada depois dele existe sempre que há sobra (o saldo final passa do menor). Com o dia mais
+ * apertado hoje, ele continua sendo hoje até a receita entrar, então "amanhã" seria falso.
+ */
+export function quandoASobraConta({ passos, menorSaldo }: Pick<Projecao, 'passos' | 'menorSaldo'>): string {
+  const primeira = passos.find((passo) => passo.valor > 0 && passo.data > menorSaldo.data);
+  return primeira ? `Só conta a partir de ${formatarData(primeira.data, 'diaMes')}` : 'Ainda não conta';
+}
 
 /**
  * A frase que explica um livre para gastar negativo. Saldo que já começa negativo não é questão de

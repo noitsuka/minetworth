@@ -83,12 +83,43 @@
   text-decoration: underline;
 }
 
+/* Fechar: o X na cor do texto do aviso, colado ao Desfazer. */
+.aviso .fechar {
+  color: var(--superficie);
+}
+
+@media (hover: hover) {
+  .aviso .fechar:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--superficie) 14%, transparent);
+    color: var(--superficie);
+  }
+}
+
+.aviso .fechar:active:not(:disabled) {
+  background: color-mix(in oklab, var(--superficie) 20%, transparent);
+  color: var(--superficie);
+}
+
 /* O azul do foco some sobre o fundo invertido do tema escuro: dentro do aviso, o anel é da cor do texto. */
-.aviso .desfazer:focus-visible {
+.aviso .desfazer:focus-visible,
+.aviso .fechar:focus-visible {
   outline-color: var(--superficie);
 }
 
+/* O aviso com Desfazer fica até ser fechado: a rolagem pelo teclado deixa a faixa dele livre, para o
+   foco não parar escondido atrás dele (WCAG 2.4.11). */
+:global(html):has(.aviso:not([hidden]) .fechar) {
+  scroll-padding-bottom: calc(var(--altura-da-barra-inferior) + var(--espaco-6) + 4rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 1024px) {
+  :global(html):has(.aviso:not([hidden]) .fechar) {
+    scroll-padding-bottom: calc(var(--espaco-8) + 4rem);
+  }
+}
+
 @media (forced-colors: active) {
+  .aviso .fechar,
   .aviso .desfazer {
     color: ButtonText;
     border-color: ButtonText;

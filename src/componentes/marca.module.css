@@ -1,12 +1,10 @@
+/* Corpo de 22 px: maiúscula de 15,8 px. Com 18 px, o corpo do nome em texto de antes, o toco e o
+   pingo do i quase somem em tela 1× e o logotipo lê "MNetworth". */
 .marca {
   display: flex;
   align-items: center;
-  gap: var(--espaco-2);
   min-height: var(--alvo-minimo);
-  font-size: var(--tamanho-marca);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
+  font-size: 1.375rem;
   color: var(--texto);
   text-decoration: none;
 }
@@ -15,6 +13,22 @@
   text-decoration: none;
 }
 
-.marca > svg {
+/* O viewBox está em milésimos de eme: 5,267 × 0,804 em põe a maiúscula do desenho (720) na altura da
+   maiúscula da Manrope no mesmo corpo. A caixa vai do topo do pingo à sobra ótica do o, abaixo da base. */
+.logotipo {
   flex-shrink: 0;
+  width: 5.267em;
+  height: 0.804em;
+  fill: currentColor;
+}
+
+.peca {
+  fill: var(--marca);
+}
+
+/* Em cores forçadas, o logotipo inteiro na cor do texto do link (LinkText) ou da página. */
+@media (forced-colors: active) {
+  .peca {
+    fill: currentColor;
+  }
 }

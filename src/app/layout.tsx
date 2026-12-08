@@ -14,19 +14,35 @@ export const metadata: Metadata = {
   applicationName: 'MiNetworth',
   authors: [{ name: AUTOR.nome, url: AUTOR.perfil }],
   formatDetection: { telephone: false, email: false, address: false },
+  // Sem título e descrição: o Next copia os de cada página para og:title e og:description.
+  openGraph: { type: 'website', locale: 'pt_BR', siteName: 'MiNetworth' },
 };
 
-export const viewport: Viewport = {
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f4f6f5' },
-    { media: '(prefers-color-scheme: dark)', color: '#0e1311' },
-  ],
-};
+/** O tema fixado em Configurações (cookie gravado por acoes-da-sessao.ts); sem ele, vale o do sistema. */
+async function temaFixado() {
+  const tema = (await cookies()).get('tema')?.value;
+  return tema === 'claro' || tema === 'escuro' ? tema : undefined;
+}
+
+// A cor da barra do navegador é o --fundo (tokens.css) do tema que a página mostra.
+const FUNDO = { claro: '#f4f6f5', escuro: '#0e1311' } as const;
+
+// Lê o cookie, e não só a mídia: quem fixou o escuro com o sistema claro tinha a barra clara sobre a página escura.
+export async function generateViewport(): Promise<Viewport> {
+  const tema = await temaFixado();
+  return {
+    themeColor: tema
+      ? FUNDO[tema]
+      : [
+          { media: '(prefers-color-scheme: light)', color: FUNDO.claro },
+          { media: '(prefers-color-scheme: dark)', color: FUNDO.escuro },
+        ],
+  };
+}
 
 export default async function LayoutRaiz({ children }: { children: React.ReactNode }) {
-  const tema = (await cookies()).get('tema')?.value;
   return (
-    <html lang="pt-BR" className={manrope.variable} data-tema={tema === 'claro' || tema === 'escuro' ? tema : undefined}>
+    <html lang="pt-BR" className={manrope.variable} data-tema={await temaFixado()}>
       <body>{children}</body>
     </html>
   );

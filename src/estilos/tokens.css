@@ -146,6 +146,10 @@
   --atraso-pendente: 120ms;
   --atraso-esqueleto: 450ms;
 
+  /* Com movimento reduzido, o que espera o servidor esmaece no lugar do anel. 0,7 ainda se lê
+     ("Salvando…" fica entre 3,7:1 e 4:1 no botão verde, acima de 6:1 nos outros) e se distingue do parado. */
+  --opacidade-pendente: 0.7;
+
   --deslocamento-curto: 4px;
   --deslocamento: 8px;
   --deslocamento-longo: 16px;
@@ -156,7 +160,6 @@
   --escala-entrada: 0.98;
 
   --fundo-do-modal: rgb(0 0 0 / 0.35);
-  --tamanho-marca: 1.125rem;
 }
 
 :root[data-tema='claro'] {

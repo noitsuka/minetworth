@@ -15,8 +15,13 @@ export interface SerieMensal {
   cor: string;
   /** Um valor por mês, na ordem dos meses; negativo desce do zero. */
   valores: number[];
-  /** Nome na legenda, quando a cor não basta para separar a série das outras. */
+  /** Nome na legenda, quando a cor não basta para separar a série das outras. Séries com a mesma legenda aparecem uma vez. */
   legenda?: string;
+  /**
+   * 'sempre' escreve o "+" quando o valor sobe do zero, na leitura e no resumo: a despesa de um mês em que
+   * os estornos passaram dos gastos fica positiva e não pode ser lida como um gasto.
+   */
+  sinal?: 'sempre';
 }
 
 /** O mês que não terminou e o que dizer dele: "até hoje" no fluxo, "hoje" no patrimônio, "fatura aberta". */
@@ -118,12 +123,13 @@ export function GraficoDeColunas({
       amostra: 'bloco' as const,
       cor: series[k]!.cor,
       posicao: k,
+      sinal: series[k]!.sinal,
     })),
     detalhes: [{ nome: resultado.nome, valor: somas[i]!, sinal: resultado.sinal }],
   }));
 
   const itensSemValor: ItemDaLegenda[] = [
-    ...(linha ? series.map((s) => ({ nome: s.legenda ?? s.nome, amostra: 'bloco' as const, cor: s.cor })) : []),
+    ...(linha ? [...new Set(series.map((s) => s.legenda ?? s.nome))].map((nome) => ({ nome, amostra: 'bloco' as const, cor: series.find((s) => (s.legenda ?? s.nome) === nome)!.cor })) : []),
     ...(linha ? [{ nome: linha.nome, amostra: 'linha' as const, cor: 'var(--marca)' }] : []),
     ...(!mesParcial
       ? []
@@ -148,7 +154,7 @@ export function GraficoDeColunas({
                     {s.nome}
                   </dt>
                   <dd>
-                    <Valor centavos={somar(s.valores)} oculto={oculto} />
+                    <Valor centavos={somar(s.valores)} sinal={s.sinal} oculto={oculto} />
                   </dd>
                 </div>
               ))}

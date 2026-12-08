@@ -260,14 +260,22 @@ export function FormularioDeEscolhaDeNome() {
 export function FormularioDeVerificacao({ para }: { para?: string }) {
   const [estado, acao, pendente] = useActionState<EstadoDaAutenticacao, FormData>(verificarCodigo, null);
   const formulario = useFocoNoErro(estado, recusado(estado));
+  // Controlado pelo mesmo motivo dos códigos da recuperação: a recusa não apaga o que foi digitado.
+  const [codigo, setCodigo] = useState('');
   return (
     <form ref={formulario} action={acao} className={estilos.formulario} noValidate>
       <Erro estado={estado} />
       <input type="hidden" name="para" value={para ?? ''} />
+      {/* Sem teclado numérico e sem maiúscula automática: o código de reserva mistura letras maiúsculas e
+          minúsculas, e o Better Auth o compara exatamente como foi gerado. */}
       <CampoTexto
         rotulo="Código"
         name="codigo"
-        inputMode="numeric"
+        value={codigo}
+        onChange={(e) => setCodigo(e.target.value)}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
         autoComplete="one-time-code"
         maxLength={20}
         className={estilos.codigo}

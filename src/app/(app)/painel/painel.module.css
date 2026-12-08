@@ -229,11 +229,6 @@
   font-weight: 700;
 }
 
-.conta .zerado dd {
-  color: var(--texto-terciario);
-  font-weight: 600;
-}
-
 /* O fecho: a faixa do livre para gastar na largura toda da folha. */
 .fecho {
   min-width: 0;
@@ -425,11 +420,6 @@
 
 .vencimentos {
   container-type: inline-size;
-}
-
-.totalNoSubtitulo {
-  color: var(--texto);
-  font-weight: 700;
 }
 
 .dias {
@@ -648,7 +638,7 @@
   grid-column: 1 / -1;
 }
 
-/* ── Contas e cartões ── */
+/* ── Cartões ── */
 
 /* Um bloco por cartão, com a mesma resposta ao ponteiro e ao foco das linhas de lista: o nome é o
    link, e o ::after estende o alvo para o bloco inteiro. */
@@ -656,13 +646,13 @@
   list-style: none;
   padding: 0;
   display: grid;
-  margin: var(--espaco-4) calc(var(--espaco-2) * -1) 0;
+  margin: 0 calc(var(--espaco-2) * -1);
 }
 
 .cartao {
   position: relative;
   display: grid;
-  grid-template-columns: 10px minmax(0, 1fr) auto;
+  grid-template-columns: 10px minmax(0, 1fr);
   align-items: baseline;
   gap: var(--espaco-1) var(--espaco-3);
   padding: var(--espaco-3) var(--espaco-2);
@@ -676,6 +666,10 @@
   inset-inline: var(--espaco-2);
   top: 0;
   border-top: 1px solid var(--borda);
+}
+
+.cartao:first-child::before {
+  content: none;
 }
 
 @media (hover: hover) {
@@ -729,10 +723,6 @@
   font-size: var(--tamanho-legenda);
   font-weight: 600;
   color: var(--texto-terciario);
-}
-
-.valorDoCartao {
-  font-weight: 700;
 }
 
 .limite {

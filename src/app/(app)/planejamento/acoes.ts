@@ -28,9 +28,10 @@ import {
  * limite por usuário, fora da transação.
  */
 
-async function limitar(): Promise<{ hoje: string }> {
+/** `linhas`: quantos lançamentos a ação pode gravar de uma vez (as parcelas do cronograma de uma dívida). */
+async function limitar(linhas = 1): Promise<{ hoje: string }> {
   const contexto = await obterContexto();
-  await limitarEscritas(contexto.usuarioId);
+  await limitarEscritas(contexto.usuarioId, 1, linhas);
   return contexto;
 }
 
@@ -132,8 +133,9 @@ export async function excluirMeta(_: EstadoDoFormulario, dados: FormData): Promi
 export async function criarDivida(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
   const campos = lerFormulario(dados);
   try {
-    await limitar();
     const divida = esquemaDaDivida.parse(campos);
+    // O cronograma grava uma linha por parcela, até 480, e o teto do dia conta cada uma.
+    await limitar(divida.cronograma?.quantidade ?? 1);
     await noEscopoDoUsuario((escopo) => dividas.criarDivida(escopo, divida));
   } catch (erro) {
     return falha(erro, campos);

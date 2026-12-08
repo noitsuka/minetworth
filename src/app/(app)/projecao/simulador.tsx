@@ -115,7 +115,7 @@ export function Simulador({
   const indisponivel = (tipo: TipoDeHipotese): string | null => {
     if (tipo === 'compra-parcelada' && cartoes.length === 0) return 'Para simular uma compra parcelada, cadastre um cartão.';
     if (tipo === 'cancelar-recorrencia' && recorrencias.length === 0) return 'Não há contas fixas ativas para cancelar.';
-    if (tipo === 'adiar' && dados.recebimentos.length === 0) return `Não há recebimentos previstos até ${fim}.`;
+    if (tipo === 'adiar' && dados.recebimentos.length === 0) return `Para simular um recebimento atrasado, é preciso ter um recebimento previsto até ${fim}.`;
     return null;
   };
   const faltas = ORDEM.map(indisponivel).filter((f) => f !== null);

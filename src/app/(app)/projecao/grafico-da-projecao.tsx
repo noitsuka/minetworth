@@ -142,8 +142,10 @@ export function GraficoDaProjecao({
   // O número em negrito e o que ele é embaixo, como nas outras notas; com os valores ocultos, só o que ele é.
   const numero = (saldo: number) => (oculto ? undefined : textoDoValor(saldo));
   // Em duas linhas: o primeiro dia negativo costuma vir logo depois de hoje, rente à borda esquerda, e a
-  // nota estreita cabe antes da próxima subida da linha.
-  if (negativo) nota(negativo.data, negativo.saldo, numero(negativo.saldo), `fica negativo\nem ${quando(negativo.data)}`, 60, ['abaixo', 'acima']);
+  // nota estreita cabe antes da próxima subida da linha. Ela fica presa ao zero, no dia em que a linha o
+  // cruza, e de preferência acima dele: abaixo, a linha do cenário costuma seguir descendo, e o zero
+  // tracejado não pode riscar o texto.
+  if (negativo) nota(negativo.data, 0, numero(negativo.saldo), `fica negativo\nem ${quando(negativo.data)}`, 60, ['acima', 'abaixo']);
   if (destaque && destaque.data !== negativo?.data) nota(destaque.data, destaque.saldo, numero(destaque.saldo), `dia mais apertado · ${quando(destaque.data)}`, 60, ['abaixo', 'acima']);
   const queda = comparacao || totalDeDias > DIAS_COM_FIM_DO_MES ? null : maiorQueda(projecao.pontos);
   const saidasDaQueda = queda ? movimentos.filter((m) => m.data === queda.data && m.valor < 0) : [];
@@ -163,7 +165,12 @@ export function GraficoDaProjecao({
   const lugares = lugaresDasNotas(
     notas.slice(0, 2).map((n) => n.geometria),
     obstaculos,
-    series.map((s) => ({ pontos: s.pontos.map((p) => ({ x: x(p.data), y: y(p.saldo) })) })),
+    [
+      ...series.map((s) => ({ pontos: s.pontos.map((p) => ({ x: x(p.data), y: y(p.saldo) })) })),
+      // Com saldo negativo, o zero tracejado também: texto riscado por ele parece cortado. Sem lugar, a nota
+      // some, e o Aviso acima do gráfico diz o mesmo dia.
+      ...(inicio < 0 ? [{ pontos: [{ x: 0, y: y(0) }] }] : []),
+    ],
   );
 
   const finalDe = (s: SerieDoGrafico) => s.pontos.at(-1)!.saldo;

@@ -163,6 +163,11 @@
   justify-items: start;
 }
 
+/* Recebe o foco só para o leitor de tela começar daqui; o anel ficaria em volta de um parágrafo. */
+.instrucao:focus {
+  outline: none;
+}
+
 /* O Copiar, depois da lista. */
 .codigos > :last-child {
   margin-top: var(--espaco-3);

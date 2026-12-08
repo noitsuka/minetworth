@@ -1,5 +1,6 @@
 import 'server-only';
 import { and, desc, eq, gt, gte, inArray, lte, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { adicionarMesesAoMes, fimDoMes, primeiroDiaDoMes } from '@/dominio/datas';
 import { type AvaliacaoDoOrcamento, avaliarOrcamento } from '@/dominio/planejamento';
 import { categoria, lancamento, orcamento } from '../banco/esquema';
@@ -11,7 +12,11 @@ export interface OrcamentoDoMes {
   planejado: number;
   /** Despesas efetivadas no mês, em contas e cartões, descontados os estornos. */
   utilizado: number;
-  /** Parte do utilizado com data depois de hoje, como parcelas do cartão. */
+  /**
+   * Parte do utilizado que entra no fim do mês uma vez só, fora do ritmo: data depois de hoje (parcela do
+   * cartão que já nasce efetivada), contas fixas e parcelas, que têm data marcada e não seguem o ritmo dos
+   * outros gastos. O estorno segue o lançamento que ele desfaz.
+   */
   depoisDeHoje: number;
   /** Despesas ainda pendentes no mês. */
   previsto: number;
@@ -88,6 +93,8 @@ export async function removerOrcamento(escopo: Escopo, categoriaId: string, mes:
   }
 }
 
+const original = alias(lancamento, 'original');
+
 export async function listarOrcamentosDoMes(escopo: Escopo, mes: string): Promise<OrcamentoDoMes[]> {
   const { tx, usuarioId, hoje } = escopo;
   const vigentes = (
@@ -105,18 +112,21 @@ export async function listarOrcamentosDoMes(escopo: Escopo, mes: string): Promis
 
   const anteriores = [-3, -2, -1].map((n) => adicionarMesesAoMes(mes, n));
   const mesDoLancamento = sql<string>`to_char(${lancamento.data}, 'YYYY-MM')`;
-  // Estorno é despesa com valor positivo: a soma já sai líquida.
+  const foraDoRitmo = (l: typeof lancamento | typeof original) => sql`(${l.data} > ${hoje} or ${l.recorrenciaId} is not null or ${l.parcelamentoId} is not null)`;
+  // Estorno é despesa com valor positivo: a soma já sai líquida. O estorno de uma conta fixa ou de uma parcela sai do
+  // ritmo com ela; no ritmo, só ele, viraria um gasto negativo multiplicado pelos dias do mês.
   const gastos = await tx
     .select({
       categoriaId: lancamento.categoriaId,
       mes: mesDoLancamento,
       utilizado: sql<number>`coalesce(-sum(${lancamento.valor}) filter (where ${lancamento.efetivado}), 0)`.mapWith(Number),
-      depoisDeHoje: sql<number>`coalesce(-sum(${lancamento.valor}) filter (where ${lancamento.efetivado} and ${lancamento.data} > ${hoje}), 0)`.mapWith(
+      depoisDeHoje: sql<number>`coalesce(-sum(${lancamento.valor}) filter (where ${lancamento.efetivado} and (${foraDoRitmo(lancamento)} or ${foraDoRitmo(original)})), 0)`.mapWith(
         Number,
       ),
       previsto: sql<number>`coalesce(-sum(${lancamento.valor}) filter (where not ${lancamento.efetivado}), 0)`.mapWith(Number),
     })
     .from(lancamento)
+    .leftJoin(original, and(eq(original.id, lancamento.estornoDeId), eq(original.usuarioId, usuarioId)))
     .where(
       and(
         eq(lancamento.usuarioId, usuarioId),

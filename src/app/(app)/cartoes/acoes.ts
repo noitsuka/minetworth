@@ -56,7 +56,8 @@ export async function pagar(_: EstadoDoFormulario, dados: FormData): Promise<Est
     const pagamento = z
       .object({ cartaoId: zId, fatura: zFatura, contaId: z.uuid('Escolha a conta de onde sai o pagamento.'), valor: zValor, data: zData })
       .parse(campos);
-    await limitarEscritas((await obterContexto()).usuarioId);
+    // Pagamento, devolução e saldo levado gravam duas linhas cada: as duas pernas ou os dois ajustes.
+    await limitarEscritas((await obterContexto()).usuarioId, 1, 2);
     await noEscopoDoUsuario((escopo) => pagarFatura(escopo, pagamento));
     destino = paraAFatura(pagamento.cartaoId, pagamento.fatura, 'fatura-paga');
   } catch (erro) {
@@ -74,7 +75,7 @@ export async function devolver(_: EstadoDoFormulario, dados: FormData): Promise<
     const devolucao = z
       .object({ cartaoId: zId, contaId: z.uuid('Escolha a conta que recebe o crédito.'), valor: zValor, data: zData })
       .parse(campos);
-    await limitarEscritas((await obterContexto()).usuarioId);
+    await limitarEscritas((await obterContexto()).usuarioId, 1, 2);
     await noEscopoDoUsuario((escopo) => devolverCredito(escopo, devolucao));
     cartaoId = devolucao.cartaoId;
   } catch (erro) {
@@ -89,7 +90,7 @@ export async function levarSaldo(_: EstadoDoFormulario, dados: FormData): Promis
   let destino: string;
   try {
     const { cartaoId, fatura } = z.object({ cartaoId: zId, fatura: zFatura }).parse(campos);
-    await limitarEscritas((await obterContexto()).usuarioId);
+    await limitarEscritas((await obterContexto()).usuarioId, 1, 2);
     await noEscopoDoUsuario((escopo) => levarSaldoParaProximaFatura(escopo, cartaoId, fatura));
     destino = paraAFatura(cartaoId, fatura, 'saldo-levado');
   } catch (erro) {

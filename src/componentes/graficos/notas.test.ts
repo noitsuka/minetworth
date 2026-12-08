@@ -82,6 +82,17 @@ describe('lugaresDasNotas', () => {
     expect(segunda).toEqual([null, null, null, null]);
   });
 
+  it('de um grupo, aparece em cada faixa só a primeira versão que tem lugar', () => {
+    // A versão larga, à direita, só cabe nos planos largos; a estreita, à esquerda, fica com os outros e some onde a
+    // larga aparece, mesmo sem cruzar com ela. Nota de outro grupo não é afetada.
+    const versoes = [nota({ x: 30, largura: 300, grupo: 'g' }), nota({ x: 30, lado: 'esquerda', largura: 60, grupo: 'g' }), nota({ x: 85, y: 70, largura: 20 })];
+    expect(lugaresDasNotas(versoes, [], plana)).toEqual([
+      [null, null, 'abaixo', 'abaixo'],
+      ['abaixo', 'abaixo', null, null],
+      ['abaixo', 'abaixo', 'abaixo', 'abaixo'],
+    ]);
+  });
+
   it('tenta os lugares na ordem e fica com o primeiro que não cruza a linha', () => {
     // A linha passa logo abaixo do ponto: embaixo cruzaria, em cima está livre.
     const linhas = [{ pontos: [{ x: 0, y: 40 }] }];

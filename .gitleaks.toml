@@ -24,7 +24,12 @@ tags = ["email"]
 [allowlist]
 description = "Valores fictícios de teste e exemplo"
 regexes = [
-  '''segredo-dos-testes-e2e-nao-usar-em-producao''',
+  # Segredos fixos dos testes de unidade e E2E (segredo-dos-testes-de-unidade-…, segredo-dos-testes-e2e-…,
+  # segredo-de-teste-com-…). A regra genérica do Gitleaks pode pegá-los pela entropia.
+  '''segredo-(?:de|dos)-testes?-''',
+  # Exemplos de URL do banco na documentação, com SENHA ou ... no lugar da senha (docs/IMPLANTACAO.md).
+  # Uma senha de verdade, como npg_..., continua acusada.
+  '''^postgres(?:ql)?://[^:\s/@]+:(?:SENHA|\.\.\.)@''',
 ]
 paths = [
   '''^\.env\.exemplo$''',

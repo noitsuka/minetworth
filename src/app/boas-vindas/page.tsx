@@ -108,8 +108,8 @@ export default async function PaginaDeBoasVindas({ searchParams }: Props) {
         <div className={estilos.progresso}>
           <div className={estilos.passoAtual}>
             <span>{passo < 5 ? `Passo ${passo} de 4` : 'Resumo'}</span>
-            {/* Do passo 2 em diante a conta já existe: o resto pode ficar para depois, direto para o painel. */}
-            {passo > 1 && passo < 5 && (
+            {/* Tudo pode ficar para depois, inclusive a conta: sem ela, o painel abre no convite para cadastrá-la. */}
+            {passo < 5 && (
               <form action={concluir}>
                 <Botao type="submit" variante="fantasma" pequeno aria-describedby="nota-terminar-depois">
                   Terminar depois
@@ -119,7 +119,7 @@ export default async function PaginaDeBoasVindas({ searchParams }: Props) {
           </div>
           <BarraDeProgresso proporcao={Math.min(passo / 4, 1)} rotulo="Progresso das boas-vindas" />
           {/* O botão fica fora do formulário do passo: o que foi digitado nele se perde, e a pessoa precisa saber antes. */}
-          {passo > 1 && passo < 5 && (
+          {passo < 5 && (
             <p id="nota-terminar-depois" className={estilos.notaDoProgresso}>
               Terminar depois não salva o que estiver preenchido neste passo.
             </p>

@@ -67,9 +67,9 @@
   }
 }
 
-/* Só o recuo, alinhado aos ícones dos itens: tamanho e símbolo vêm da Marca. */
+/* Recuo que põe a haste do M na coluna da tinta dos ícones dos itens (x = 30). */
 .marca {
-  padding-inline: var(--espaco-2);
+  padding-inline: calc(var(--espaco-3) + 2px);
 }
 
 .novo :global(.lucide) {
@@ -357,7 +357,7 @@
 
 @keyframes item-esmaece {
   to {
-    opacity: 0.45;
+    opacity: var(--opacidade-pendente);
   }
 }
 

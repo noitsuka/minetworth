@@ -170,7 +170,8 @@ export default async function PaginaInicial({ searchParams }: { searchParams: Pr
               <p>Funciona no navegador do celular e do computador, sem instalar nada.</p>
               <LinkDeBotao href="/criar-conta">Criar conta gratuita</LinkDeBotao>
               <p className={estilos.letraMiuda}>
-                Sem e-mail, quem esquece a senha usa um dos códigos de recuperação que recebe ao criar a conta. A{' '}
+                Como a conta não tem e-mail, quem esquece a senha escolhe uma nova com um dos códigos de recuperação que recebe ao criar a conta. Em
+                Configurações, você pode ligar a verificação em duas etapas, que pede também um código do app autenticador no celular. A{' '}
                 <Link href="/privacidade">política de privacidade</Link> diz quem guarda os seus dados e por quanto tempo.
               </p>
             </div>

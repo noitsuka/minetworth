@@ -14,6 +14,8 @@ export interface SerieNaLeitura {
   cor: string;
   /** Posição na legenda, quando a leitura lista as séries em outra ordem (a pilha, de cima para baixo). */
   posicao?: number;
+  /** 'sempre' escreve o "+" no positivo, quando a série costuma ser negativa e o sinal muda o sentido. */
+  sinal?: 'sempre';
 }
 
 export interface DetalheNaLeitura {
@@ -42,7 +44,7 @@ function texto(valor: number, oculto: boolean, sinal?: 'sempre') {
 }
 
 function anuncio(p: PontoDaLeitura, oculto: boolean) {
-  const valores = [...p.series.map((s) => `${s.nome}, ${texto(s.valor, oculto)}`), ...(p.detalhes ?? []).map((d) => `${d.nome}, ${texto(d.valor, oculto, d.sinal)}`)];
+  const valores = [...p.series.map((s) => `${s.nome}, ${texto(s.valor, oculto, s.sinal)}`), ...(p.detalhes ?? []).map((d) => `${d.nome}, ${texto(d.valor, oculto, d.sinal)}`)];
   return [`${p.titulo}: ${valores.join('; ')}`, ...(p.nota ?? [])].join('. ');
 }
 
@@ -280,7 +282,7 @@ export function LeituraDoGrafico({
                 {ponto.series.map((s, i) => (
                   <li key={`${i}-${s.nome}`}>
                     <Chave amostra={s.amostra} cor={s.cor} serie={s.posicao ?? i} />
-                    <Valor centavos={s.valor} oculto={oculto} className={estilos.valor} />
+                    <Valor centavos={s.valor} sinal={s.sinal} oculto={oculto} className={estilos.valor} />
                     <span className={estilos.nome}>{s.nome}</span>
                   </li>
                 ))}

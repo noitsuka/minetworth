@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { explicacaoDoNegativo } from './texto-do-livre';
+import { projetarSaldo, type Movimento } from '@/dominio/projecao';
+import { explicacaoDoNegativo, quandoASobraConta } from './texto-do-livre';
 
 // Saldo de hoje positivo, uma receita que cobre as contas, mas chega depois delas.
 const base = {
@@ -45,5 +46,24 @@ describe('explicacaoDoNegativo', () => {
     expect(explicacaoDoNegativo({ ...base, entra: 0, primeiroDiaNegativo: base.hoje })).toBe(
       'As contas até 31 de dez passam do saldo de hoje, e ele fica negativo hoje.',
     );
+  });
+});
+
+describe('quandoASobraConta', () => {
+  const movimento = (data: string, valor: number): Movimento => ({ id: `${data}${valor}`, data, descricao: 'x', valor, tipo: valor > 0 ? 'receita' : 'despesa', certeza: 'previsto' });
+  // R$ 1.000,00 em conta, aluguel atrasado de R$ 3.000,00, condomínio de R$ 500,00 hoje, salário de R$ 5.000,00 em 20/12 e internet em 26/12.
+  const apertado = [movimento('2026-12-01', -300000), movimento('2026-12-08', -50000), movimento('2026-12-20', 500000), movimento('2026-12-26', -10000)];
+  const quando = (hoje: string, movimentos: Movimento[]) => quandoASobraConta(projetarSaldo({ hoje, saldoAtual: 100000, movimentos }, '2026-12-31'));
+
+  it('com o dia mais apertado hoje, a data em que o dinheiro entra, não "amanhã"', () => {
+    expect(projetarSaldo({ hoje: '2026-12-08', saldoAtual: 100000, movimentos: apertado }, '2026-12-31').menorSaldo.data).toBe('2026-12-08');
+    expect(quando('2026-12-08', apertado)).toBe('Só conta a partir de 20 de dez');
+    // No dia seguinte, sem nada ter entrado, o dia mais apertado continua sendo hoje, e a data continua a mesma.
+    expect(quando('2026-12-09', apertado)).toBe('Só conta a partir de 20 de dez');
+  });
+
+  it('com o dia mais apertado adiante, a primeira entrada depois dele; a do próprio dia já está no menor saldo', () => {
+    const contas = [movimento('2026-12-10', 30000), movimento('2026-12-10', -120000), movimento('2026-12-20', 500000), movimento('2026-12-22', 20000)];
+    expect(quando('2026-12-08', contas)).toBe('Só conta a partir de 20 de dez');
   });
 });

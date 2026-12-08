@@ -10,8 +10,11 @@ next-env.d.ts
 .env.*
 !.env.exemplo
 
-# Banco local (PGlite) e e-mails gravados em desenvolvimento
+# Banco local (PGlite), diagnósticos e rascunhos fora do Git
 .dados/
+
+# Cópias do banco (pg_dump): nunca no repositório
+*.dump
 
 # Playwright
 test-results/
@@ -19,6 +22,11 @@ playwright-report/
 blob-report/
 
 .vercel/
+
+# Ferramentas locais do autor (Claude Code, graphify)
+.claude/
+graphify-out/
+
 .DS_Store
 Thumbs.db
 *.log
