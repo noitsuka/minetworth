@@ -1,5 +1,5 @@
-/* Corpo de 22 px: maiúscula de 15,8 px. Com 18 px, o corpo do nome em texto de antes, o toco e o
-   pingo do i quase somem em tela 1× e o logotipo lê "MNetworth". */
+/* Corpo de 22 px: maiúscula de 15,8 px. Com 18 px, o toco e o pingo do i quase somem em tela 1× e o
+   logotipo lê "MNetworth". */
 .marca {
   display: flex;
   align-items: center;

@@ -1,7 +1,5 @@
 import { PGlite } from '@electric-sql/pglite';
-import { createOTP } from '@better-auth/utils/otp';
 import { symmetricEncrypt } from 'better-auth/crypto';
-import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -9,7 +7,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { autenticacao } from '../autenticacao';
 import { listarFaturas, pagarFatura } from '../casos-de-uso/cartoes';
 import { categoriaPeloNome } from '../casos-de-uso/categorias';
 import { criarCartao, criarConta } from '../casos-de-uso/contas';
@@ -24,18 +21,10 @@ import { comoUsuario } from './banco-de-teste';
 import * as esquema from './esquema';
 import { type Banco, emTransacaoDoUsuario } from './transacao';
 
-// Um banco como o de produção criado antes da 0006: contas de e-mail com dados financeiros em todas as tabelas
-// do usuário. Aplicadas a 0006 e as seguintes, e depois a escolha do nome pelo Better Auth real, nenhuma linha
-// financeira, credencial, sessão antiga ou 2FA pode mudar. (Em produção não haverá conta antiga: o banco de
-// produção nasce depois da 0006. O teste cobre os bancos locais e a própria migração.)
+// Um banco criado antes da 0006, com contas de e-mail e dados financeiros em todas as tabelas do usuário.
+// Aplicadas a 0006 e as seguintes, nenhuma linha financeira, credencial, sessão ou 2FA pode mudar.
 const SEGREDO = 'segredo-dos-testes-de-unidade-0123456789';
-const bd = vi.hoisted(() => {
-  vi.stubEnv('DATABASE_URL', 'postgres://teste@127.0.0.1:1/teste');
-  vi.stubEnv('BETTER_AUTH_SECRET', 'segredo-dos-testes-de-unidade-0123456789');
-  vi.stubEnv('BETTER_AUTH_URL', 'http://localhost:3000');
-  vi.stubEnv('VERIFICAR_SENHA_VAZADA', 'nao');
-  return { atual: undefined as unknown };
-});
+const bd = vi.hoisted(() => ({ atual: undefined as unknown }));
 vi.mock('./cliente', () => ({
   banco: () => bd.atual,
   comUsuario: (usuarioId: string, operacao: Parameters<typeof emTransacaoDoUsuario>[2]) => emTransacaoDoUsuario(bd.atual as Banco, usuarioId, operacao),
@@ -202,7 +191,6 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(async () => {
-  vi.unstubAllEnvs();
   await cliente.close();
   await rm(pastaAte0005, { recursive: true, force: true });
 });
@@ -238,40 +226,4 @@ describe('0006 e seguintes sobre um banco com contas antigas', () => {
     expect(await consultar(`select to_regclass('public.rate_limit') as tabela`)).toEqual([{ tabela: null }]);
     expect(await consultar(`select count(*)::int n from codigo_de_recuperacao`)).toEqual([{ n: 0 }]);
   });
-
-  it('cada conta antiga entra com e-mail e senha (e o 2FA, se tiver), escolhe o nome, e nada além de nome, e-mail e códigos muda', async () => {
-    const api = autenticacao().api;
-    const sessaoDe = (cabecalhos: Headers) => cabecalhos.get('set-cookie')?.match(/minetworth\.(session_token|two_factor)=[^;]+/)?.[0] ?? '';
-
-    for (const c of CONTAS) {
-      const entrada = await api.signInEmail({ body: { email: c.email, password: SENHA }, returnHeaders: true });
-      let cookie = sessaoDe(entrada.headers);
-      if (c.doisFatores) {
-        expect(entrada.response).toMatchObject({ twoFactorRedirect: true });
-        const codigo = await createOTP(SEGREDO_TOTP, { digits: 6, period: 30 }).totp();
-        cookie = sessaoDe((await api.verifyTOTP({ body: { code: codigo }, headers: new Headers({ cookie }), returnHeaders: true })).headers);
-      }
-      const { codigos } = await api.escolherNomeDeUsuario({ body: { nomeDeUsuario: `nome.${c.id.slice(-1)}` }, headers: new Headers({ cookie }) });
-      expect(codigos).toHaveLength(10);
-    }
-
-    expect(await retratoFinanceiro()).toEqual(financeiroAntes);
-    const depois = await retratoDaAutenticacao();
-    expect(depois.account).toEqual(autenticacaoAntes.account);
-    expect(depois.two_factor).toEqual(autenticacaoAntes.two_factor);
-    expect(depois.user).toEqual(autenticacaoAntes.user);
-    // As sessões e o aparelho confiável de antes continuam; as entradas de agora acrescentaram sessões.
-    expect(depois.session).toEqual(expect.arrayContaining(autenticacaoAntes.session as unknown[]));
-    expect(depois.verification).toEqual(expect.arrayContaining(autenticacaoAntes.verification as unknown[]));
-    expect(await consultar(`select id, email, username from "user" order by id`)).toEqual(CONTAS.map((c) => ({ id: c.id, email: null, username: `nome.${c.id.slice(-1)}` })));
-    expect(await consultar(`select usuario_id, count(*)::int n from codigo_de_recuperacao group by usuario_id order by usuario_id`)).toEqual(
-      CONTAS.map((c) => ({ usuario_id: c.id, n: 10 })),
-    );
-
-    // Daqui em diante, entram pelo nome com a mesma senha; a conta com 2FA continua pedindo o código.
-    expect(await api.signInUsername({ body: { username: 'nome.a', password: SENHA } })).toMatchObject({ user: { id: 'antiga-a' } });
-    expect(await api.signInUsername({ body: { username: 'nome.c', password: SENHA } })).toMatchObject({ twoFactorRedirect: true });
-    const [conta] = await banco.select({ doisFatores: esquema.user.twoFactorEnabled }).from(esquema.user).where(eq(esquema.user.id, 'antiga-c'));
-    expect(conta!.doisFatores).toBe(true);
-  }, 60_000);
 });

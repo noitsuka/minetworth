@@ -40,8 +40,8 @@ export default function PoliticaDePrivacidade() {
           <li>Não há publicidade, venda de dados, análise de uso (analytics) nem treinamento de inteligência artificial com eles.</li>
           <li>Você exporta tudo em JSON e CSV e exclui a conta pelo próprio app.</li>
           <li>
-            Os dados da conta ficam no banco de dados do Neon, e a Vercel hospeda o app. A <a href="#secao-4">seção 4</a> diz o
-            que cada um recebe.
+            Os dados da conta ficam no banco de dados do Neon, a Vercel hospeda o app e a Cloudflare faz a verificação contra
+            robôs das telas de entrar, criar conta e recuperar a conta. A <a href="#secao-4">seção 4</a> diz o que cada um recebe.
           </li>
         </ul>
       </section>
@@ -127,9 +127,10 @@ export default function PoliticaDePrivacidade() {
         </li>
         <li>
           <strong>Segurança:</strong> para cada sessão aberta, o endereço IP, o navegador e o sistema do aparelho (user agent) e
-          as datas de início e de expiração; contagens de tentativas de acesso, que barram quem tenta adivinhar senhas; e, no
+          as datas de início e de expiração; contagens de tentativas de acesso, que barram quem tenta adivinhar senhas; no
           cookie do navegador reconhecido (<a href="#secao-6">seção 6</a>), um número aleatório que identifica o navegador em
-          que você já entrou.
+          que você já entrou; e o código gerado pela verificação contra robôs (<a href="#secao-4">seção 4</a>), que o servidor
+          confere uma vez com a Cloudflare.
         </li>
       </ul>
       <p>
@@ -155,8 +156,10 @@ export default function PoliticaDePrivacidade() {
         <li>
           <strong>Proteger a sua conta e o serviço</strong>: limitar tentativas, reconhecer o navegador em que você já entrou,{' '}
           {checaSenhaVazada && 'recusar senhas que já apareceram em vazamentos, '}recusar nomes de usuário que imitam a
-          MiNetworth ou ofendem e mostrar as sessões abertas. Base legal: legítimo interesse (art. 7º, IX), voltado à segurança
-          da própria conta e do serviço.
+          MiNetworth ou ofendem, mostrar as sessões abertas e verificar, nas telas de entrar, criar conta e recuperar a conta,
+          que o pedido não vem de um robô. Base legal: legítimo interesse (art. 7º, IX), voltado à segurança da própria conta e
+          do serviço. A verificação contra robôs também é etapa necessária dessas três telas, o que a apoia ainda na execução
+          do contrato (art. 7º, V).
         </li>
         <li>
           <strong>Guardar o registro do aceite</strong>, para que você e o responsável saibam quais termos e qual política
@@ -185,6 +188,19 @@ export default function PoliticaDePrivacidade() {
           <strong>Vercel</strong>, hospedagem da aplicação: processa cada acesso, o que inclui o endereço IP e o que você
           envia nas telas.
         </li>
+        <li>
+          <strong>Cloudflare</strong>, verificação contra robôs (Turnstile) nas telas de entrar, criar conta e recuperar a conta.
+          Ao abrir uma delas, o navegador carrega a verificação direto da Cloudflare, que recebe o endereço IP, o navegador e o
+          sistema do aparelho (user agent), sinais técnicos da conexão e do navegador e o endereço do site. Ela não recebe o que
+          você digita no formulário. Quase sempre a verificação não aparece; quando desconfia do acesso, a Cloudflare mostra uma
+          caixa para marcar. O servidor da MiNetworth manda à Cloudflare só o código que a verificação gerou, para confirmá-lo.
+          Além de fazer a verificação para a MiNetworth, a Cloudflare usa esses sinais, como controladora, para melhorar a
+          detecção de robôs, como explica o{' '}
+          <a href="https://www.cloudflare.com/turnstile-privacy-policy/" hrefLang="en">
+            adendo de privacidade do Turnstile (em inglês)
+          </a>
+          .
+        </li>
       </ul>
       {checaSenhaVazada && (
         <p>
@@ -210,11 +226,17 @@ export default function PoliticaDePrivacidade() {
         e duram enquanto o dado precisar existir em cada provedor, conforme a <a href="#secao-7">seção 7</a>. Os direitos da <a href="#secao-9">seção 9</a> valem também
         para os dados transferidos.
       </p>
+      <p>
+        A verificação contra robôs é feita pela Cloudflare, Inc., empresa dos Estados Unidos, na rede mundial dela: os dados
+        da <a href="#secao-4">seção 4</a> podem ser tratados fora do Brasil, inclusive nos Estados Unidos. Essa transferência
+        acontece porque a verificação é etapa necessária de entrar, criar conta e recuperar a conta (LGPD, art. 33, IX,
+        combinado com o art. 7º, V). Os dados de cadastro e os registros financeiros não vão para a Cloudflare.
+      </p>
 
       <h2 id="secao-6">6. Cookies</h2>
       <p>
-        A MiNetworth usa só cookies necessários para funcionar. Nenhum é de terceiros, de análise de uso ou de publicidade.
-        Os da conta têm nomes que começam com <code>minetworth</code> ou <code>__Secure-minetworth</code>:
+        A MiNetworth usa só cookies necessários para funcionar, e nenhum deles é de análise de uso ou de publicidade. Os da
+        conta têm nomes que começam com <code>minetworth</code> ou <code>__Secure-minetworth</code>:
       </p>
       <ul>
         <li>
@@ -232,6 +254,11 @@ export default function PoliticaDePrivacidade() {
           <strong>Tema</strong> (<code>tema</code>): lembra se você escolheu o tema claro ou o escuro, por até um ano.
         </li>
       </ul>
+      <p>
+        A verificação contra robôs roda num quadro da Cloudflare, no domínio dela (<code>challenges.cloudflare.com</code>).
+        O que esse quadro guarda no navegador é da Cloudflare, serve à verificação e segue o adendo citado na{' '}
+        <a href="#secao-4">seção 4</a>; a MiNetworth não lê nada disso.
+      </p>
       <p>
         Esses cookies não podem ser lidos por scripts da página e, em produção, só trafegam em conexão segura. Como não há
         cookies opcionais, não há banner de consentimento: cookies necessários podem se apoiar no legítimo interesse, como
@@ -264,12 +291,16 @@ export default function PoliticaDePrivacidade() {
           <strong>Registro do aceite:</strong> enquanto a conta existir; sai com ela.
         </li>
         <li>
-          <strong>Contagens de tentativas:</strong> guardam só um código derivado (HMAC) do IP, do nome de usuário, da conta ou
-          do navegador, nunca o dado em si. Cada contagem vale de um minuto a um dia, e as limpezas automáticas apagam as que
-          ficaram um dia sem uso.
+          <strong>Contagens de tentativas:</strong> guardam só um código derivado (HMAC) do IP, do nome de usuário, da conta, do
+          navegador ou do código da verificação contra robôs, nunca o dado em si. Cada contagem vale de um minuto a um dia, e
+          as limpezas automáticas apagam as que ficaram um dia sem uso.
         </li>
         <li>
           <strong>Registros técnicos do provedor de hospedagem</strong> (Vercel): pelos prazos do plano contratado.
+        </li>
+        <li>
+          <strong>Verificação contra robôs</strong> (Cloudflare): os sinais que a Cloudflare recebe ficam com ela pelo prazo
+          da política de privacidade dela.
         </li>
         <li>
           <strong>Registros de acesso:</strong> o Marco Civil da Internet (Lei 12.965/2014, art. 15) obriga a guardá-los por seis
@@ -298,6 +329,7 @@ export default function PoliticaDePrivacidade() {
         </li>
         <li>verificação em duas etapas opcional, com aplicativo autenticador;</li>
         <li>limite de tentativas de entrada, de cadastro, de recuperação e de confirmação de senha;</li>
+        <li>verificação contra robôs nas telas de entrar, criar conta e recuperar a conta;</li>
         <li>senha atual exigida para trocar a senha, gerar códigos de recuperação, ativar ou desativar a verificação em duas etapas e excluir a conta;</li>
         <li>
           dados de cada pessoa isolados no banco, com conferência na aplicação e regras de segurança do próprio banco

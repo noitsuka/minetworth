@@ -49,7 +49,8 @@ function mensagemDaAutenticacao(erro: unknown): string | null {
 
 /**
  * Senha conferida contra força bruta: 5 por usuário e 20 por IP a cada 15 minutos, por ação. E, somando as
- * ações, os hashes do dia: 20 por usuário, 40 por IP e o orçamento reservado do app (sessão aberta é prova).
+ * ações, os hashes do dia: 20 por usuário, 40 por IP e o orçamento do app até a parte de quem já provou algo
+ * além do nome (a sessão aberta); aqui não há verificação contra robôs, e o último terço fica para quem a resolve.
  * `hashes` é quantos scrypt a ação faz. Devolve a mensagem da recusa, ou null.
  */
 async function limitarSenha(chave: string, hashes: number): Promise<string | null> {
@@ -59,7 +60,7 @@ async function limitarSenha(chave: string, hashes: number): Promise<string | nul
     return MUITAS_TENTATIVAS;
   }
   if (hashes === 0) return null;
-  const doDia: Limite[] = [[`senha:usuario-dia:${usuarioId}`, 20, DIA], [`senha:ip-dia:${ip}`, 40, DIA], orcamentoDeHashes(true)];
+  const doDia: Limite[] = [[`senha:usuario-dia:${usuarioId}`, 20, DIA], [`senha:ip-dia:${ip}`, 40, DIA], orcamentoDeHashes({ desafio: false, prova: true })];
   for (const [i, limite] of doDia.entries()) {
     if (await consumir(limite, hashes)) continue;
     for (const consumido of doDia.slice(0, i + 1)) await consumir(consumido, -hashes);

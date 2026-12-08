@@ -495,7 +495,7 @@ describe('bytes medidos antes das leituras pesadas', () => {
     expect(await u.como(HOJE, (e) => bytesDaExportacao(e))).toBeGreaterThanOrEqual(json);
     const csv = await u.como(HOJE, (e) => bytesMandados(() => exportarLancamentosCsv(e, ano)));
     expect(await u.como(HOJE, (e) => bytesDaExportacao(e, ano))).toBeGreaterThanOrEqual(csv);
-    // Cada um desses lançamentos sai com mais de 4 KB: dez vezes os 400 bytes que a conta antiga supunha.
+    // Cada um desses lançamentos sai com mais de 4 KB, dez vezes os 400 bytes de um lançamento comum.
     expect(json / 100).toBeGreaterThan(4_000);
 
     // A conferência lê também a conta, uma linha de tamanho fixo, como qualquer tela; o que cresce com os dados são as

@@ -12,13 +12,13 @@ import { ErroDeNegocio } from './erros';
  * Limites de tentativa guardados no Postgres. Em funções serverless cada instância tem a própria memória,
  * então um contador em memória não limitaria nada. As Server Actions chamam a API do Better Auth direto,
  * e ele não tem rota HTTP no app: os limites de entrada, cadastro e recuperação são todos estes.
- * As chaves são HMAC de IP, nome de usuário, e-mail e id do usuário: o banco guarda contagens, não identificadores.
+ * As chaves são HMAC de IP, nome de usuário e id do usuário: o banco guarda contagens, não identificadores.
  *
  * A política, com a fonte ou a conta de cada número, está em docs/SEGURANCA.md ("Limites de tentativa").
  */
 
-const MINUTO = 60;
-const HORA = 60 * MINUTO;
+export const MINUTO = 60;
+export const HORA = 60 * MINUTO;
 export const DIA = 24 * HORA;
 
 /** Chave, máximo e janela em segundos. */
@@ -89,16 +89,18 @@ export async function consumirComEspera(chave: string): Promise<boolean> {
 // hashes; cada um custa 0,66 s (máximo de 0,33 s em 20 medições num Ryzen 5 5500 com Node 26, vezes 2 pela vCPU
 // da Vercel, que não foi medida); uma janela de 30 dias encosta em 31 datas.
 export const HASHES_POR_DIA = Math.floor((4 * HORA * 0.5) / (0.33 * 2) / 31);
-// Um terço fica para quem já provou algo além do nome (sessão aberta, navegador reconhecido ou código de
-// recuperação): uma enxurrada de tentativas anônimas não impede essas pessoas de entrar.
-export const HASHES_POR_DIA_SEM_PROVA = Math.floor((HASHES_POR_DIA * 2) / 3);
+// Quem não resolveu a verificação contra robôs (desafio.ts) alcança só uma parte do orçamento: dois terços se
+// já provou algo além do nome (sessão aberta, navegador reconhecido ou código de recuperação), um terço se não.
+// O último terço fica para quem resolveu: robôs sem a verificação, mesmo com contas próprias, não o alcançam.
+export const HASHES_SEM_DESAFIO = Math.floor((HASHES_POR_DIA * 2) / 3);
+export const HASHES_SEM_DESAFIO_NEM_PROVA = Math.floor(HASHES_POR_DIA / 3);
 export const ORCAMENTO_ESGOTADO =
   'A MiNetworth chegou ao limite de verificações de senha de hoje, que existe para o app continuar gratuito. Tente de novo depois da meia-noite, no horário de Brasília.';
 
 /** Conta antes do hash, com peso igual ao número de hashes. Vira na meia-noite de Brasília. */
-export const orcamentoDeHashes = (comProva: boolean): Limite => [
+export const orcamentoDeHashes = ({ desafio, prova }: { desafio: boolean; prova: boolean }): Limite => [
   `hash:dia:${hojeNoFuso('America/Sao_Paulo')}`,
-  comProva ? HASHES_POR_DIA : HASHES_POR_DIA_SEM_PROVA,
+  desafio ? HASHES_POR_DIA : prova ? HASHES_SEM_DESAFIO : HASHES_SEM_DESAFIO_NEM_PROVA,
   DIA,
 ];
 

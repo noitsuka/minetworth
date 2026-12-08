@@ -13,7 +13,6 @@ import {
   contagemDasSaidas,
   contextoDaQueda,
   type Degraus,
-  emPorcento,
   LARGURAS_DO_PLANO,
   lugaresDasNotas,
   maiorQueda,
@@ -33,9 +32,6 @@ export interface PontoDoGrafico {
 const ATE_HOJE = { nome: 'Até hoje', amostra: 'linha', cor: 'var(--marca)' } as const;
 const PREVISTO = { nome: 'Previsto', amostra: 'tracejado', cor: 'var(--previsto)' } as const;
 
-/** Abaixo disso a cota do livre para gastar fica só com a linha, e o número fica no cartão. */
-const COTA_COM_NOTA = 30;
-
 interface NotaNoPlano {
   geometria: GeometriaDaNota;
   valor?: string;
@@ -44,17 +40,14 @@ interface NotaNoPlano {
 
 /**
  * Saldo dia a dia em degraus: o saldo muda no fim do dia, então a linha não inventa valores entre um
- * dia e outro. Até hoje em linha contínua, o previsto tracejado. No mês atual, com o livre para gastar,
- * o gráfico mostra de onde vem o número: a faixa do reservado em metas sobre o zero e a cota do topo
- * dela até o dia mais apertado. A maior queda prevista vira nota. O SVG escala sem distorcer o traço
- * (vector-effect) e o texto é HTML; a leitura dia a dia fica por cima, e a tabela é a alternativa completa.
+ * dia e outro. Até hoje em linha contínua, o previsto tracejado. O dia mais apertado e a maior queda
+ * prevista viram notas. O SVG escala sem distorcer o traço (vector-effect) e o texto é HTML; a leitura
+ * dia a dia fica por cima, e a tabela é a alternativa completa.
  */
 export function GraficoDeSaldo({
   pontos,
   hoje,
   destaque,
-  reservado = 0,
-  livreParaGastar = null,
   movimentos = [],
   oculto = false,
   rotulo,
@@ -62,12 +55,8 @@ export function GraficoDeSaldo({
 }: {
   pontos: PontoDoGrafico[];
   hoje?: string;
-  /** O dia mais apertado, marcado com um ponto e, sem a régua, com uma nota que diz só o dia (sem lugar no plano, na legenda). `rotulo` entra no resumo para o leitor de tela. */
+  /** O dia mais apertado, marcado com um ponto e uma nota que diz só o dia (sem lugar no plano, na legenda). `rotulo` entra no resumo para o leitor de tela. */
   destaque?: { data: string; saldo: number; rotulo: string } | null;
-  /** Total reservado em metas: a faixa sobre o zero, com o livre para gastar. */
-  reservado?: number;
-  /** Saldo do dia mais apertado menos o reservado; com ele e o destaque, o gráfico desenha a cota. */
-  livreParaGastar?: number | null;
   /** Projecao.passos: o que sai em cada dia, para a nota da maior queda dizer quantas contas e faturas são. */
   movimentos?: (SaidaDoDia & { data: string; valor: number })[];
   oculto?: boolean;
@@ -83,9 +72,8 @@ export function GraficoDeSaldo({
   const umDia = de === ate;
   const comHoje = hoje !== undefined && hoje >= de && hoje <= ate;
   const comDestaque = destaque && destaque.data >= de && destaque.data <= ate ? destaque : null;
-  const regua = comHoje && comDestaque && livreParaGastar !== null;
   const valores = pontos.map((p) => p.saldo);
-  const { inicio, fim, marcas } = marcasDoEixo(Math.min(...valores), Math.max(...valores, regua ? reservado : 0), 3);
+  const { inicio, fim, marcas } = marcasDoEixo(Math.min(...valores), Math.max(...valores, 0), 3);
   const y = (valor: number) => ((fim - valor) / (fim - inicio)) * 100;
 
   const realizados = pontos.filter((p) => p.realizado);
@@ -105,34 +93,16 @@ export function GraficoDeSaldo({
         ...(linhaPrevista.length > 0 ? [{ pontos: linhaPrevista.map((p) => ({ x: xDoPrevisto(p.data), y: y(p.saldo) })) }] : []),
       ];
 
-  // Notas, na ordem de prioridade: a cota do livre para gastar (sem a régua, o dia mais apertado) e a maior
-  // queda prevista. Depois, o rótulo da faixa.
+  // Notas, na ordem de prioridade: o dia mais apertado e a maior queda prevista.
   const xDoDestaque = comDestaque ? x(comDestaque.data) + meio : 0;
-  const yDoReservado = y(regua ? reservado : 0);
-  const cota = regua ? { de: Math.min(yDoReservado, y(comDestaque.saldo)), ate: Math.max(yDoReservado, y(comDestaque.saldo)) } : null;
   const notas: NotaNoPlano[] = [];
-  if (regua && cota && cota.ate - cota.de >= emPorcento(COTA_COM_NOTA)) {
-    const falta = livreParaGastar < 0;
-    // Sem o sinal ao faltar: "−R$ 2.658,43 faltam" leria como dupla negação; a cor da cota dá o alerta.
-    const valor = oculto ? undefined : textoDoValor(Math.abs(livreParaGastar));
-    const contexto = falta ? 'faltam para as metas' : 'livre para gastar';
-    notas.push({
-      // Faltando, a cota fica acima do ponto, onde a linha antes dele costuma passar; embaixo do dia mais
-      // apertado a linha nunca passa, então a nota fica presa ao ponto.
-      geometria: falta
-        ? { x: xDoDestaque, y: y(comDestaque.saldo), lado: xDoDestaque > 40 ? 'esquerda' : 'direita', verticais: ['abaixo', 'centro'], ...medirNota(valor, contexto) }
-        : { x: xDoDestaque, y: (cota.de + cota.ate) / 2, lado: xDoDestaque > 40 ? 'esquerda' : 'direita', verticais: ['centro'], ...medirNota(valor, contexto) },
-      valor,
-      contexto,
-    });
-  }
-  // Sem a régua, a nota diz só qual é o dia: o saldo dele sai da folha do painel (saldo menos o que falta pagar,
+  // A nota do dia mais apertado diz só qual é o dia: o saldo dele sai da folha do painel (saldo menos o que falta pagar,
   // mais o que entra até ele), e repetir o número no plano só somaria um valor à tela. Ele fica na leitura e na tabela.
   // Em três linhas curtas, do lado com mais espaço: até a linha de hoje, quando ela vem antes do ponto, ou até a borda.
   // Onde não cabe, a mesma nota tenta o outro lado e, no plano largo, a quina do degrau do dia, fora da descida até o
   // ponto e da subida depois dele (no fundo do plano, embaixo não há lugar). Depois, duas linhas mais largas e mais
-  // baixas e, por último, só a data. Onde nenhuma cabe, o nome vai para a legenda. Ela vem antes da queda.
-  if (!regua && comHoje && comDestaque) {
+  // baixas e, por último, só a data. Onde nenhuma cabe, o nome vai para a legenda.
+  if (comHoje && comDestaque) {
     const dia = formatarDataCurta(comDestaque.data, hoje);
     const aEsquerda = xDoDestaque - (hoje < comDestaque.data ? x(hoje) + meio : 0);
     const lados = aEsquerda > 100 - xDoDestaque ? (['esquerda', 'direita'] as const) : (['direita', 'esquerda'] as const);
@@ -156,16 +126,10 @@ export function GraficoDeSaldo({
     const xDaQueda = xDoPrevisto(queda.data);
     notas.push({ geometria: { x: xDaQueda, y: y(queda.saldo), lado: xDaQueda > 60 ? 'esquerda' : 'direita', verticais: ['abaixo', 'acima'], ...medirNota(valor, contexto) }, valor, contexto });
   }
-  const alturaDaFaixa = y(0) - yDoReservado;
-  if (regua && reservado > 0 && alturaDaFaixa >= emPorcento(26)) {
-    const contexto = `Guardado em metas${oculto ? '' : ` · ${textoDoValor(reservado)}`}`;
-    notas.push({ geometria: { x: 100, y: y(0), lado: 'esquerda', verticais: ['acima'], ...medirNota(undefined, contexto) }, contexto });
-  }
   const xDeHoje = comHoje ? x(hoje) + meio : null;
   const obstaculos: Caixa[] = [
     ...(oculto ? [] : rotulosDoEixo(marcas).map((texto, i) => caixaDoRotuloDeValor(y(marcas[i]!), texto))),
     ...(comDestaque ? [caixaDoPonto(xDoDestaque, y(comDestaque.saldo))] : []),
-    ...(cota ? [{ x: xDoDestaque, y: cota.de, ate: cota.ate, esquerda: -5, direita: 5, topo: 0, base: 0 }] : []),
   ];
   const lugares = lugaresDasNotas(
     notas.map((n) => n.geometria),
@@ -209,9 +173,8 @@ export function GraficoDeSaldo({
     : '';
   const resumo = oculto
     ? ` ${doDestaque}${daQueda}`.trimEnd()
-    : ` ${comHoje ? `Hoje, ${textoDoValor(porDia.get(hoje)!.at(-1)!.saldo)}. ` : ''}${doDestaque}${
-        regua ? `Guardado em metas, ${textoDoValor(reservado)}; livre para gastar, ${textoDoValor(livreParaGastar)}. ` : ''
-      }${daQueda}No dia ${separarData(ultimo.data).dia}, ${textoDoValor(ultimo.saldo)}${ultimo.realizado ? '' : ', previsto'}.`;
+    : ` ${comHoje ? `Hoje, ${textoDoValor(porDia.get(hoje)!.at(-1)!.saldo)}. ` : ''}${doDestaque}${daQueda}` +
+      `No dia ${separarData(ultimo.data).dia}, ${textoDoValor(ultimo.saldo)}${ultimo.realizado ? '' : ', previsto'}.`;
 
   return (
     <figure className={plano.figura}>
@@ -220,12 +183,6 @@ export function GraficoDeSaldo({
       <div className={plano.area} data-sem-calha>
         <div className={plano.plano} aria-hidden>
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" className={plano.svg}>
-            {regua && reservado > 0 && (
-              <>
-                <rect x="0" y={yDoReservado} width="100" height={alturaDaFaixa} className={estilos.faixaDoReservado} />
-                <line x1="0" x2="100" y1={yDoReservado} y2={yDoReservado} className={estilos.bordaDoReservado} vectorEffect="non-scaling-stroke" />
-              </>
-            )}
             <Grade marcas={marcas} y={y} />
             {comHoje && <line x1={x(hoje) + meio} x2={x(hoje) + meio} y1="0" y2="100" className={estilos.hoje} vectorEffect="non-scaling-stroke" />}
             {!umDia && realizados.length > 0 && <path d={caminhoEmDegraus(realizados, x, y, corte ?? 100)} className={estilos.realizado} vectorEffect="non-scaling-stroke" />}
@@ -233,13 +190,6 @@ export function GraficoDeSaldo({
           </svg>
           {!oculto && <ValoresNoPlano marcas={marcas} y={y} />}
           {umDia && <span className={estilos.pontoUnico} style={{ '--x': '50%', '--y': `${y(ultimo.saldo)}%` } as CSSProperties} />}
-          {cota && (
-            <span
-              className={estilos.cota}
-              data-alerta={livreParaGastar! < 0 || undefined}
-              style={{ '--x': `${xDoDestaque}%`, '--de': `${cota.de}%`, '--ate': `${cota.ate}%` } as CSSProperties}
-            />
-          )}
           {comDestaque && (
             <span
               className={`${estilos.destaque} ${comDestaque.saldo < 0 ? estilos.negativo : ''}`}

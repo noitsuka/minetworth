@@ -74,7 +74,7 @@ function proibido(nome: string): boolean {
   return formasDeComparacao(nome).some((forma) => PROIBIDOS.has(forma) || PROIBIDOS_EM_QUALQUER_PARTE.some((p) => forma.includes(p)));
 }
 
-/** Nome novo (cadastro ou escolha de conta antiga), já normalizado: a mensagem do problema ou null. */
+/** Nome novo, do cadastro, já normalizado: a mensagem do problema ou null. */
 export function validarNomeDeUsuario(nome: string): string | null {
   // Mensagem neutra: dizer qual lista barrou o nome ensinaria a contorná-la.
   return erroDeFormato(nome) ?? (proibido(nome) ? 'Esse nome não pode ser usado. Escolha outro.' : null);

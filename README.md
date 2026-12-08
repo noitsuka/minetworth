@@ -14,7 +14,7 @@ O número principal da MiNetworth é o "livre para gastar": o menor saldo projet
 
 ## O que faz
 
-- Painel do mês: livre para gastar até o fim do mês (o dia mais apertado da projeção, menos o que está guardado em metas) e a conta que leva a esse valor, vencimentos até o fim do mês que podem ser marcados como pagos ou recebidos ali mesmo, saldo dia a dia, quanto sobrou nos meses anteriores, gastos por categoria e, de cada cartão, a situação da fatura e o limite usado.
+- Painel do mês: o livre para gastar e a conta que leva a ele, vencimentos até o fim do mês que podem ser marcados como pagos ou recebidos ali mesmo, saldo dia a dia, quanto sobrou nos meses anteriores, gastos por categoria e, de cada cartão, a situação da fatura e o limite usado.
 - Lançamentos: despesas, receitas e transferências; parcelado em conta ou no cartão; repetição; edição de "esta e as próximas" parcelas; estorno; busca e filtros.
 - Cartões de crédito: fatura certa pelo melhor dia de compra, parcelas em faturas seguidas, pagamento total ou parcial, saldo levado para a próxima fatura, cancelamento de parcelas futuras, devolução de crédito, limite usado e disponível.
 - Contas fixas e assinaturas: custo mensal e anual equivalente, próximo vencimento, último pagamento, pausar, retomar, encerrar e excluir.
@@ -42,6 +42,7 @@ Detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md) e [docs/DOMINIO-FINANCEIR
 - Senhas com scrypt (N = 2^17, 128 MiB), mínimo de 10 caracteres e consulta ao Have I Been Pwned por k-anonimato no cadastro, na troca e na recuperação.
 - Os códigos de recuperação aparecem uma vez; o banco guarda só o HMAC de cada um. Com a verificação em duas etapas ligada, recuperar a senha pede também o código do app.
 - Limites de tentativas guardados no Postgres, com as chaves em HMAC, e um orçamento diário de verificações de senha, que também protege a cota gratuita de CPU da Vercel.
+- Verificação contra robôs (Cloudflare Turnstile) ao entrar, criar conta e recuperar a conta, quase sempre invisível. Um terço do orçamento de verificações de senha e metade das contas novas do dia ficam reservados a quem passa por ela, para que robôs com muitos IPs não fechem a entrada e o cadastro de todo mundo até a meia-noite.
 - Content-Security-Policy com nonce por requisição, cookies de sessão `HttpOnly`, `Secure` e `SameSite=Lax`, cabeçalhos contra clickjacking e sniffing de tipo.
 - No CI: Gitleaks no histórico inteiro, CodeQL, `npm audit` e Dependabot, com as actions fixadas por SHA. Scripts de instalação de pacotes desligados no `.npmrc`.
 
@@ -87,6 +88,8 @@ As senhas das duas contas estão no começo de `scripts/dados-de-exemplo.ts`. O 
 | `BETTER_AUTH_SECRETS` | Opcional, só durante a troca do segredo ([docs/SEGURANCA.md](docs/SEGURANCA.md)). |
 | `BETTER_AUTH_URL` | Endereço público da aplicação. |
 | `RESPONSAVEL_PELOS_DADOS`, `EMAIL_DE_PRIVACIDADE` | Responsável pelos dados e contato mostrados na política de privacidade. |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Chaves do widget do Cloudflare Turnstile, a verificação contra robôs. O `.env.exemplo` traz as chaves de teste da Cloudflare, que aprovam qualquer um; com endereço público, o app exige as de um widget próprio. |
+| `REPOSITORIO_PUBLICO` | Com `sim`, o rodapé da landing e das páginas públicas mostra o ícone do GitHub com o link para o código. Fica vazia enquanto o repositório for privado. |
 | `DATABASE_URL_MIGRACAO` | Só no `.env.migracao`, para migrar o banco de produção com o papel dono do esquema. Nunca na Vercel. |
 
 Nenhum valor real fica no repositório.
@@ -115,11 +118,11 @@ npx playwright install chromium       # só na primeira vez
 npm run test:e2e                      # faz o build e usa as portas 5499 e 3200
 ```
 
-O E2E sobe um banco em memória e o build de produção sozinho, sem tocar no banco local. Estratégia e resultados em [docs/TESTES.md](docs/TESTES.md).
+O E2E sobe um banco em memória e o build de produção sozinho, sem tocar no banco local, e precisa de internet para carregar o widget da verificação contra robôs. Estratégia e resultados em [docs/TESTES.md](docs/TESTES.md).
 
 ## Publicação
 
-O app foi preparado para rodar nos planos gratuitos da Vercel (Hobby) e do Neon (Free), sem domínio próprio e sem serviço de e-mail. Sem cartão cadastrado nesses serviços, o custo é R$ 0; quando uma cota gratuita acaba, parte do serviço para até o mês seguinte. Passo a passo, cotas e o que acontece quando cada uma acaba em [docs/IMPLANTACAO.md](docs/IMPLANTACAO.md).
+O app foi preparado para rodar nos planos gratuitos da Vercel (Hobby), do Neon (Free) e do Turnstile da Cloudflare (Free), sem domínio próprio e sem serviço de e-mail. Sem cartão cadastrado nesses serviços, o custo é R$ 0; quando uma cota gratuita acaba, parte do serviço para até o mês seguinte. Passo a passo, cotas e o que acontece quando cada uma acaba em [docs/IMPLANTACAO.md](docs/IMPLANTACAO.md).
 
 ## Estrutura
 
@@ -132,7 +135,7 @@ src/estilos        tokens e estilos globais
 drizzle            migrações SQL
 testes/e2e         testes de ponta a ponta
 scripts            banco local, dados de exemplo e capturas
-docs               pesquisa, arquitetura, domínio, segurança, implantação
+docs               arquitetura, domínio, produto, segurança, implantação, testes
 ```
 
 ## Licença

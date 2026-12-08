@@ -41,7 +41,7 @@ const ehIpv4 = (ip: string | null): ip is string => Boolean(ip && /^\d{1,3}(\.\d
 export default async function PaginaDeConfiguracoes() {
   const contexto = await obterContexto();
   const sessao = await obterSessao();
-  // A sessão deste aparelho no topo, depois as mais recentes: com várias abertas, ela ficava perdida no meio da lista.
+  // A sessão deste aparelho no topo, depois as mais recentes: com várias abertas, ela se perderia no meio da lista.
   const sessoes = (await listarSessoes(contexto.usuarioId)).sort((a, b) => Number(b.id === sessao?.session.id) - Number(a.id === sessao?.session.id));
   const cookieDoTema = (await cookies()).get('tema')?.value;
   const tema = cookieDoTema === 'claro' || cookieDoTema === 'escuro' ? cookieDoTema : 'sistema';

@@ -2,11 +2,11 @@ import 'server-only';
 import { base32 } from '@better-auth/utils/base32';
 import { createOTP } from '@better-auth/utils/otp';
 import type { BetterAuthPlugin } from 'better-auth';
-import { APIError, createAuthEndpoint, freshSessionMiddleware, sessionMiddleware } from 'better-auth/api';
+import { APIError, createAuthEndpoint, sessionMiddleware } from 'better-auth/api';
 import { setSessionCookie } from 'better-auth/cookies';
 import { symmetricDecrypt, symmetricEncrypt } from 'better-auth/crypto';
 import { USERNAME_ERROR_CODES } from 'better-auth/plugins';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { banco } from './banco/cliente';
 import { account, session, twoFactor, user, verification } from './banco/esquema';
@@ -41,7 +41,6 @@ const ERROS = {
   // Dois cadastros simultâneos com o mesmo nome passaram pela checagem e fizeram o hash; o hook do plugin
   // username ou o UNIQUE barrou o segundo. Mesma mensagem do nome em uso; a ação não devolve a vaga dos hashes.
   NOME_EM_USO_DEPOIS_DO_HASH: { code: 'NOME_EM_USO_DEPOIS_DO_HASH', message: 'Username is already taken. Please try another.' },
-  CONTA_JA_TEM_NOME: { code: 'CONTA_JA_TEM_NOME', message: 'Account already has a username' },
 } as const;
 
 const bancoDaAplicacao = () => banco() as unknown as Banco;
@@ -57,8 +56,6 @@ function nomeEmUso(erro: unknown): boolean {
   const causa = (erro as { cause?: { code?: string; constraint?: string } } | null)?.cause ?? (erro as { code?: string; constraint?: string } | null);
   return causa?.code === '23505' && causa.constraint === 'user_username_unique';
 }
-
-const nomeJaUsado = () => APIError.from('BAD_REQUEST', USERNAME_ERROR_CODES.USERNAME_IS_ALREADY_TAKEN);
 
 function conferirNomeNovo(texto: string): { nome: string; exibicao: string } {
   const nome = normalizarNomeDeUsuario(texto);
@@ -108,7 +105,7 @@ export const contaPorUsuario = () =>
           conferirTamanhoDaSenha(ctx.context.password.config, ctx.body.senha);
           // Antes do hash: nome usado não gasta um scrypt de 128 MiB nem uma consulta ao Have I Been Pwned.
           const [existente] = await bancoDaAplicacao().select({ id: user.id }).from(user).where(eq(user.username, nome));
-          if (existente) throw nomeJaUsado();
+          if (existente) throw APIError.from('BAD_REQUEST', USERNAME_ERROR_CODES.USERNAME_IS_ALREADY_TAKEN);
           const hash = await ctx.context.password.hash(ctx.body.senha);
 
           let criado;
@@ -150,35 +147,6 @@ export const contaPorUsuario = () =>
         async (ctx) => {
           await ctx.context.password.checkPassword(ctx.context.session.user.id, ctx);
           return ctx.json({ codigos: await substituirCodigos(ctx.context.session.user.id) });
-        },
-      ),
-
-      /**
-       * Conta antiga, de e-mail, escolhe o nome de usuário. A sessão precisa ser recente (freshAge):
-       * quem chega aqui acabou de provar a senha e, se houver, o 2FA. O e-mail sai da conta na mesma
-       * gravação, e os códigos de recuperação nascem com o nome.
-       */
-      escolherNomeDeUsuario: createAuthEndpoint(
-        '/conta-por-usuario/escolher-nome',
-        { method: 'POST', body: z.object({ nomeDeUsuario: z.string() }), use: [freshSessionMiddleware], metadata: { SERVER_ONLY: true } },
-        async (ctx) => {
-          const { nome, exibicao } = conferirNomeNovo(ctx.body.nomeDeUsuario);
-          const usuarioId = ctx.context.session.user.id;
-          try {
-            const codigos = await bancoDaAplicacao().transaction(async (tx) => {
-              const atualizados = await tx
-                .update(user)
-                .set({ username: nome, displayUsername: exibicao, email: null, emailVerified: false, updatedAt: new Date() })
-                .where(and(eq(user.id, usuarioId), isNull(user.username)))
-                .returning({ id: user.id });
-              if (atualizados.length === 0) throw APIError.from('BAD_REQUEST', ERROS.CONTA_JA_TEM_NOME);
-              return substituirCodigos(usuarioId, tx);
-            });
-            return ctx.json({ codigos });
-          } catch (erro) {
-            if (nomeEmUso(erro)) throw nomeJaUsado();
-            throw erro;
-          }
         },
       ),
 

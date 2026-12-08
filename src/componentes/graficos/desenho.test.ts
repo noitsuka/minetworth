@@ -27,9 +27,9 @@ function leituraDe(no: ReactNode): PontoDaLeitura[] | null {
   return leituraDe(elemento.props.children);
 }
 
-/** Toda posição escrita em % no HTML (--x, --y, a cota, bottom, left, width), para conferir que fica no plano. */
+/** Toda posição escrita em % no HTML (--x, --y, bottom, left, width), para conferir que fica no plano. */
 function porcentagens(html: string): number[] {
-  return [...html.matchAll(/(?:--x|--y|--de|--ate|bottom|left|width):\s*(?:calc\()?(-?[\d.]+)%/g)].map((m) => Number(m[1]));
+  return [...html.matchAll(/(?:--x|--y|bottom|left|width):\s*(?:calc\()?(-?[\d.]+)%/g)].map((m) => Number(m[1]));
 }
 
 function conferir(html: string, pontos: PontoDaLeitura[] | null) {
@@ -69,7 +69,7 @@ function eixoCoerente(html: string) {
   expect(marcas.at(-1)!.y).toBeCloseTo(100);
 }
 
-/** Trechos das linhas de saldo (M, H e V), lidos do próprio desenho, e a cota do livre para gastar: [x1, y1, x2, y2]. */
+/** Trechos das linhas de saldo (M, H e V), lidos do próprio desenho: [x1, y1, x2, y2]. */
 function trechos(html: string): [number, number, number, number][] {
   const linhas = [...html.matchAll(/<path d="([^"]+)" class="[^"]*_(?:realizado|previsto|cenario)_/g)].flatMap((m) => {
     let [px, py] = [0, 0];
@@ -81,10 +81,9 @@ function trechos(html: string): [number, number, number, number][] {
       return c === 'M' ? [] : [[antes[0]!, antes[1]!, px, py]];
     });
   });
-  const cota = html.match(/_cota_[^"]*"(?: data-alerta="true")? style="--x:([\d.]+)%;--de:([\d.]+)%;--ate:([\d.]+)%"/);
   // O zero tracejado, com saldo negativo: nota nenhuma é riscada por ele.
   const zero = [...html.matchAll(/<line x1="0" x2="100" y1="([\d.]+)" y2="[\d.]+" class="_zero_/g)].map((m): [number, number, number, number] => [0, Number(m[1]), 100, Number(m[1])]);
-  return [...linhas, ...zero, ...(cota ? [[Number(cota[1]), Number(cota[2]), Number(cota[1]), Number(cota[3])] as [number, number, number, number]] : [])];
+  return [...linhas, ...zero];
 }
 
 interface NotaNoHtml {
@@ -106,7 +105,7 @@ function notasDe(html: string): NotaNoHtml[] {
       lado: lado as NotaNoHtml['lado'],
       x: parseFloat(v('--x')!),
       y: parseFloat(v('--y')!),
-      lugares: LARGURAS_DO_PLANO.map((_, f) => (v(`--e${f}`) === 'none' ? null : v(`--s${f}`) === '1' ? 'abaixo' : v(`--s${f}`) === '-1' ? 'acima' : 'centro')),
+      lugares: LARGURAS_DO_PLANO.map((_, f) => (v(`--e${f}`) === 'none' ? null : v(`--s${f}`) === '1' ? 'abaixo' : 'acima')),
       valor: valor?.replace(/\s/g, ' '),
       // A quebra de linha fica: ela muda o tamanho da nota.
       contexto: contexto?.replace(/[^\S\n]/g, ' '),
@@ -125,7 +124,7 @@ function retanguloDaNota(n: NotaNoHtml, vertical: Vertical, largura: number, alt
   return retanguloDaCaixa(caixaDaNota({ x: n.x, y: n.y, lado: n.lado, verticais: [], ...medirNota(n.valor, n.contexto) }, vertical), largura, altura);
 }
 
-/** Em cada faixa de largura e altura do plano, cada nota visível fica no plano e não cruza linha, cota nem outra nota. */
+/** Em cada faixa de largura e altura do plano, cada nota visível fica no plano e não cruza linha nem outra nota. */
 function notasSemCruzar(html: string) {
   const notas = notasDe(html);
   LARGURAS_DO_PLANO.forEach((largura, f) => {
@@ -177,8 +176,6 @@ const saldo = (props: Partial<Parameters<typeof GraficoDeSaldo>[0]> = {}) =>
       rotulo: 'Saldo',
       legenda: true,
       destaque: apertado,
-      reservado: 270000,
-      livreParaGastar: 934157 - 270000,
       movimentos: contasDoDia10,
       ...props,
     }),
@@ -229,55 +226,23 @@ describe('saldo do mês', () => {
     expect(comandos).toEqual([1, 4]);
   });
 
-  describe('a régua do livre para gastar', () => {
-    it('faixa do reservado sobre o zero, cota do topo dela até o dia mais apertado e a nota com o número do cartão', () => {
-      const html = saldo();
-      expect(html).toMatch(/_faixaDoReservado_/);
-      const [, de, ate] = html.match(/_cota_\w+" style="--x:[\d.]+%;--de:([\d.]+)%;--ate:([\d.]+)%"/)!.map(Number);
-      // Eixo de 0 a R$ 15 mil: o dia mais apertado a R$ 9.341,57 e o topo do reservado a R$ 2.700,00.
-      expect(de).toBeCloseTo(((1_500_000 - 934157) / 1_500_000) * 100);
-      expect(ate).toBeCloseTo(((1_500_000 - 270000) / 1_500_000) * 100);
-      const notas = notasSemCruzar(html);
-      expect(notas.find((n) => n.contexto === 'livre para gastar')).toMatchObject({ valor: 'R$ 6.641,57', lugares: ['centro', 'centro', 'centro', 'centro'] });
-      expect(notas.find((n) => n.contexto?.startsWith('Guardado em metas'))?.contexto).toBe('Guardado em metas · R$ 2.700,00');
-      expect(html).toMatch(/Guardado em metas, R\$\s2\.700,00; livre para gastar, R\$\s6\.641,57\./);
-    });
-
+  describe('notas no plano', () => {
     it('a maior queda depois de hoje vira nota, com as contas do dia', () => {
       const queda = notasSemCruzar(saldo()).find((n) => n.valor?.startsWith('−'));
       expect(queda).toMatchObject({ valor: '−R$ 3.575,91', contexto: '10 de dez · 3 contas' });
-      // No plano estreito, a nota da cota vem primeiro e ocupa o lugar de baixo: a queda sobe para cima da linha.
+      // No plano estreito, embaixo do ponto a nota cruzaria a linha dos dias seguintes, então ela fica em cima.
       expect(queda!.lugares).toEqual(['acima', 'acima', 'abaixo', 'abaixo']);
       // A nota é aria-hidden: o leitor de tela ouve a queda no resumo.
       expect(saldo().match(/<figcaption[^>]*>([^<]*)<\/figcaption>/)![1]!.replace(/\s/g, ' ')).toContain('Maior queda prevista, −R$ 3.575,91 em 10 de dez, 3 contas.');
     });
 
-    it('no máximo duas notas, além do nome da faixa', () => {
-      expect(notasDe(saldo()).filter((n) => !n.contexto?.startsWith('Guardado')).length).toBeLessThanOrEqual(2);
+    it('no máximo duas notas em cada largura', () => {
+      const notas = notasDe(saldo());
+      LARGURAS_DO_PLANO.forEach((largura, f) => expect(notas.filter((n) => n.lugares[f]).length, `${largura} px`).toBeLessThanOrEqual(2));
     });
 
-    it('livre negativo: a cota em alerta e a nota diz quanto falta para as metas', () => {
-      // R$ 10.000,00 até o dia 20, R$ 4.000,00 dali em diante, e R$ 8.000,00 reservados.
-      const pontos = diasDoMes(31, (i) => (i < 20 ? 1_000_000 : 400000), 6);
-      const html = saldo({ pontos, destaque: { data: pontos[20]!.data, saldo: 400000, rotulo: 'Dia mais apertado' }, reservado: 800000, livreParaGastar: -400000 });
-      expect(html).toMatch(/_cota_\w+" data-alerta="true"/);
-      const nota = notasSemCruzar(html).find((n) => n.contexto === 'faltam para as metas');
-      expect(nota?.valor).toBe('R$ 4.000,00');
-      expect(nota!.lugares.some((l) => l !== null)).toBe(true);
-    });
-
-    it('faltando para as metas na conta de exemplo, a nota fica embaixo do dia mais apertado, onde a linha não passa', () => {
-      // O reservado passa do dia mais apertado, e a linha antes dele passa pelo meio da cota.
-      const html = saldo({ reservado: 1_200_000, livreParaGastar: 934157 - 1_200_000 });
-      expect(html).toMatch(/_cota_\w+" data-alerta="true"/);
-      const nota = notasSemCruzar(html).find((n) => n.contexto === 'faltam para as metas');
-      expect(nota).toMatchObject({ valor: 'R$ 2.658,43', lugares: ['abaixo', 'abaixo', 'abaixo', 'abaixo'] });
-      expect(nota!.y).toBeCloseTo(((1_500_000 - 934157) / 1_500_000) * 100);
-    });
-
-    it('sem a régua (o painel sem reservado e livre), o dia mais apertado ganha nota só com o dia, antes da queda', () => {
-      const html = saldo({ reservado: undefined, livreParaGastar: null });
-      expect(html).not.toMatch(/_cota_|_faixaDoReservado_/);
+    it('o dia mais apertado ganha nota só com o dia, antes da queda', () => {
+      const html = saldo();
       const notas = notasSemCruzar(html);
       // O saldo do dia mais apertado sai da folha do painel; no plano, só o dia. O resumo do leitor de tela leva o rótulo inteiro.
       expect(notas.map((n) => [n.valor, n.contexto])).toEqual([
@@ -288,15 +253,15 @@ describe('saldo do mês', () => {
       // Embaixo do ponto, à esquerda dele, em todas as larguras.
       expect(notas[0]).toMatchObject({ lado: 'esquerda', lugares: ['abaixo', 'abaixo', 'abaixo', 'abaixo'] });
       // Com os valores ocultos, a nota diz só o que o ponto é.
-      expect(notasDe(saldo({ reservado: undefined, livreParaGastar: null, oculto: true }))[0]).toMatchObject({ valor: undefined, contexto: 'dia mais\napertado\n28 de dez' });
+      expect(notasDe(saldo({ oculto: true }))[0]).toMatchObject({ valor: undefined, contexto: 'dia mais\napertado\n28 de dez' });
     });
 
     it('no celular, com hoje mais adiante no mês, a nota do dia mais apertado continua no plano', () => {
-      // Numa linha só ("dia mais apertado · 28 de dez", 192 px), a nota cruzava a linha de hoje ou saía do plano
+      // Numa linha só ("dia mais apertado · 28 de dez", 192 px), a nota cruzaria a linha de hoje ou sairia do plano
       // de 236 e de 300 px já com hoje no dia 8; em duas ("dia mais apertado" em cima, 113 px), a partir do dia 13.
       // Hoje no dia 8, como na conta de exemplo, e no dia 19, a nove dias do dia mais apertado.
       for (const dia of [8, 19]) {
-        const html = saldo({ pontos: doPainel(31, saldoDeDezembro, dia - 1), hoje: adicionarDias('2026-12-01', dia - 1), reservado: undefined, livreParaGastar: null });
+        const html = saldo({ pontos: doPainel(31, saldoDeDezembro, dia - 1), hoje: adicionarDias('2026-12-01', dia - 1) });
         const nota = notasSemCruzar(html).find((n) => n.contexto?.startsWith('dia mais'));
         expect(nota, `hoje no dia ${dia}`).toMatchObject({ contexto: 'dia mais\napertado\n28 de dez', lado: 'esquerda', lugares: ['abaixo', 'abaixo', 'abaixo', 'abaixo'] });
       }
@@ -306,14 +271,14 @@ describe('saldo do mês', () => {
       // Hoje no dia 15 e o dia mais apertado no 21, a 66% do plano: entre a linha de hoje e o ponto sobram uns
       // 45 px no plano de 236, e a nota pede 66. Depois do ponto sobram 80.
       const pontos = doPainel(31, (i) => (i < 14 ? 1_400_000 : i < 17 ? 1_000_000 : i < 20 ? 900_000 : i < 23 ? 600_000 : 1_200_000), 14);
-      const html = saldo({ pontos, hoje: '2026-12-15', destaque: { data: '2026-12-21', saldo: 600_000, rotulo: 'Dia mais apertado' }, reservado: undefined, livreParaGastar: null });
+      const html = saldo({ pontos, hoje: '2026-12-15', destaque: { data: '2026-12-21', saldo: 600_000, rotulo: 'Dia mais apertado' } });
       const nota = notasSemCruzar(html).find((n) => n.contexto?.startsWith('dia mais'));
       expect(nota).toMatchObject({ contexto: 'dia mais\napertado\n21 de dez', lado: 'direita' });
       expect(nota!.lugares).not.toContain(null);
     });
 
     describe('a nota do dia mais apertado tem lugar sempre que couber de algum lado', () => {
-      const semRegua = { reservado: undefined, livreParaGastar: null, movimentos: [] };
+      const semMovimentos = { movimentos: [] };
       /** As versões da nota do dia mais apertado (lado, texto, presa ao ponto ou à quina do degrau do dia): uma visível por faixa, no máximo. */
       const notasDoApertado = (html: string, dia: string) => {
         const [, x, y] = html.match(/_destaque_[^"]*" style="--x:([\d.]+)%;--y:([\d.]+)%"/)!.map(Number);
@@ -389,7 +354,7 @@ describe('saldo do mês', () => {
                   };
                   const data = adicionarDias('2026-12-01', apertado - 1);
                   const html = saldo({
-                    ...semRegua,
+                    ...semMovimentos,
                     pontos: doPainel(31, saldoDoDia, hoje - 1),
                     hoje: adicionarDias('2026-12-01', hoje - 1),
                     destaque: { data, saldo: minimo, rotulo: 'Dia mais apertado' },
@@ -401,11 +366,11 @@ describe('saldo do mês', () => {
       }, 60_000);
 
       it('com hoje como dia mais apertado no fim do mês, a nota fica antes do ponto, em todas as larguras', () => {
-        // Achado da reverificação: a regra do lado media zero antes do ponto quando ele é hoje, e a nota ia para depois
-        // dele, onde não cabe; do dia 29 em diante ela sumia até no desktop. A linha de hoje passa no próprio ponto.
+        // A linha de hoje passa no próprio ponto, então o espaço antes dele vai até a borda, e não até essa linha. Do
+        // dia 29 em diante, não sobra lugar para a nota depois do ponto.
         for (const dia of [24, 26, 28, 29, 30, 31]) {
           const hoje = adicionarDias('2026-12-01', dia - 1);
-          const html = saldo({ ...semRegua, pontos: doPainel(31, saldoDeDezembro, dia - 1), hoje, destaque: { data: hoje, saldo: 934157, rotulo: 'Dia mais apertado' } });
+          const html = saldo({ ...semMovimentos, pontos: doPainel(31, saldoDeDezembro, dia - 1), hoje, destaque: { data: hoje, saldo: 934157, rotulo: 'Dia mais apertado' } });
           const { notas } = notasDoApertado(html, `${dia} de dez`);
           expect(notas, `hoje no dia ${dia}`).toMatchObject([{ lado: 'esquerda', contexto: `dia mais\napertado\n${dia} de dez`, lugares: ['abaixo', 'abaixo', 'abaixo', 'abaixo'] }]);
         }
@@ -416,7 +381,7 @@ describe('saldo do mês', () => {
         // celular, a nota de três linhas em cima do ponto cruzaria a linha dos dias 20 a 26, e depois dele não cabe.
         const movimentos: [number, number][] = [[12, -40000], [15, -30000], [20, -100000], [27, -70000]];
         const saldoDoDia = (i: number) => 250000 + movimentos.filter(([d]) => d <= i + 1).reduce((s, [, v]) => s + v, 0);
-        const props = { ...semRegua, pontos: doPainel(31, saldoDoDia, 7), hoje: '2026-12-08' };
+        const props = { ...semMovimentos, pontos: doPainel(31, saldoDoDia, 7), hoje: '2026-12-08' };
         const html = saldo({ ...props, destaque: { data: '2026-12-27', saldo: 10000, rotulo: 'Dia mais apertado' } });
         expect(conferirApertado(html, '27 de dez')).toEqual([]);
         const { notas } = notasDoApertado(html, '27 de dez');
@@ -439,7 +404,7 @@ describe('saldo do mês', () => {
         const movimentos: [number, number][] = [[10, -150000], [12, -135000], [15, 500000]];
         const saldoDoDia = (i: number) => 300000 + movimentos.filter(([d]) => d <= i + 1).reduce((s, [, v]) => s + v, 0);
         const destaque = { data: '2026-12-12', saldo: 15000, rotulo: 'Dia mais apertado' };
-        const comHojeNo = (dia: number) => saldo({ ...semRegua, pontos: doPainel(31, saldoDoDia, dia - 1), hoje: adicionarDias('2026-12-01', dia - 1), destaque });
+        const comHojeNo = (dia: number) => saldo({ ...semMovimentos, pontos: doPainel(31, saldoDoDia, dia - 1), hoje: adicionarDias('2026-12-01', dia - 1), destaque });
         for (const [dia, faixas] of [
           // Hoje no dia 9: em nenhuma largura.
           [9, [true, true, true, true]],
@@ -451,34 +416,14 @@ describe('saldo do mês', () => {
           expect(legendaDoApertado(html), `hoje no dia ${dia}`).toEqual({ nome: 'Dia mais apertado, 12 de dez', faixas });
         }
         // Com lugar no plano em todas as larguras, como na conta de exemplo, a legenda fica só com as duas séries.
-        expect(legendaDoApertado(saldo({ ...semRegua }))).toBeNull();
+        expect(legendaDoApertado(saldo({ ...semMovimentos }))).toBeNull();
       });
     });
 
-    it('a linha de hoje conta como obstáculo: o nome da faixa que a cruzaria não aparece', () => {
-      const faixa = notasDe(saldo()).find((n) => n.contexto?.startsWith('Guardado'))!;
-      // No plano de 236 px, o nome com o valor vai da borda direita até antes da linha de hoje (dia 7, a 21%).
-      expect(faixa.lugares[0]).toBeNull();
-      expect(faixa.lugares.slice(1).every((l) => l === 'acima')).toBe(true);
-    });
-
-    it('sem reservado: sem faixa, e a cota sai do zero', () => {
-      const html = saldo({ reservado: 0, livreParaGastar: 934157 });
-      expect(html).not.toMatch(/_faixaDoReservado_/);
-      expect(html).toMatch(/_cota_\w+" style="--x:[\d.]+%;--de:[\d.]+%;--ate:100%"/);
-    });
-
-    it('cota curta: só a linha, e o número fica no cartão', () => {
-      // R$ 9.000,00 reservados: a cota vai de R$ 9.000,00 a R$ 9.341,57, uns 4 px.
-      const html = saldo({ reservado: 900000, livreParaGastar: 34157 });
-      expect(html).toMatch(/_cota_/);
-      expect(notasDe(html).find((n) => n.contexto === 'livre para gastar')).toBeUndefined();
-    });
-
-    it('mês passado: só o saldo até hoje, sem régua e sem notas de previsão', () => {
+    it('mês passado: só o saldo até hoje, sem notas de previsão', () => {
       const novembro = Array.from({ length: 30 }, (_, i) => ({ data: adicionarDias('2026-11-01', i), saldo: 900000 - i * 1000, realizado: true }));
-      const html = saldo({ pontos: novembro, hoje: undefined, destaque: null, livreParaGastar: null });
-      expect(html).not.toMatch(/_cota_|_faixaDoReservado_|_nota_/);
+      const html = saldo({ pontos: novembro, hoje: undefined, destaque: null });
+      expect(html).not.toMatch(/_nota_/);
       // Mês fechado: o saldo não é "até hoje", nem na leitura nem na tabela, e a tabela fica sem a situação.
       expect(html).not.toMatch(/até hoje|Situação/i);
       const nomes = leituraDe(GraficoDeSaldo({ pontos: novembro, rotulo: 'Saldo' }))!.flatMap((p) => p.series.map((s) => s.nome));
@@ -487,12 +432,12 @@ describe('saldo do mês', () => {
 
     it('a maior queda no dia mais apertado não vira uma segunda nota', () => {
       const pontos = diasDoMes(31, (i) => (i < 20 ? 1_000_000 : 400000), 6);
-      const html = saldo({ pontos, destaque: { data: pontos[20]!.data, saldo: 400000, rotulo: 'Dia mais apertado' }, reservado: 0, livreParaGastar: 400000 });
+      const html = saldo({ pontos, destaque: { data: pontos[20]!.data, saldo: 400000, rotulo: 'Dia mais apertado' } });
       expect(notasDe(html).filter((n) => n.valor?.startsWith('−'))).toHaveLength(0);
     });
 
     it('um dia só no mês: o ponto, sem degrau e sem nota de queda', () => {
-      const html = saldo({ pontos: [{ data: '2026-12-31', saldo: 50000, realizado: true }], hoje: '2026-12-31', destaque: null, livreParaGastar: null });
+      const html = saldo({ pontos: [{ data: '2026-12-31', saldo: 50000, realizado: true }], hoje: '2026-12-31', destaque: null });
       expect(html).toMatch(/_pontoUnico_/);
       expect(html).not.toMatch(/<path|_nota_/);
     });
@@ -513,8 +458,8 @@ describe('saldo do mês', () => {
     const html = saldo({ oculto: true });
     expect(html).not.toMatch(VALOR_NA_TELA);
     const contextos = notasDe(html).map((n) => n.contexto);
-    expect(contextos).toContain('livre para gastar');
-    expect(contextos).toContain('Guardado em metas');
+    expect(contextos).toContain('dia mais\napertado\n28 de dez');
+    expect(contextos).toContain('10 de dez · 3 contas');
     expect(notasDe(html).every((n) => n.valor === undefined)).toBe(true);
     // O resumo para o leitor de tela diz o que as notas dizem, sem os números.
     const resumo = html.match(/<figcaption[^>]*>([^<]*)<\/figcaption>/)![1]!.replace(/\s/g, ' ');

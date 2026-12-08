@@ -42,6 +42,10 @@ export default defineConfig({
         BETTER_AUTH_URL: ENDERECO_DO_APP,
         BETTER_AUTH_SECRET: SEGREDO,
         VERIFICAR_SENHA_VAZADA: 'nao',
+        REPOSITORIO_PUBLICO: 'sim',
+        // Chaves de teste publicadas pela Cloudflare: o widget carrega de verdade e sempre aprova.
+        TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
+        TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
         NEXT_TELEMETRY_DISABLED: '1',
       },
     },

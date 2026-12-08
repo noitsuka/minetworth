@@ -39,7 +39,7 @@
   --previsto-suave: light-dark(#e9edf5, #222a3a);
   --foco: light-dark(#1d5fd6, #7aa7ff);
 
-  /* Validador de paleta (dataviz), nesta ordem: as nove cores passam nos dois temas com pares vizinhos
+  /* Conferidas com um validador de paleta, nesta ordem: as nove cores passam nos dois temas com pares vizinhos
      (CVD ≥ 8,7, visão normal ≥ 15,7, croma ≥ 0,10, contraste ≥ 3:1). Ardósia reprova o piso de croma
      de propósito: é o neutro de reserva (sem categoria, sem cor); a luminosidade dela foi escolhida
      para ficar a CVD ≥ 7,4 (claro) e ≥ 6,1 (escuro) das outras nove. Com todos os pares a paleta

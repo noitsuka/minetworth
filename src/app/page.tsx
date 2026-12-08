@@ -4,6 +4,7 @@ import { cookies, headers } from 'next/headers';
 import Link from 'next/link';
 import { Aviso } from '@/componentes/basicos';
 import { LinkDeBotao } from '@/componentes/botao';
+import { LinkDoRepositorio } from '@/componentes/link-do-repositorio';
 import { Marca } from '@/componentes/marca';
 import recortes from '../../public/capturas/recortes.json';
 import { FeitoPor } from './autor';
@@ -184,10 +185,13 @@ export default async function PaginaInicial({ searchParams }: { searchParams: Pr
           <span>MiNetworth</span>
           <FeitoPor />
         </p>
-        <nav aria-label="Informações legais">
-          <Link href="/termos">Termos de uso</Link>
-          <Link href="/privacidade">Política de privacidade</Link>
-        </nav>
+        <div className={estilos.fimDoRodape}>
+          <nav aria-label="Informações legais">
+            <Link href="/termos">Termos de uso</Link>
+            <Link href="/privacidade">Política de privacidade</Link>
+          </nav>
+          <LinkDoRepositorio />
+        </div>
       </footer>
     </div>
   );

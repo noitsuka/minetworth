@@ -36,6 +36,29 @@ for (const [tema, nome] of [
   });
 }
 
+// O E2E sobe o app com REPOSITORIO_PUBLICO=sim; sem a variável o ícone some, e isso fica no teste de unidade
+// de LinkDoRepositorio.
+test('ícone do código no GitHub nos rodapés públicos, no desktop e no celular, nos dois temas', async ({ page }) => {
+  for (const largura of [1440, 390]) {
+    await page.setViewportSize({ width: largura, height: 900 });
+    for (const tema of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: tema });
+      for (const caminho of ['/', '/termos']) {
+        await page.goto(caminho);
+        const onde = `${caminho}, ${largura} px, ${tema}`;
+        const link = page.getByRole('contentinfo').getByRole('link', { name: 'Código da MiNetworth no GitHub' });
+        await expect(link, `${onde}: o app do E2E precisa de REPOSITORIO_PUBLICO=sim (playwright.config.ts)`).toHaveAttribute(
+          'href',
+          'https://github.com/noitsuka/minetworth',
+        );
+        const caixa = (await link.boundingBox())!;
+        expect([caixa.width, caixa.height], onde).toEqual([44, 44]);
+        await semViolacoesGraves(page, onde);
+      }
+    }
+  }
+});
+
 test('páginas da área logada', async ({ page }) => {
   await cadastrarEEntrar(page, novoNomeDeUsuario('a11y'));
   for (const caminho of ['/painel', '/lancamentos', '/lancamentos/novo', '/contas', '/contas-fixas', '/planejamento', '/calendario', '/projecao', '/relatorios', '/configuracoes']) {
@@ -182,6 +205,8 @@ test.describe('com dados de exemplo', () => {
 
     const vencimentos = page.getByRole('region', { name: 'Próximos vencimentos' });
     const marcar = vencimentos.getByRole('button', { name: /^Paguei: marcar .+ como pago$/ }).first();
+    // count() não espera: sem esta linha, a região ainda vazia faria o teste pular.
+    await expect(vencimentos).toBeVisible();
     test.skip((await marcar.count()) === 0, 'Nada a pagar no resto do mês nos dados de exemplo.');
     const nome = (await marcar.getAttribute('aria-label'))!.replace(/^Paguei: marcar (.+) como pago$/, '$1');
     await marcar.focus();

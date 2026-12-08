@@ -2,7 +2,7 @@
 
 ## Antes de publicar
 
-1. Criar o repositório e configurar Neon e Vercel conforme [IMPLANTACAO.md](IMPLANTACAO.md), seções 1 a 4, e rodar o checklist de publicação (seção 7).
+1. Configurar o GitHub, o Neon, a Vercel e o Turnstile conforme [IMPLANTACAO.md](IMPLANTACAO.md), seções 1 a 4, e rodar o checklist de publicação (seção 7).
 2. Atualizar o Next.js para a release de segurança anunciada para 15/12/2026.
 3. Preencher o responsável e o contato da política de privacidade.
 4. Testar a restauração de backup no projeto Neon de testes.

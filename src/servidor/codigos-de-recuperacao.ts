@@ -59,16 +59,14 @@ export function verificadorDoCodigo(usuarioId: string, codigoNormalizado: string
 const bancoDaAplicacao = () => banco() as unknown as Banco;
 
 /** Apaga os códigos antigos e grava os novos na mesma transação; devolve os novos, para mostrar uma vez. */
-export async function substituirCodigos(usuarioId: string, tx?: Transacao): Promise<string[]> {
+export async function substituirCodigos(usuarioId: string): Promise<string[]> {
   const codigos = gerarCodigos();
-  const gravar = async (t: Transacao) => {
-    await t.delete(codigoDeRecuperacao).where(eq(codigoDeRecuperacao.usuarioId, usuarioId));
-    await t
+  await bancoDaAplicacao().transaction(async (tx) => {
+    await tx.delete(codigoDeRecuperacao).where(eq(codigoDeRecuperacao.usuarioId, usuarioId));
+    await tx
       .insert(codigoDeRecuperacao)
       .values(codigos.map((c) => ({ usuarioId, verificador: verificadorDoCodigo(usuarioId, normalizarCodigo(c)!) })));
-  };
-  if (tx) await gravar(tx);
-  else await bancoDaAplicacao().transaction(gravar);
+  });
   return codigos;
 }
 

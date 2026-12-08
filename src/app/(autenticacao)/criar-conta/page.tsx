@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { configuracaoDoDesafio } from '@/servidor/desafio';
 import { obterSessao } from '@/servidor/sessao';
 import estilos from '../autenticacao.module.css';
 import { FormularioDeCadastro } from '../formularios';
@@ -14,7 +15,7 @@ export default async function PaginaDeCadastro() {
   if ((await obterSessao()) && !(await headers()).has('next-action')) redirect('/painel');
   return (
     <section className={estilos.cartao} aria-labelledby="titulo">
-      <FormularioDeCadastro />
+      <FormularioDeCadastro desafio={await configuracaoDoDesafio()} />
     </section>
   );
 }

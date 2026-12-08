@@ -11,7 +11,8 @@ import { adicionarMeses, diasNoMes, montarData, separarData } from './datas';
  * do próprio dia do fechamento (Nubank e Neon a mandam para a fatura seguinte, o Inter
  * indica o dia posterior como melhor dia), e o melhor dia de compra é o número que o
  * usuário encontra no app do banco. Quando o mês não tem o dia configurado
- * (dia 31 em abril), vale o último dia do mês. Ver docs/PESQUISA-DOMINIO.md.
+ * (dia 31 em abril), vale o último dia do mês. As regras completas estão em
+ * docs/DOMINIO-FINANCEIRO.md, na seção "Cartão de crédito".
  */
 
 export interface CicloDoCartao {

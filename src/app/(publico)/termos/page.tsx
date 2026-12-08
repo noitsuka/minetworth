@@ -139,8 +139,9 @@ export default function TermosDeUso() {
       <p>
         O serviço pode ficar fora do ar por manutenção, falhas de provedores ou outros motivos. O responsável trabalha para
         mantê-lo estável e os dados protegidos, mas <strong>não garante funcionamento sem interrupções</strong>. Para
-        continuar gratuito, o app tem um limite diário de verificações de senha e de contas novas; se ele acabar, entrar,
-        criar conta ou trocar a senha só volta a funcionar no dia seguinte. Se quiser uma cópia própria dos seus dados,
+        continuar gratuito, o app tem um limite diário de verificações de senha e de contas novas. Parte dele fica reservada a
+        quem passa pela verificação contra robôs das telas de entrar, criar conta e recuperar a conta; se o limite acabar,
+        entrar, criar conta ou trocar a senha só volta a funcionar no dia seguinte. Se quiser uma cópia própria dos seus dados,
         exporte-os de tempos em tempos.
       </p>
 

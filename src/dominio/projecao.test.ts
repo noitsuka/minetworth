@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { adicionarDias } from './datas';
-import { type Movimento, projetarSaldo, resumirPorMes, saldoNaData } from './projecao';
+import { type Movimento, projetarSaldo, resumirPorMes } from './projecao';
 
 function mov(id: string, data: string, valor: number, extra: Partial<Movimento> = {}): Movimento {
   return {
@@ -33,7 +33,7 @@ describe('projetarSaldo', () => {
     expect(projecao.saidas).toBe(158500);
     expect(projecao.saldoFinal).toBe(276500);
     expect(projecao.primeiroDiaNegativo).toBeNull();
-    expect(saldoNaData(projecao, '2026-12-10')).toBe(150000 + 170000 - 91500);
+    expect(projecao.fimDoDia.find((d) => d.data === '2026-12-10')?.saldo).toBe(150000 + 170000 - 91500);
   });
 
   it('conta vencida entra hoje e aparece como atrasada', () => {

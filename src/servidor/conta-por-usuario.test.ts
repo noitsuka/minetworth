@@ -1,16 +1,13 @@
 import { base32 } from '@better-auth/utils/base32';
 import { createOTP } from '@better-auth/utils/otp';
 import { APIError } from 'better-auth/api';
-import { symmetricEncrypt } from 'better-auth/crypto';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { autenticacao } from './autenticacao';
-import { comoUsuario, criarBancoDeTeste } from './banco/banco-de-teste';
-import { account, categoria, codigoDeRecuperacao, conta as contaFinanceira, session, twoFactor, user, verification } from './banco/esquema';
+import { criarBancoDeTeste } from './banco/banco-de-teste';
+import { account, categoria, codigoDeRecuperacao, session, twoFactor, user, verification } from './banco/esquema';
 import type { Banco } from './banco/transacao';
-import { criarConta } from './casos-de-uso/contas';
 import { VERSAO_DA_POLITICA, VERSAO_DOS_TERMOS } from './conta-por-usuario';
-import { gerarHashDeSenha } from './senha';
 
 // A configuração real do Better Auth (autenticacao.ts), com o plugin de conta por nome de usuário,
 // contra um PGlite com as migrações. Cada cadastro e cada entrada fazem um scrypt de ~0,3 s.
@@ -106,7 +103,7 @@ describe('cadastro por nome de usuário', () => {
 
     const sessao = await api().getSession({ headers: comCookie(cookie) });
     expect(sessao?.user).toMatchObject({ id: conta!.id, username: digitado.toLowerCase() });
-    // O databaseHooks preparou as categorias, como no cadastro antigo.
+    // O databaseHooks preparou as categorias iniciais.
     expect(await banco.select().from(categoria).where(eq(categoria.usuarioId, conta!.id))).not.toHaveLength(0);
   });
 
@@ -178,7 +175,7 @@ describe('cadastro por nome de usuário', () => {
       );
     // Controle: uma rota do Better Auth existe no mesmo endereço base e responde outra coisa.
     expect((await pedir('/sign-in/username')).status).not.toBe(404);
-    for (const caminho of ['criar', 'redefinir', 'gerar-codigos', 'escolher-nome']) {
+    for (const caminho of ['criar', 'redefinir', 'gerar-codigos']) {
       expect((await pedir(`/conta-por-usuario/${caminho}`)).status).toBe(404);
     }
   });
@@ -371,101 +368,5 @@ describe('recuperação de conta com verificação em duas etapas', () => {
     await expect(redefinir({ nomeDeUsuario: nome, codigo: codigos[0]!, segundoFator: reserva[0]! })).resolves.toEqual({ restantes: 9 });
     expect((await erroDe(redefinir({ nomeDeUsuario: nome, codigo: codigos[1]!, segundoFator: reserva[0]! }))).code).toBe('SEGUNDO_FATOR_RECUSADO');
     await expect(redefinir({ nomeDeUsuario: nome, codigo: codigos[1]!, segundoFator: reserva[1]!, senha: 'terceira frase bem longa' })).resolves.toEqual({ restantes: 8 });
-  });
-});
-
-describe('conta antiga, de e-mail', () => {
-  /** Conta criada antes do cadastro por nome: e-mail não confirmado, sem nome de usuário, com dados financeiros. */
-  async function contaAntiga() {
-    const id = `antiga-${crypto.randomUUID()}`;
-    const email = `${id}@exemplo.test`;
-    await banco.insert(user).values({ id, name: 'Lia', email, emailVerified: false });
-    await banco.insert(account).values({ id: crypto.randomUUID(), userId: id, accountId: id, providerId: 'credential', password: await gerarHashDeSenha(SENHA) });
-    await comoUsuario(banco, id)('2026-12-08', (e) => criarConta(e, { nome: 'Conta da Lia', tipo: 'corrente', cor: 'azul', saldoInicial: 10_000 }));
-    return { id, email };
-  }
-
-  async function entrarPorEmail(email: string) {
-    const { headers } = await api().signInEmail({ body: { email, password: SENHA }, returnHeaders: true });
-    return cookieDaSessao(headers)!;
-  }
-
-  it('entra por e-mail sem e-mail confirmado, escolhe o nome, perde o e-mail e guarda id, sessão e dados', async () => {
-    const { id, email } = await contaAntiga();
-    const cookie = await entrarPorEmail(email);
-    const nome = novoNome('Lia.');
-
-    const { codigos } = await api().escolherNomeDeUsuario({ body: { nomeDeUsuario: nome }, headers: comCookie(cookie) });
-    expect(codigos).toHaveLength(10);
-    const [conta] = await banco.select().from(user).where(eq(user.id, id));
-    expect(conta).toMatchObject({ username: nome.toLowerCase(), displayUsername: nome, email: null, emailVerified: false, name: 'Lia' });
-    expect(await api().getSession({ headers: comCookie(cookie) })).toMatchObject({ user: { id } });
-    const contas = await banco.select().from(contaFinanceira).where(eq(contaFinanceira.usuarioId, id));
-    expect(contas.map((c) => c.nome)).toEqual(['Conta da Lia']);
-
-    expect((await entrar(nome, SENHA)).cookie).toBeDefined();
-    expect((await erroDe(api().signInEmail({ body: { email, password: SENHA } }))).code).toBe('INVALID_EMAIL_OR_PASSWORD');
-    await expect(redefinir({ nomeDeUsuario: nome, codigo: codigos[0]! })).resolves.toEqual({ restantes: 9 });
-  });
-
-  it('escolher de novo não troca o nome nem os códigos', async () => {
-    const { id, email } = await contaAntiga();
-    const cookie = await entrarPorEmail(email);
-    const nome = novoNome('mia');
-    await api().escolherNomeDeUsuario({ body: { nomeDeUsuario: nome }, headers: comCookie(cookie) });
-    expect((await erroDe(api().escolherNomeDeUsuario({ body: { nomeDeUsuario: novoNome('outro') }, headers: comCookie(cookie) }))).code).toBe('CONTA_JA_TEM_NOME');
-    const [conta] = await banco.select({ username: user.username }).from(user).where(eq(user.id, id));
-    expect(conta!.username).toBe(nome);
-    expect(await restantes(id)).toBe(10);
-  });
-
-  it('nome de outra conta não vincula nada: recusa e deixa a conta antiga como estava', async () => {
-    const ocupado = novoNome('nina');
-    await cadastrar(ocupado);
-    const { id, email } = await contaAntiga();
-    const cookie = await entrarPorEmail(email);
-    expect((await erroDe(api().escolherNomeDeUsuario({ body: { nomeDeUsuario: ocupado }, headers: comCookie(cookie) }))).code).toBe('USERNAME_IS_ALREADY_TAKEN');
-    const [conta] = await banco.select().from(user).where(eq(user.id, id));
-    expect(conta).toMatchObject({ email, username: null });
-    expect(await restantes(id)).toBe(0);
-  });
-
-  it('com 2FA, a entrada por e-mail para no código do app: sem ele não há sessão nem escolha de nome', async () => {
-    const { id, email } = await contaAntiga();
-    // Gravado como o plugin twoFactor grava: segredo e códigos de reserva cifrados com o segredo do Better Auth.
-    const chave = 'segredo-dos-testes-de-unidade-0123456789';
-    const segredo = 'segredo-totp-da-conta-antiga-0123';
-    await banco.update(user).set({ twoFactorEnabled: true }).where(eq(user.id, id));
-    await banco.insert(twoFactor).values({
-      id: crypto.randomUUID(),
-      userId: id,
-      secret: await symmetricEncrypt({ key: chave, data: segredo }),
-      backupCodes: await symmetricEncrypt({ key: chave, data: JSON.stringify(['AAAAA-BBBBB']) }),
-      verified: true,
-    });
-
-    const entrada = await api().signInEmail({ body: { email, password: SENHA }, returnHeaders: true });
-    expect(entrada.response).toMatchObject({ twoFactorRedirect: true });
-    expect(cookieDaSessao(entrada.headers)).toBeUndefined();
-    expect(await banco.select().from(session).where(eq(session.userId, id))).toHaveLength(0);
-    const desafio = entrada.headers.get('set-cookie')?.match(/minetworth\.two_factor=[^;]+/)?.[0];
-    expect(desafio).toBeDefined();
-    expect((await erroDe(api().escolherNomeDeUsuario({ body: { nomeDeUsuario: novoNome('ivo') }, headers: comCookie(desafio!) }))).status).toBe('UNAUTHORIZED');
-    expect(await restantes(id)).toBe(0);
-
-    const codigo = await createOTP(segredo, { digits: 6, period: 30 }).totp();
-    const { headers } = await api().verifyTOTP({ body: { code: codigo }, headers: comCookie(desafio!), returnHeaders: true });
-    const nome = novoNome('ivo');
-    await api().escolherNomeDeUsuario({ body: { nomeDeUsuario: nome }, headers: comCookie(cookieDaSessao(headers)!) });
-    const [conta] = await banco.select().from(user).where(eq(user.id, id));
-    expect(conta).toMatchObject({ username: nome, email: null, twoFactorEnabled: true });
-    expect((await entrar(nome, SENHA)).resposta).toMatchObject({ twoFactorRedirect: true });
-  });
-
-  it('sessão aberta há mais de 15 minutos não escolhe o nome: é preciso entrar de novo', async () => {
-    const { id, email } = await contaAntiga();
-    const cookie = await entrarPorEmail(email);
-    await banco.update(session).set({ createdAt: new Date(Date.now() - 16 * 60_000) }).where(eq(session.userId, id));
-    expect((await erroDe(api().escolherNomeDeUsuario({ body: { nomeDeUsuario: novoNome('olga') }, headers: comCookie(cookie) }))).code).toBe('SESSION_NOT_FRESH');
   });
 });

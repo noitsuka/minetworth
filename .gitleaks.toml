@@ -31,6 +31,3 @@ regexes = [
   # Uma senha de verdade, como npg_..., continua acusada.
   '''^postgres(?:ql)?://[^:\s/@]+:(?:SENHA|\.\.\.)@''',
 ]
-paths = [
-  '''^\.env\.exemplo$''',
-]

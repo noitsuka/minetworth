@@ -154,12 +154,6 @@ input[type='date'].controle:focus-within {
   gap: var(--espaco-4);
 }
 
-@media (min-width: 640px) {
-  .grupoDuplo {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
 .opcoes {
   display: flex;
   flex-wrap: wrap;

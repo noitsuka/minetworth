@@ -20,14 +20,11 @@ describe('caixas', () => {
   it('a nota fica a 6 px do ponto na horizontal e 8 px na vertical, do lado pedido', () => {
     expect(caixaDaNota(nota({}), 'abaixo')).toEqual({ x: 20, y: 30, esquerda: 6, direita: 106, topo: 8, base: 40 });
     expect(caixaDaNota(nota({ lado: 'esquerda' }), 'acima')).toEqual({ x: 20, y: 30, esquerda: -106, direita: -6, topo: -40, base: -8 });
-    expect(caixaDaNota(nota({}), 'centro')).toMatchObject({ topo: -16, base: 16 });
   });
 
   it('em % do plano, os px dependem da largura e da altura', () => {
     // 100 px num plano de 200 por 200: metade da largura e metade da altura.
     expect(retanguloDaCaixa({ x: 10, y: 10, esquerda: 0, direita: 100, topo: 0, base: 100 }, 200, 200)).toEqual({ esquerda: 10, direita: 60, topo: 10, base: 60 });
-    // Com `ate`, a base conta de outro ponto, como na cota do livre para gastar.
-    expect(retanguloDaCaixa({ x: 0, y: 10, ate: 70, esquerda: 0, direita: 0, topo: 0, base: 0 }, 200, 200)).toMatchObject({ topo: 10, base: 70 });
   });
 
   it('retângulos que só se encostam não se cruzam', () => {
@@ -113,7 +110,7 @@ describe('lugaresDasNotas', () => {
         fc.record({ x: fc.integer({ min: 0, max: 100 }), y: fc.integer({ min: 0, max: 100 }), largura: fc.integer({ min: 20, max: 400 }), altura: fc.integer({ min: 15, max: 32 }) }),
         fc.constantFrom<Nota['lado']>('direita', 'esquerda'),
         (n, lado) => {
-          const geometria = nota({ ...n, lado, verticais: ['abaixo', 'acima', 'centro'] });
+          const geometria = nota({ ...n, lado, verticais: ['abaixo', 'acima'] });
           lugaresDasNotas([geometria], [], [])[0]!.forEach((lugar, f) => {
             if (!lugar) return;
             for (const altura of [180, 220]) {

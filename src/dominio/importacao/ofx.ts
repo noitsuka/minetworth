@@ -14,8 +14,7 @@ import {
 /*
  * Extrato OFX 1.x (SGML, elementos sem tag de fechamento) e 2.x (XML). Nenhum parser
  * genérico: só os blocos STMTTRN interessam, e ler tag por tag com expressões simples
- * funciona igual nos dois formatos e não resolve entidade nem DTD. Ver
- * docs/PESQUISA-DOMINIO.md, seção 6.
+ * funciona igual nos dois formatos e não resolve entidade nem DTD.
  */
 
 const ENTIDADES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };

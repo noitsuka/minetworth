@@ -28,7 +28,7 @@ describe('ocorrenciasEntre', () => {
     const salario: RegraDeRecorrencia = { inicio: '2027-04-30', frequencia: 'mensal', diaPreferido: 31 };
     expect(ocorrenciasEntre(salario, '2027-04-01', '2027-07-31')).toEqual(['2027-04-30', '2027-05-31', '2027-06-30', '2027-07-31']);
     expect(proximaOcorrencia(salario, '2027-05-01')).toBe('2027-05-31');
-    // Sem dia guardado, vale o dia do início, como antes.
+    // Sem dia guardado, vale o dia do início.
     expect(ocorrenciasEntre({ inicio: '2027-04-30', frequencia: 'mensal' }, '2027-05-01', '2027-05-31')).toEqual(['2027-05-30']);
   });
 

@@ -15,22 +15,18 @@ export const LARGURAS_DO_PLANO = [236, 300, 480, 800] as const;
 /** Alturas do plano em px (plano.module.css): 180 e, a partir de 900 px de tela, 220, em qualquer largura. */
 export const ALTURAS_DO_PLANO = [180, 220] as const;
 
-/** Altura em px convertida em % do plano, por padrão do mais baixo. */
-export const emPorcento = (px: number, altura = 180) => (px / altura) * 100;
+/** Altura em px convertida em % do plano. */
+const emPorcento = (px: number, altura: number) => (px / altura) * 100;
 
 /** Em % do plano, y a partir do topo. */
 export type Retangulo = { esquerda: number; direita: number; topo: number; base: number };
 
 export const cruzam = (a: Retangulo, b: Retangulo) => a.esquerda < b.direita && b.esquerda < a.direita && a.topo < b.base && b.topo < a.base;
 
-/**
- * Retângulo preso a pontos do plano: x e y em % (y a partir do topo), os lados em px a partir deles.
- * `ate`, quando há, é o y em % de onde a base conta, como numa cota que vai de um valor a outro.
- */
+/** Retângulo preso a um ponto do plano: x e y em % (y a partir do topo), os lados em px a partir dele. */
 export interface Caixa {
   x: number;
   y: number;
-  ate?: number;
   esquerda: number;
   direita: number;
   topo: number;
@@ -42,7 +38,7 @@ export function retanguloDaCaixa(c: Caixa, largura: number, altura: number): Ret
     esquerda: c.x + (c.esquerda / largura) * 100,
     direita: c.x + (c.direita / largura) * 100,
     topo: c.y + emPorcento(c.topo, altura),
-    base: (c.ate ?? c.y) + emPorcento(c.base, altura),
+    base: c.y + emPorcento(c.base, altura),
   };
 }
 
@@ -60,7 +56,7 @@ export function cruzaALinha(r: Retangulo, linhas: Degraus[]): boolean {
   });
 }
 
-export type Vertical = 'abaixo' | 'acima' | 'centro';
+export type Vertical = 'abaixo' | 'acima';
 
 /** Nota presa ao ponto (x, y em %), de `largura` por `altura` px, à direita ou à esquerda dele. */
 export interface Nota {
@@ -81,8 +77,7 @@ const AFASTAMENTO_Y = 8;
 
 export function caixaDaNota(n: Nota, vertical: Vertical): Caixa {
   const [esquerda, direita] = n.lado === 'direita' ? [AFASTAMENTO_X, AFASTAMENTO_X + n.largura] : [-AFASTAMENTO_X - n.largura, -AFASTAMENTO_X];
-  const [topo, base] =
-    vertical === 'abaixo' ? [AFASTAMENTO_Y, AFASTAMENTO_Y + n.altura] : vertical === 'acima' ? [-AFASTAMENTO_Y - n.altura, -AFASTAMENTO_Y] : [-n.altura / 2, n.altura / 2];
+  const [topo, base] = vertical === 'abaixo' ? [AFASTAMENTO_Y, AFASTAMENTO_Y + n.altura] : [-AFASTAMENTO_Y - n.altura, -AFASTAMENTO_Y];
   return { x: n.x, y: n.y, esquerda, direita, topo, base };
 }
 

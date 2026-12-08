@@ -1,6 +1,6 @@
 # Domínio financeiro
 
-Regras de cálculo da MiNetworth e onde cada uma é garantida. As fontes das regras brasileiras (cartão, 13º, OFX, LGPD) estão em [PESQUISA-DOMINIO.md](PESQUISA-DOMINIO.md).
+Regras de cálculo da MiNetworth e onde cada uma é garantida.
 
 ## Dinheiro
 

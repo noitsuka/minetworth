@@ -5,7 +5,7 @@ import { criarBancoDeTeste } from '@/servidor/banco/banco-de-teste';
 import { user } from '@/servidor/banco/esquema';
 import type { Banco } from '@/servidor/banco/transacao';
 import { hojeNoFuso } from '@/dominio/datas';
-import { consumirTentativa, DIA, HASHES_POR_DIA, HASHES_POR_DIA_SEM_PROVA, navegadorReconhecido, reconhecerNavegador } from '@/servidor/limite-de-taxa';
+import { consumirTentativa, DIA, HASHES_SEM_DESAFIO, HASHES_SEM_DESAFIO_NEM_PROVA, navegadorReconhecido, reconhecerNavegador } from '@/servidor/limite-de-taxa';
 import { gerarNovosCodigos, trocarSenha } from './acoes';
 
 // As ações de senha das configurações com o Better Auth real e os limites reais, contra um PGlite.
@@ -152,12 +152,16 @@ describe('hashes do dia nas configurações', () => {
     expect(await gerar(SENHA)).toEqual({ erro: MUITAS_CONFIRMACOES });
   });
 
-  it('com a sessão aberta, conta no orçamento reservado do app: passa da parte aberta e para no total', async () => {
+  it('a sessão aberta é prova: passa da parte de quem não provou nada e para antes da reserva de quem resolveu a verificação contra robôs', async () => {
     await entrarComContaNova();
     const doDia = `hash:dia:${hojeNoFuso('America/Sao_Paulo')}`;
-    await consumirTentativa(doDia, HASHES_POR_DIA, DIA, HASHES_POR_DIA_SEM_PROVA);
+    await banco.execute(sql`delete from limite_de_taxa`);
+    await consumirTentativa(doDia, HASHES_SEM_DESAFIO, DIA, HASHES_SEM_DESAFIO_NEM_PROVA);
     expect((await gerar(SENHA))?.codigos).toHaveLength(10);
-    await consumirTentativa(doDia, HASHES_POR_DIA, DIA, HASHES_POR_DIA - HASHES_POR_DIA_SEM_PROVA - 1);
+    await consumirTentativa(doDia, HASHES_SEM_DESAFIO, DIA, HASHES_SEM_DESAFIO - HASHES_SEM_DESAFIO_NEM_PROVA - 1);
     expect(await gerar(SENHA)).toEqual({ erro: ORCAMENTO_ESGOTADO });
+    expect(await gerar(SENHA)).toEqual({ erro: ORCAMENTO_ESGOTADO });
+    // As recusas devolveram o que contaram: a contagem continua no teto, sem entrar na reserva.
+    expect(await consumirTentativa(doDia, HASHES_SEM_DESAFIO, DIA, 0)).toBe(true);
   });
 });

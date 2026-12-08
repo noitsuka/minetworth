@@ -23,42 +23,6 @@
   stroke-width: 1;
 }
 
-/* O reservado em metas, do zero até o total guardado: o dinheiro que não entra no livre para gastar. */
-.faixaDoReservado {
-  fill: var(--superficie-sutil);
-}
-
-.bordaDoReservado {
-  stroke: var(--borda-controle);
-  stroke-width: 1;
-  stroke-dasharray: 1 3;
-}
-
-/* Cota do livre para gastar: do topo do reservado até o dia mais apertado, com remates de 8 px. */
-.cota {
-  position: absolute;
-  left: var(--x);
-  top: var(--de);
-  height: calc(var(--ate) - var(--de));
-  width: 9px;
-  translate: -50% 0;
-  box-sizing: border-box;
-  border-block: 1px solid var(--texto);
-}
-
-.cota::before {
-  content: '';
-  position: absolute;
-  inset-block: 0;
-  left: 4px;
-  border-left: 1px solid var(--texto);
-}
-
-.cota[data-alerta],
-.cota[data-alerta]::before {
-  border-color: var(--alerta);
-}
-
 /* Um dia só não forma linha: fica o ponto. */
 .pontoUnico {
   position: absolute;
@@ -92,13 +56,8 @@
 @media (forced-colors: active) {
   .realizado,
   .previsto,
-  .hoje,
-  .bordaDoReservado {
+  .hoje {
     stroke: CanvasText;
-  }
-
-  .faixaDoReservado {
-    fill: none;
   }
 
   .pontoUnico {

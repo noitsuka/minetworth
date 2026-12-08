@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { LinkDoRepositorio } from '@/componentes/link-do-repositorio';
 import { Marca } from '@/componentes/marca';
 import { FeitoPor } from '../autor';
 import estilos from './privacidade/leitura.module.css';
@@ -23,6 +24,7 @@ export default function LayoutPublico({ children }: { children: React.ReactNode 
           </nav>
           <p>
             <FeitoPor />
+            <LinkDoRepositorio />
           </p>
         </div>
       </footer>

@@ -201,7 +201,7 @@ textarea {
 }
 
 /* <details> abre com altura e opacidade e fecha mais rápido. Com movimento reduzido, só a opacidade.
-   Fora do Chromium 129+ (sem interpolate-size), abre de uma vez, como antes. */
+   Fora do Chromium 129+ (sem interpolate-size), abre de uma vez. */
 details::details-content {
   opacity: 0;
   transition:

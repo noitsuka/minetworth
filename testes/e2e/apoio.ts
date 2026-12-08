@@ -2,7 +2,7 @@ import { createHmac, randomInt } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { test as testeBase, expect, type Page } from '@playwright/test';
 import { Client } from 'pg';
-import { BANCO } from './ambiente';
+import { BANCO, SEGREDO } from './ambiente';
 
 export { expect };
 
@@ -51,6 +51,19 @@ export async function noBanco(...consultas: string[]) {
   }
 }
 
+/**
+ * Põe a contagem de hashes de senha do dia no app inteiro (orcamentoDeHashes, em src/servidor/limite-de-taxa.ts)
+ * em `contagem`; com null, apaga a contagem. A chave é o HMAC do nome com o segredo do E2E, como o app grava.
+ */
+export async function contagemDeHashesDoDia(contagem: number | null) {
+  const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+  const chave = textoSql(createHmac('sha256', SEGREDO).update(`hash:dia:${dia}`).digest('base64url'));
+  await noBanco(
+    `delete from limite_de_taxa where chave = ${chave}`,
+    ...(contagem === null ? [] : [`insert into limite_de_taxa (chave, contagem, janela_iniciada_em) values (${chave}, ${contagem}, now())`]),
+  );
+}
+
 /** Código de 6 números do app autenticador para o segredo em base32 (RFC 6238: SHA-1, 30 s). */
 export function codigoDoAutenticador(segredo: string): string {
   const alfabeto = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -73,7 +86,7 @@ export async function semViolacoesGraves(page: Page, onde = page.url()) {
   expect(graves.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), onde).toEqual([]);
 }
 
-/** Preenche e envia a entrada. Com "@", o campo leva o e-mail de uma conta antiga. */
+/** Preenche e envia a entrada. */
 export async function entrarCom(pagina: Page, usuario: string, senha = SENHA) {
   await pagina.goto('/entrar');
   await pagina.getByLabel('Nome de usuário').fill(usuario);

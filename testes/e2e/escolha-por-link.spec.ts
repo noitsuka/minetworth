@@ -1,7 +1,7 @@
 import { cadastrarEEntrar, expect, novoNomeDeUsuario, test } from './apoio';
 
 // Abaixo de 640 px a fileira de escolhas rola de lado, e o foco do navegador só rola quando a
-// pílula está toda fora da vista: a que estava pela metade ficava cortada, com o anel aberto.
+// pílula está toda fora da vista: a que está pela metade ficaria cortada, com o anel aberto.
 test.use({ viewport: { width: 390, height: 844 } });
 
 test('no celular, a pílula focada pelo teclado aparece inteira, com o anel de foco', async ({ page }) => {

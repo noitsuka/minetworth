@@ -109,7 +109,7 @@ export function Chave({ amostra, cor, serie }: { amostra: Amostra; cor: string; 
 }
 
 /** Por lugar: o sentido do afastamento de 8 px a partir do ponto e o deslocamento da nota, em % da altura dela. */
-const DESLOCAMENTO: Record<Vertical, [number, number]> = { abaixo: [1, 0], acima: [-1, -100], centro: [0, -50] };
+const DESLOCAMENTO: Record<Vertical, [number, number]> = { abaixo: [1, 0], acima: [-1, -100] };
 
 /**
  * Nota escrita no plano, presa ao ponto: o valor em negrito e o contexto embaixo. `lugares` vem de

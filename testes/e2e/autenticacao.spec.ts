@@ -1,13 +1,28 @@
-import { randomBytes, randomUUID, scryptSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
-import { cadastrarEEntrar, codigoDoAutenticador, entrarCom, expect, ipDeTeste, noBanco, novoNomeDeUsuario, SENHA, semViolacoesGraves, test, textoSql } from './apoio';
+import {
+  cadastrarEEntrar,
+  codigoDoAutenticador,
+  contagemDeHashesDoDia,
+  entrarCom,
+  expect,
+  ipDeTeste,
+  noBanco,
+  novoNomeDeUsuario,
+  SENHA,
+  semViolacoesGraves,
+  test,
+  textoSql,
+} from './apoio';
 
 const ENTRADA_RECUSADA = 'Nome de usuário ou senha incorretos.';
 // Uma resposta só para conta inexistente, código errado ou usado e segundo fator ausente.
 const RECUPERACAO_RECUSADA = /^Não deu para trocar a senha com esses dados\./;
 const NOVA_SENHA = 'janela azul sobre a ponte';
 const FORMATO_DO_CODIGO = /^[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){3}$/;
+const SEM_DESAFIO = /^Não deu para concluir a verificação contra robôs, e hoje ela é necessária\./;
+// O token que o widget do Turnstile gera com as chaves de teste da Cloudflare (playwright.config.ts).
+const TOKEN_DE_TESTE = 'XXXX.DUMMY.TOKEN.XXXX';
 
 const alerta = (pagina: Page) => pagina.getByRole('main').getByRole('alert');
 const listaDeCodigos = (onde: Page | Locator) => onde.getByRole('list', { name: 'Códigos de recuperação' }).locator('code');
@@ -162,7 +177,8 @@ test('recuperar a senha com um código encerra as sessões, e o código não val
   // Minúsculas e espaços no lugar dos hífens, como alguém copiaria de um papel.
   await recuperar(pagina, nome, codigos[0]!.toLowerCase().replaceAll('-', ' '));
   await expect(pagina).toHaveURL(/\/entrar\?senha=redefinida&restantes=9$/);
-  const aviso = pagina.getByRole('main').getByRole('status');
+  // A tela de entrar tem também a região de status vazia da verificação contra robôs.
+  const aviso = pagina.getByRole('main').getByRole('status').filter({ hasText: 'Senha alterada' });
   await expect(aviso).toContainText('Senha alterada, e todas as sessões da conta foram encerradas.');
   await expect(aviso).toContainText('Restam 9 códigos de recuperação.');
   // A recuperação não abre sessão.
@@ -266,47 +282,6 @@ test('gerar novos códigos em Configurações pede a senha, mostra os novos uma 
   await expect(alerta(page)).toHaveText(RECUPERACAO_RECUSADA);
   await recuperar(page, nome, novos[0]!);
   await expect(page).toHaveURL(/restantes=9$/);
-});
-
-test('conta antiga entra com o e-mail, escolhe o nome de usuário e o e-mail sai da conta', async ({ page }) => {
-  // Uma conta do tempo do e-mail, gravada direto no banco como o Better Auth gravava, com o hash de src/servidor/senha.ts.
-  const id = `legado-${randomUUID()}`;
-  const email = `${id}@exemplo.test`;
-  const senha = 'senha local da conta antiga';
-  const sal = randomBytes(16);
-  const hash = scryptSync(senha.normalize('NFKC'), sal, 64, { N: 2 ** 17, r: 8, p: 1, maxmem: 256 * 1024 * 1024 });
-  const senhaGuardada = ['scrypt', 2 ** 17, 8, 1, sal.toString('base64'), hash.toString('base64')].join('$');
-  await noBanco(
-    `insert into "user" (id, name, email, email_verified) values (${textoSql(id)}, 'Conta antiga', ${textoSql(email)}, false)`,
-    `insert into account (id, user_id, account_id, provider_id, password) values (${textoSql(randomUUID())}, ${textoSql(id)}, ${textoSql(id)}, 'credential', ${textoSql(senhaGuardada)})`,
-    `insert into preferencia (usuario_id, concluiu_boas_vindas) values (${textoSql(id)}, true)`,
-  );
-
-  await entrarCom(page, email, senha);
-  await expect(page).toHaveURL(/\/escolher-nome/);
-  // Nenhuma tela abre antes da escolha.
-  await page.goto('/lancamentos');
-  await expect(page).toHaveURL(/\/escolher-nome/);
-
-  await expect(page.getByRole('button', { name: 'Sair e escolher depois' })).toBeVisible();
-  await semViolacoesGraves(page, 'escolha do nome da conta antiga');
-
-  const nome = novoNomeDeUsuario('antiga');
-  await page.getByRole('textbox', { name: 'Nome de usuário' }).fill(nome);
-  await page.getByRole('button', { name: 'Salvar nome' }).click();
-  await expect(listaDeCodigos(page)).toHaveCount(10);
-  await page.getByRole('link', { name: 'Já guardei' }).click();
-  await expect(page).toHaveURL(/\/painel/);
-
-  await page.goto('about:blank');
-  expect(await noBanco(`select id, email, username from "user" where id = ${textoSql(id)}`)).toEqual([{ id, email: null, username: nome }]);
-
-  // O e-mail não entra mais; o nome escolhido, sim, com a mesma senha.
-  await page.context().clearCookies();
-  await entrarCom(page, email, senha);
-  await expect(alerta(page)).toHaveText('E-mail ou senha incorretos.');
-  await entrarCom(page, nome, senha);
-  await expect(page).toHaveURL(/\/painel/);
 });
 
 test('sessão vencida no banco volta para a entrada', async ({ page }) => {
@@ -477,4 +452,32 @@ test('configurações abre com uma sessão criada há mais de 15 minutos', async
   const resposta = await page.goto('/configuracoes');
   expect(resposta?.status()).toBe(200);
   await expect(page.getByText('Sessões abertas', { exact: true })).toBeVisible();
+});
+
+test('verificação contra robôs: invisível para quem passa, e com a parte aberta do orçamento esgotada só ela deixa entrar', async ({ page, browser }) => {
+  // O widget carrega de verdade e entrega o token sem pedir nada: nenhuma caixa aparece.
+  await page.goto('/entrar');
+  await expect(page.locator('input[name="desafio"]')).toHaveValue(TOKEN_DE_TESTE);
+  expect(await page.locator('input[name="desafio"] + div').evaluate((caixa) => caixa.getBoundingClientRect().height)).toBe(0);
+
+  // Robôs com muitos IPs e contas próprias levaram a contagem do dia até onde alcançam sem a verificação.
+  const nome = novoNomeDeUsuario('reserva');
+  await contagemDeHashesDoDia(234);
+  try {
+    await cadastrarEEntrar(page, nome);
+    await sair(page);
+    await entrarCom(page, nome);
+    await expect(page).toHaveURL(/\/painel/);
+
+    // Sem a Cloudflare (bloqueador de conteúdo, rede que a barra), o envio segue sem token e a tela explica.
+    const bloqueado = await browser.newContext({ extraHTTPHeaders: { 'x-forwarded-for': ipDeTeste() } });
+    await bloqueado.route('https://challenges.cloudflare.com/**', (rota) => rota.abort());
+    const pagina = await bloqueado.newPage();
+    await entrarCom(pagina, nome);
+    await expect(alerta(pagina)).toHaveText(SEM_DESAFIO);
+    await expect(alerta(pagina)).toBeFocused();
+    await bloqueado.close();
+  } finally {
+    await contagemDeHashesDoDia(null);
+  }
 });

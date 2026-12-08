@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Aviso } from '@/componentes/basicos';
+import { configuracaoDoDesafio } from '@/servidor/desafio';
 import { obterSessao } from '@/servidor/sessao';
 import estilos from '../autenticacao.module.css';
 import { FormularioDeEntrada } from '../formularios';
@@ -21,6 +22,7 @@ export default async function PaginaDeEntrada({ searchParams }: { searchParams: 
       </header>
       <FormularioDeEntrada
         para={para}
+        desafio={await configuracaoDoDesafio()}
         aviso={
           senha === 'redefinida' && (
             <Aviso tom="sucesso" papel="status">

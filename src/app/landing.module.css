@@ -29,7 +29,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .entrar,
   .fechamento a,
-  .rodape a {
+  .rodape :is(p, nav) a {
     transition: text-decoration-thickness var(--duracao-curta) var(--curva);
   }
 }
@@ -288,11 +288,18 @@
 }
 
 .rodape p,
-.rodape nav {
+.rodape nav,
+.fimDoRodape {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--espaco-4);
+}
+
+/* O ícone do GitHub fecha o rodapé e quebra de linha junto com os links legais. Com a margem negativa, a
+   borda do desenho de 16 px coincide com a do filete, como o "Entrar" no topo; o alvo de 44 px passa dela. */
+.fimDoRodape > a {
+  margin-inline-end: calc((16px - var(--alvo-minimo)) / 2);
 }
 
 .rodape a {

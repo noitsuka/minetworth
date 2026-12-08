@@ -5,7 +5,7 @@ const configuracao = [
   ...nextVitals,
   ...nextTs,
   {
-    ignores: ['.next/**', 'node_modules/**', 'drizzle/**', 'coverage/**', 'playwright-report/**', 'test-results/**', 'next-env.d.ts', '.impeccable/**', '.dados/**'],
+    ignores: ['.next/**', 'node_modules/**', 'drizzle/**', 'coverage/**', 'playwright-report/**', 'test-results/**', 'next-env.d.ts', '.dados/**'],
   },
   {
     rules: {

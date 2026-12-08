@@ -233,10 +233,9 @@
   background: color-mix(in oklab, var(--cor) var(--grafico-parcial), var(--superficie));
 }
 
-/* Nota no plano, presa ao ponto em --x e --y: à direita ou à esquerda dele, embaixo, em cima ou ao lado
-   do meio (a cota do livre para gastar). Um lugar por faixa de largura do gráfico (LARGURAS_DO_PLANO em
-   notas.ts): --e liga ou desliga, --s afasta 8 px para baixo (1), para cima (−1) ou nada, e --d desloca a
-   nota pela altura dela. */
+/* Nota no plano, presa ao ponto em --x e --y: à direita ou à esquerda dele, embaixo ou em cima. Um lugar
+   por faixa de largura do gráfico (LARGURAS_DO_PLANO em notas.ts): --e liga ou desliga, --s afasta 8 px
+   para baixo (1) ou para cima (−1), e --d desloca a nota pela altura dela. */
 .nota {
   position: absolute;
   display: var(--e0);

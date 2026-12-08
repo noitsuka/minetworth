@@ -3,6 +3,9 @@ import { z } from 'zod';
 
 const LOCAIS = ['localhost', '127.0.0.1', '[::1]'];
 
+/** As chaves de teste publicadas pela Cloudflare para o Turnstile: 1x… aprova, 2x… recusa, 3x… diz que o token já foi usado. */
+export const CHAVE_DE_TESTE_DO_TURNSTILE = /^[123]x0{20,}[A-F]{2}$/;
+
 const esquema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -23,8 +26,15 @@ const esquema = z
     BETTER_AUTH_URL: z.url('BETTER_AUTH_URL precisa do endereço da aplicação, como http://localhost:3000.'),
     RESPONSAVEL_PELOS_DADOS: z.string().trim().optional(),
     EMAIL_DE_PRIVACIDADE: z.email('EMAIL_DE_PRIVACIDADE precisa ser um endereço de e-mail.').optional(),
+    // Verificação contra robôs (Cloudflare Turnstile, servidor/desafio.ts). Sem as duas, ninguém passa por ela
+    // e todo pedido fica na parte do orçamento de hashes aberta a quem não a resolveu.
+    TURNSTILE_SITE_KEY: z.string().trim().optional(),
+    TURNSTILE_SECRET_KEY: z.string().trim().optional(),
   })
   .superRefine((v, ctx) => {
+    if (!v.TURNSTILE_SITE_KEY !== !v.TURNSTILE_SECRET_KEY) {
+      ctx.addIssue({ code: 'custom', path: ['TURNSTILE_SECRET_KEY'], message: 'TURNSTILE_SITE_KEY e TURNSTILE_SECRET_KEY vão juntas: defina as duas ou nenhuma.' });
+    }
     if (v.NODE_ENV !== 'production') return;
     // URL inválida já tem o próprio erro: o Zod roda esta checagem mesmo assim.
     const url = URL.parse(v.BETTER_AUTH_URL);
@@ -39,6 +49,18 @@ const esquema = z
     }
     if (!v.EMAIL_DE_PRIVACIDADE) {
       ctx.addIssue({ code: 'custom', path: ['EMAIL_DE_PRIVACIDADE'], message: 'EMAIL_DE_PRIVACIDADE é obrigatória em produção: o contato que a política de privacidade mostra.' });
+    }
+    // Sem a verificação, robôs com muitos IPs esgotam o orçamento de hashes e ninguém entra até a meia-noite.
+    // As chaves de teste da Cloudflare aprovam qualquer um: publicadas, dariam a reserva inteira aos robôs.
+    for (const nome of ['TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY'] as const) {
+      const valor = v[nome];
+      if (!valor || CHAVE_DE_TESTE_DO_TURNSTILE.test(valor)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [nome],
+          message: `${nome} é obrigatória em produção e não pode ser uma chave de teste: crie o widget no painel da Cloudflare (docs/IMPLANTACAO.md, seção 3).`,
+        });
+      }
     }
   });
 

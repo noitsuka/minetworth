@@ -14,8 +14,6 @@ test('no celular, a barra inferior leva a todas as seções', async ({ page }) =
   await expect(page).toHaveURL(/\/configuracoes/);
 });
 
-// Antes, nada mudava até o servidor responder, e depois cada controle com transição de cor levava 150 ms
-// saindo da cor do tema antigo: claro sobre a página já escura.
 test('o tema troca no toque, antes da resposta e sem transição saindo das cores antigas', async ({ page }) => {
   await cadastrarEEntrar(page, novoNomeDeUsuario('celular-tema'));
   await page.goto('/configuracoes');

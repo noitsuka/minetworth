@@ -30,12 +30,12 @@ const quando = () => timestamp({ withTimezone: true }).notNull().defaultNow();
 export const user = pgTable('user', {
   id: text().primaryKey(),
   name: text().notNull(),
-  /** Só contas anteriores ao cadastro por nome de usuário; apagado quando a conta escolhe o nome. */
+  /** Coluna do Better Auth; fica vazia, porque a MiNetworth não guarda e-mail. */
   email: text().unique(),
   emailVerified: boolean().notNull().default(false),
   image: text(),
   twoFactorEnabled: boolean().default(false),
-  /** Normalizado (servidor/nome-de-usuario.ts). Vazio só em conta antiga que ainda não escolheu. */
+  /** Normalizado (servidor/nome-de-usuario.ts). */
   username: text().unique(),
   displayUsername: text(),
   /** Versões dos termos de uso e da política de privacidade em vigor no cadastro, e quando ele aconteceu. Vazio nas contas anteriores a esse registro. */
@@ -468,7 +468,7 @@ export const preferencia = pgTable(
   () => [somenteDoUsuario],
 );
 
-/** Contador de tentativas por chave (HMAC de IP, nome de usuário, e-mail de conta antiga ou conta), em janelas fixas. Ver servidor/limite-de-taxa.ts. */
+/** Contador de tentativas por chave (HMAC de IP, nome de usuário ou conta), em janelas fixas. Ver servidor/limite-de-taxa.ts. */
 export const limiteDeTaxa = pgTable('limite_de_taxa', {
   chave: text().primaryKey(),
   contagem: integer().notNull(),

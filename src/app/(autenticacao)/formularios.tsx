@@ -2,22 +2,22 @@
 
 import Link from 'next/link';
 import { type ReactNode, useActionState, useEffect, useRef, useState } from 'react';
-import { sair } from '@/app/(app)/acoes-da-sessao';
 import { Aviso } from '@/componentes/basicos';
 import { Botao } from '@/componentes/botao';
 import { CaixaDeMarcacao, CampoTexto } from '@/componentes/campos';
 import { CodigosDeRecuperacao } from '@/componentes/codigos-de-recuperacao';
 import { useFocoNoErro } from '@/componentes/foco-no-erro';
+import type { ConfiguracaoDoDesafio } from '@/servidor/desafio';
 import {
   criarConta,
   entrar,
-  escolherNomeDeUsuario,
   type EstadoComCodigos,
   type EstadoDaAutenticacao,
   recuperarConta,
   verificarCodigo,
 } from './acoes';
 import estilos from './autenticacao.module.css';
+import { useDesafio } from './desafio';
 
 const recusado = (estado: EstadoDaAutenticacao | EstadoComCodigos) => Boolean(estado?.erro || estado?.campos);
 
@@ -71,9 +71,10 @@ function TelaDeCodigos({ codigos, usuario, descricao, continuar }: { codigos: st
 }
 
 /** `aviso`: o resultado da recuperação de senha, que precisa ser lido antes do formulário. */
-export function FormularioDeEntrada({ para, aviso }: { para?: string; aviso?: ReactNode }) {
+export function FormularioDeEntrada({ para, aviso, desafio }: { para?: string; aviso?: ReactNode; desafio: ConfiguracaoDoDesafio }) {
   const [estado, acao, pendente] = useActionState<EstadoDaAutenticacao, FormData>(entrar, null);
   const formulario = useFocoNoErro(estado, recusado(estado));
+  const verificacao = useDesafio(desafio, 'entrar');
   const refDoAviso = useRef<HTMLDivElement>(null);
   // O leitor de tela não anuncia uma região viva que já nasce com texto: o foco vai ao aviso, e não ao campo.
   useEffect(() => refDoAviso.current?.focus(), []);
@@ -84,7 +85,7 @@ export function FormularioDeEntrada({ para, aviso }: { para?: string; aviso?: Re
           {aviso}
         </div>
       )}
-      <form ref={formulario} action={acao} className={estilos.formulario} noValidate>
+      <form ref={formulario} action={acao} onSubmit={verificacao.aoEnviar} className={estilos.formulario} noValidate>
         <Erro estado={estado} />
         <input type="hidden" name="para" value={para ?? ''} />
         <CampoDoNome estado={estado} focar={!aviso} />
@@ -93,17 +94,21 @@ export function FormularioDeEntrada({ para, aviso }: { para?: string; aviso?: Re
           <CaixaDeMarcacao rotulo="Manter conectado" name="lembrar" defaultChecked={estado?.lembrar ?? true} />
           <Link href="/recuperar-conta">Esqueci a senha</Link>
         </div>
-        <Botao type="submit" largo pendente={pendente} rotuloPendente="Entrando…">
-          Entrar
-        </Botao>
+        <div className={estilos.envio}>
+          {verificacao.campos}
+          <Botao type="submit" largo pendente={pendente || verificacao.aguardando} rotuloPendente="Entrando…">
+            Entrar
+          </Botao>
+        </div>
       </form>
     </>
   );
 }
 
-export function FormularioDeCadastro() {
+export function FormularioDeCadastro({ desafio }: { desafio: ConfiguracaoDoDesafio }) {
   const [estado, acao, pendente] = useActionState<EstadoComCodigos, FormData>(criarConta, null);
   const formulario = useFocoNoErro(estado, recusado(estado));
+  const verificacao = useDesafio(desafio, 'criar-conta');
   if (estado?.codigos) {
     return (
       <TelaDeCodigos
@@ -124,7 +129,7 @@ export function FormularioDeCadastro() {
         <h1 id="titulo">Criar conta</h1>
         <p>Só um nome de usuário e uma senha. Nenhum e-mail ou telefone.</p>
       </header>
-      <form ref={formulario} action={acao} className={estilos.formulario} noValidate>
+      <form ref={formulario} action={acao} onSubmit={verificacao.aoEnviar} className={estilos.formulario} noValidate>
         <Erro estado={estado} />
         <CampoDoNome estado={estado} novo />
         <CampoTexto
@@ -151,9 +156,12 @@ export function FormularioDeCadastro() {
           </Link>
           .
         </p>
-        <Botao type="submit" largo pendente={pendente} rotuloPendente="Criando conta…">
-          Criar conta
-        </Botao>
+        <div className={estilos.envio}>
+          {verificacao.campos}
+          <Botao type="submit" largo pendente={pendente || verificacao.aguardando} rotuloPendente="Criando conta…">
+            Criar conta
+          </Botao>
+        </div>
       </form>
       <p className={estilos.rodape}>
         Já tem conta? <Link href="/entrar">Entrar</Link>
@@ -162,15 +170,16 @@ export function FormularioDeCadastro() {
   );
 }
 
-export function FormularioDeRecuperacao() {
+export function FormularioDeRecuperacao({ desafio }: { desafio: ConfiguracaoDoDesafio }) {
   const [estado, acao, pendente] = useActionState<EstadoDaAutenticacao, FormData>(recuperarConta, null);
   const formulario = useFocoNoErro(estado, recusado(estado));
+  const verificacao = useDesafio(desafio, 'recuperar-conta');
   // Controlados: o React esvazia os campos não controlados a cada envio, e o servidor não devolve
   // códigos. Assim uma recusa não obriga a redigitar os 16 caracteres, e dá para conferir o que foi digitado.
   const [codigo, setCodigo] = useState('');
   const [segundoFator, setSegundoFator] = useState('');
   return (
-    <form ref={formulario} action={acao} className={estilos.formulario} noValidate>
+    <form ref={formulario} action={acao} onSubmit={verificacao.aoEnviar} className={estilos.formulario} noValidate>
       <Erro estado={estado} />
       <CampoDoNome estado={estado} />
       <CampoTexto
@@ -209,51 +218,13 @@ export function FormularioDeRecuperacao() {
         ajuda="Pelo menos 10 caracteres. Uma frase com palavras soltas funciona bem."
       />
       <CampoTexto rotulo="Repita a nova senha" name="confirmacao" type="password" autoComplete="new-password" erro={estado?.campos?.confirmacao} />
-      <Botao type="submit" largo pendente={pendente} rotuloPendente="Trocando a senha…">
-        Trocar a senha
-      </Botao>
+      <div className={estilos.envio}>
+        {verificacao.campos}
+        <Botao type="submit" largo pendente={pendente || verificacao.aguardando} rotuloPendente="Trocando a senha…">
+          Trocar a senha
+        </Botao>
+      </div>
     </form>
-  );
-}
-
-export function FormularioDeEscolhaDeNome() {
-  const [estado, acao, pendente] = useActionState<EstadoComCodigos, FormData>(escolherNomeDeUsuario, null);
-  const formulario = useFocoNoErro(estado, recusado(estado));
-  if (estado?.codigos) {
-    return (
-      <TelaDeCodigos
-        codigos={estado.codigos}
-        usuario={estado.usuario}
-        descricao={
-          <>
-            Nome salvo, e o e-mail saiu da conta. Daqui em diante, você entra com <strong className={estilos.nome}>{estado.usuario}</strong> e a sua
-            senha.
-          </>
-        }
-        continuar="/painel"
-      />
-    );
-  }
-  return (
-    <>
-      <header>
-        <h1 id="titulo">Escolha seu nome de usuário</h1>
-        <p>A MiNetworth não usa mais e-mail. Daqui em diante, você entra com um nome de usuário e a sua senha, e o e-mail sai da conta.</p>
-      </header>
-      <form ref={formulario} action={acao} className={estilos.formulario} noValidate>
-        <Erro estado={estado} />
-        <CampoDoNome estado={estado} novo />
-        <Botao type="submit" largo pendente={pendente} rotuloPendente="Salvando…">
-          Salvar nome
-        </Botao>
-      </form>
-      {/* Toda a área logada traz a conta de volta para cá: num computador dividido, sair precisa estar à mão. */}
-      <form action={sair}>
-        <Botao type="submit" variante="fantasma" largo>
-          Sair e escolher depois
-        </Botao>
-      </form>
-    </>
   );
 }
 

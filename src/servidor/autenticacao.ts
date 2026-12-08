@@ -9,12 +9,10 @@ import { banco } from './banco/cliente';
 import * as esquema from './banco/esquema';
 import { prepararNovoUsuario } from './casos-de-uso/novo-usuario';
 import { CAMINHO_DA_REDEFINICAO, CAMINHO_DO_CADASTRO, contaPorUsuario } from './conta-por-usuario';
+import { DIA, MINUTO } from './limite-de-taxa';
 import { erroDeFormato, nomeDeExibicao, normalizarNomeDeUsuario, TAMANHO_MAXIMO_DO_NOME, TAMANHO_MINIMO_DO_NOME } from './nome-de-usuario';
 import { registrarFalha } from './registro';
 import { gerarHashDeSenha, verificarSenha } from './senha';
-
-const MINUTO = 60;
-const DIA = 24 * 60 * MINUTO;
 
 function criarAutenticacao() {
   const env = ambiente();
@@ -33,12 +31,9 @@ function criarAutenticacao() {
       },
     }),
     emailAndPassword: {
-      // Ligado só para a entrada das contas antigas por e-mail e para a troca de senha logado.
-      // Ninguém cadastra por e-mail: o cadastro é o endpoint de conta-por-usuario.ts.
-      enabled: true,
-      disableSignUp: true,
-      // O app não manda e-mail: não há como confirmar endereço, e a conta antiga entra sem isso.
-      requireEmailVerification: false,
+      // Desligado: ninguém entra nem se cadastra por e-mail. O hash e os tamanhos daqui valem para toda senha
+      // do app: no cadastro de conta-por-usuario.ts, na entrada pelo nome, na troca e na recuperação.
+      enabled: false,
       minPasswordLength: 10,
       maxPasswordLength: 128,
       password: { hash: gerarHashDeSenha, verify: verificarSenha },
@@ -48,8 +43,8 @@ function criarAutenticacao() {
     session: {
       expiresIn: 14 * DIA,
       updateAge: DIA,
-      // Só a escolha de nome da conta antiga exige login recente (freshSessionMiddleware). Trocar a senha,
-      // desativar o 2FA e excluir a conta pedem a senha atual: o Better Auth confere o freshAge na exclusão só sem senha.
+      // Trocar a senha, desativar o 2FA e excluir a conta pedem a senha atual: o Better Auth confere o freshAge
+      // na exclusão só sem senha.
       freshAge: 15 * MINUTO,
     },
     // Nenhuma rota HTTP do Better Auth fica exposta (não há /api/auth): todo pedido chega por Server

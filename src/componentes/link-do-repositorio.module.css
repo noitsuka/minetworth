@@ -1,0 +1,24 @@
+/* Só o desenho, de 16 px, num alvo de 44 px. Fica no tom dos links do rodapé e vai à cor do texto no
+   hover; a troca de cor continua com movimento reduzido. Em cores forçadas, o currentColor vira a cor do link. */
+.link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--alvo-minimo);
+  block-size: var(--alvo-minimo);
+  /* Dentro de uma linha de texto, o centro do desenho fica no meio das minúsculas. */
+  vertical-align: middle;
+  color: var(--texto-secundario);
+  transition: color var(--duracao-curta) var(--curva);
+}
+
+@media (hover: hover) {
+  .link:hover {
+    color: var(--texto);
+  }
+}
+
+.link:active {
+  color: var(--texto);
+  transition: none;
+}

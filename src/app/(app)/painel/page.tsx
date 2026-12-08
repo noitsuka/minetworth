@@ -246,8 +246,6 @@ export default async function PaginaDoPainel({ searchParams }: { searchParams: P
                 oculto={oculto}
                 rotulo={`Saldo das contas dia a dia em ${formatarMes(mes)}`}
                 legenda
-                // Sem a régua do livre (reservado e livreParaGastar): os dois valores já estão na folha, logo acima.
-                // Pelo mesmo motivo, a nota do dia mais apertado diz só o dia: o saldo dele é a conta da folha antes do guardado.
                 movimentos={p.proximos ?? undefined}
                 destaque={
                   atual && p.projecao && !oculto

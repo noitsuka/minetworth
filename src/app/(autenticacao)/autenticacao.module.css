@@ -100,3 +100,13 @@
   color: var(--texto-secundario);
   text-align: center;
 }
+
+/* A verificação contra robôs fica junto do botão, fora do intervalo do formulário: escondida, ela tem altura
+   zero e não pode abrir um vão a mais acima do botão. */
+.envio {
+  display: grid;
+}
+
+.desafio[data-visivel] {
+  margin-bottom: var(--espaco-4);
+}

@@ -62,6 +62,18 @@ describe('configuração', () => {
     expect((erro as APIError).body?.code).toBe('EMAIL_PASSWORD_SIGN_UP_DISABLED');
     expect(await banco.select().from(user).where(eq(user.email, 'alguem@exemplo.test'))).toHaveLength(0);
   });
+
+  it('ninguém entra por e-mail, nem com um endereço gravado na conta e a senha certa', async () => {
+    // O Better Auth registra a chamada recusada no log.
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const id = await novoUsuario();
+    await banco.update(user).set({ email: `${id}@exemplo.test` }).where(eq(user.id, id));
+    const erro = await autenticacao()
+      .api.signInEmail({ body: { email: `${id}@exemplo.test`, password: SENHA } })
+      .catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(APIError);
+    expect((erro as APIError).body?.code).toBe('EMAIL_PASSWORD_DISABLED');
+  });
 });
 
 describe('rótulo do app autenticador', () => {

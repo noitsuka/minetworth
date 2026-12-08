@@ -36,8 +36,8 @@ export const obterContexto = cache(async (): Promise<Contexto> => {
   const sessao = await obterSessao();
   if (!sessao) redirect('/entrar');
   const { user } = sessao;
-  // Conta antiga, de e-mail: antes de qualquer tela, escolhe o nome de usuário e recebe os códigos.
-  if (!user.username) redirect('/escolher-nome');
+  // Toda conta nasce com nome de usuário (conta-por-usuario.ts).
+  if (!user.username) throw new Error('Conta sem nome de usuário.');
 
   const pref = await comUsuario(user.id, async (tx) => {
     const buscar = () => tx.select().from(preferencia).where(eq(preferencia.usuarioId, user.id));

@@ -13,7 +13,13 @@ const PRODUCAO = {
   BETTER_AUTH_URL: 'https://minetworth.com.br',
   RESPONSAVEL_PELOS_DADOS: 'Pessoa Responsável',
   EMAIL_DE_PRIVACIDADE: 'privacidade@exemplo.invalid',
+  // Formato das chaves do Turnstile, com valores fictícios.
+  TURNSTILE_SITE_KEY: '0x4AAAAAAAAAAAAAAAAAAAAA',
+  TURNSTILE_SECRET_KEY: '0x4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
 };
+
+// As chaves de teste publicadas pela Cloudflare: a do site que aprova sempre e a secreta que aprova sempre.
+const TESTE = { TURNSTILE_SITE_KEY: '1x00000000000000000000AA', TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA' };
 
 const erroDe = (variaveis: Record<string, string | undefined>) => {
   try {
@@ -62,8 +68,23 @@ describe('variáveis de ambiente', () => {
     expect(erroDe({ ...PRODUCAO, EMAIL_DE_PRIVACIDADE: 'sem arroba' })).toMatch(/EMAIL_DE_PRIVACIDADE precisa ser um endereço/);
   });
 
-  it('aceita o ambiente do E2E: next start em produção com http://localhost', () => {
+  it('aceita o ambiente do E2E: next start em produção com http://localhost e as chaves de teste do Turnstile', () => {
     expect(erroDe({ ...BASE, NODE_ENV: 'production', BETTER_AUTH_URL: 'http://localhost:3200' })).toBeNull();
+    expect(erroDe({ ...BASE, ...TESTE, NODE_ENV: 'production', BETTER_AUTH_URL: 'http://localhost:3200' })).toBeNull();
+  });
+
+  it('publicada, exige as chaves do Turnstile, e não as de teste, que aprovam qualquer um', () => {
+    const erro = erroDe({ ...PRODUCAO, TURNSTILE_SITE_KEY: '', TURNSTILE_SECRET_KEY: '' });
+    expect(erro).toMatch(/TURNSTILE_SITE_KEY: .*obrigatória em produção/);
+    expect(erro).toMatch(/TURNSTILE_SECRET_KEY: .*obrigatória em produção/);
+    expect(erroDe({ ...PRODUCAO, ...TESTE })).toMatch(/não pode ser uma chave de teste/);
+    expect(erroDe({ ...PRODUCAO, TURNSTILE_SECRET_KEY: '2x0000000000000000000000000000000AA' })).toMatch(/TURNSTILE_SECRET_KEY: .*chave de teste/);
+  });
+
+  it('as chaves do Turnstile vão juntas; sem nenhuma, fora de produção, a verificação fica desligada', () => {
+    expect(erroDe({ ...BASE, TURNSTILE_SITE_KEY: TESTE.TURNSTILE_SITE_KEY })).toMatch(/TURNSTILE_SECRET_KEY: .*as duas ou nenhuma/);
+    expect(erroDe({ ...BASE, ...TESTE })).toBeNull();
+    expect(erroDe(BASE)).toBeNull();
   });
 
   it('URL inválida vira mensagem de configuração, não exceção do validador', () => {

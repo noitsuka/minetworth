@@ -13,14 +13,19 @@ const AREA_LOGADA = [
   '/relatorios',
   '/configuracoes',
   '/boas-vindas',
-  '/escolher-nome',
 ];
+
+// A verificação contra robôs (Cloudflare Turnstile) carrega o api.js e abre um iframe deste domínio. Vale em
+// todas as páginas: quem chega a Entrar pela navegação do próprio app continua com a CSP da primeira página.
+const TURNSTILE = 'https://challenges.cloudflare.com';
 
 function politicaDeConteudo(nonce: string): string {
   const desenvolvimento = process.env.NODE_ENV === 'development';
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${desenvolvimento ? " 'unsafe-eval'" : ''}`,
+    // O domínio só conta em navegadores sem 'strict-dynamic'; nos outros, o api.js entra pelo nonce.
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${TURNSTILE}${desenvolvimento ? " 'unsafe-eval'" : ''}`,
+    `frame-src ${TURNSTILE}`,
     // Atributos style carregam variáveis CSS calculadas (largura de barra, cor de categoria).
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data:",

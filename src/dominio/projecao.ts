@@ -96,16 +96,6 @@ export function projetarSaldo({ hoje, saldoAtual, movimentos }: EntradaDaProjeca
   };
 }
 
-/** Saldo previsto no fim do dia informado. */
-export function saldoNaData(projecao: Projecao, data: string): number {
-  let saldo = projecao.saldoInicial;
-  for (const dia of projecao.fimDoDia) {
-    if (dia.data > data) break;
-    saldo = dia.saldo;
-  }
-  return saldo;
-}
-
 export interface ResumoDoMes {
   mes: string;
   entradas: number;

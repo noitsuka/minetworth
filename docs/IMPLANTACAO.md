@@ -1,6 +1,6 @@
 # Implantação
 
-Como colocar a MiNetworth no ar com GitHub, Neon (plano Free) e Vercel (plano Hobby), sem custo mensal. Nada disto foi executado: criar o repositório remoto, as contas e o deploy depende do responsável pelo projeto.
+Como colocar a MiNetworth no ar com GitHub, Neon (plano Free), Vercel (plano Hobby) e o Turnstile da Cloudflare (plano Free), sem custo mensal.
 
 Do zero ao primeiro acesso, siga as seções 1 a 4 nessa ordem. A seção 5 diz o que cada plano gratuito dá e o que acontece quando uma cota acaba; a 6 e a 7 são as listas de conferência antes de publicar; da 8 em diante ficam migrações, backup e logs depois do lançamento.
 
@@ -19,17 +19,18 @@ Preview nunca recebe a URL de produção. A integração Vercel–Neon sem branc
 
 ## 1. Repositório no GitHub
 
-O remoto ainda não existe. Com o `gh` autenticado na conta `noitsuka` e tudo commitado, na raiz do projeto:
+Com o `gh` autenticado na conta `noitsuka` e tudo commitado, na raiz do projeto:
 
 ```bash
 git status                      # nada pendente
-gh repo create noitsuka/minetworth --private --source=. --remote=origin
+gh repo create noitsuka/minetworth --private --source=. --remote=origin \
+  --description "Controle financeiro pessoal: saldo projetado dia a dia, cartão de crédito com fatura e parcelas, e quanto dá para gastar até o fim do mês. Next.js e PostgreSQL."
 git push -u origin main
 ```
 
 O repositório precisa ficar na conta pessoal: no Hobby, a Vercel não conecta projeto a repositório de organização (https://vercel.com/docs/limits).
 
-Configurações recomendadas e o que depende da visibilidade. O plano da conta não aparece para o token do `gh`; a tabela supõe GitHub Free (fontes: docs.github.com, páginas de protected branches, rulesets, secret scanning, push protection, code scanning, Dependabot e cobrança do Actions):
+Configurações recomendadas e o que depende da visibilidade. A tabela supõe GitHub Free (fontes: docs.github.com, páginas de protected branches, rulesets, secret scanning, push protection, code scanning, Dependabot e cobrança do Actions):
 
 | Configuração | Privado, conta pessoal no GitHub Free | Público |
 | --- | --- | --- |
@@ -41,7 +42,7 @@ Configurações recomendadas e o que depende da visibilidade. O plano da conta n
 | Private vulnerability reporting | só em repositório público | ligar em Settings → Advanced Security |
 | Minutos do GitHub Actions | US$ 12 de uso incluído por mês, perto de 2.000 minutos de Linux (conta nossa, a US$ 0,006 por minuto). Sem forma de pagamento cadastrada, o Actions para quando o incluído acaba, sem cobrança | grátis nos runners padrão |
 
-Enquanto o repositório for privado, a única varredura automática de segredos é o job "Procura de segredos no histórico" (Gitleaks) do CI. Cada push na `main` roda o CI inteiro; quantos minutos isso gasta não foi medido, porque o CI ainda não rodou no GitHub.
+Enquanto o repositório for privado, a única varredura automática de segredos é o job "Procura de segredos no histórico" (Gitleaks) do CI. Cada push na `main` roda o CI inteiro; quantos minutos isso gasta ainda não foi medido.
 
 Em qualquer visibilidade, em Settings → Actions → General: "Workflow permissions" em somente leitura (os workflows pedem só o que precisam) e "Allow GitHub Actions to create and approve pull requests" desligado.
 
@@ -113,6 +114,9 @@ O pooler do Neon é um PgBouncer em modo de transação. Na abertura da conexão
    | `BETTER_AUTH_URL` | endereço de produção, com `https://` (o `*.vercel.app` serve) | URL fixa do preview, com `https://`, se houver | — |
    | `RESPONSAVEL_PELOS_DADOS` | nome do controlador (obrigatória: sem ela a aplicação não sobe com endereço público) | idem | — |
    | `EMAIL_DE_PRIVACIDADE` | contato para titulares (obrigatória, como a anterior; é só exibido, o app não envia e-mail) | idem | — |
+   | `TURNSTILE_SITE_KEY` | chave do site do widget de produção da Cloudflare (obrigatória com endereço público; ver abaixo) | a do widget de preview | — |
+   | `TURNSTILE_SECRET_KEY` | chave secreta do mesmo widget (obrigatória, como a anterior) | a do widget de preview | — |
+   | `REPOSITORIO_PUBLICO` | `sim` só depois de o repositório ficar público; vazia até lá | — | — |
 
    Gere segredos com `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. Nenhuma variável usa o prefixo `NEXT_PUBLIC_`, e `DATABASE_URL_MIGRACAO` nunca entra aqui. Se a política "Separate Production Secret Values" aparecer em Settings → Security da conta, ligue "Require Separate Values": a Vercel passa a recusar o mesmo segredo em Production e nos outros ambientes.
 4. Ative a Deployment Protection (Vercel Authentication) para os Preview Deployments. Ela existe no Hobby; a Password Protection não (https://vercel.com/docs/plans/hobby).
@@ -122,7 +126,23 @@ O pooler do Neon é um PgBouncer em modo de transação. Na abertura da conexão
 
 Domínio e e-mail não são necessários. O app não manda e-mail: a conta é nome de usuário e senha, e a senha esquecida volta pelos códigos de recuperação que a pessoa guarda ao criar a conta. O endereço `https://<projeto>.vercel.app` já tem HTTPS e serve como `BETTER_AUTH_URL`. Um domínio próprio é opcional e não muda nada no código.
 
-O que a validação do ambiente (`src/servidor/ambiente.ts`) recusa em produção: `BETTER_AUTH_URL` sem `https://`, salvo `localhost`, `127.0.0.1` e `[::1]`, porque o cookie de sessão é `Secure` e não volta por HTTP; `BETTER_AUTH_SECRET` com menos de 32 caracteres, e também `BETTER_AUTH_SECRETS` fora do formato "versão:segredo" ou com algum segredo de menos de 32 (essas duas valem em qualquer ambiente); `DATABASE_URL` que não seja `postgres://` ou `postgresql://`. Uma linha vazia conta como variável ausente. O ambiente é validado na primeira leitura; com um problema, toda página ou ação que usa o banco ou a autenticação falha, e o log do servidor mostra a variável e o motivo.
+### Chaves da verificação contra robôs (Cloudflare Turnstile)
+
+Entrar, criar conta e recuperar a conta passam pelo Turnstile, que quase sempre não aparece para a pessoa. Sem as chaves, o app não sobe com endereço público. O motivo está em `docs/SEGURANCA.md`, "Verificação contra robôs".
+
+1. Crie uma conta gratuita na Cloudflare (https://dash.cloudflare.com/sign-up) e não cadastre cartão. O Turnstile é gratuito no plano Free, sem limite de verificações, com até 20 widgets e 10 endereços por widget (https://developers.cloudflare.com/turnstile/plans/). O site não precisa passar pela Cloudflare: o widget funciona na Vercel como em qualquer hospedagem.
+2. No painel, abra **Turnstile** e clique em **Add widget** (https://developers.cloudflare.com/turnstile/get-started/widget-management/dashboard/):
+   - **Widget name**: `minetworth`.
+   - **Region**: Rest of World. Não muda depois de criado.
+   - **Hostname management**: o endereço de produção, como `<projeto>.vercel.app`, ou o domínio próprio. Cada endereço vale também para os subdomínios dele, então nunca ponha `vercel.app` inteiro.
+   - **Widget mode**: Managed. O app pede que o widget só apareça quando a Cloudflare exigir a caixa de marcar.
+   - **Pre-clearance**: desligado.
+3. Clique em **Create** e copie a Site Key para `TURNSTILE_SITE_KEY` e a Secret Key para `TURNSTILE_SECRET_KEY`, nas variáveis de Production da Vercel, do tipo Secret como as outras. A site key é pública e chega ao navegador pela página; a secreta fica só no servidor.
+4. Para o Preview, crie um segundo widget, `minetworth-preview`, com o endereço fixo do preview, e ponha as chaves dele nas variáveis de Preview. As chaves de teste da Cloudflare não servem ali: com endereço público, o app as recusa, porque aprovam qualquer um.
+5. No computador, o `.env.local` usa as chaves de teste do `.env.exemplo`, que funcionam em `localhost`.
+6. Se a chave secreta vazar, gere outra no widget, troque a variável na Vercel e faça um deploy. Até o deploy, os tokens novos são recusados e todo pedido conta como quem não passou pela verificação.
+
+O que a validação do ambiente (`src/servidor/ambiente.ts`) recusa em produção: as chaves do Turnstile ausentes ou de teste, salvo em `localhost`, `127.0.0.1` e `[::1]`; `BETTER_AUTH_URL` sem `https://`, com as mesmas exceções, porque o cookie de sessão é `Secure` e não volta por HTTP; `BETTER_AUTH_SECRET` com menos de 32 caracteres, e também `BETTER_AUTH_SECRETS` fora do formato "versão:segredo" ou com algum segredo de menos de 32 (essas duas valem em qualquer ambiente); `DATABASE_URL` que não seja `postgres://` ou `postgresql://`. Uma linha vazia conta como variável ausente. O ambiente é validado na primeira leitura; com um problema, toda página ou ação que usa o banco ou a autenticação falha, e o log do servidor mostra a variável e o motivo.
 
 O `BETTER_AUTH_SECRET` assina as sessões e também é a chave dos verificadores dos códigos de recuperação (derivada por HKDF, com rótulo próprio). Trocar o valor dele direto encerra todas as sessões, invalida todos os códigos já entregues (quem esquecer a senha depois disso não recupera a conta) e torna ilegível o segredo do 2FA de quem o ativou, que fica sem entrar. Se o segredo vazar, siga `docs/SEGURANCA.md`, "Troca do segredo", que usa a variável opcional `BETTER_AUTH_SECRETS`.
 
@@ -140,11 +160,12 @@ Antes do primeiro deploy: migrações aplicadas (seção 2, passo 4), papel conf
 8. Regra do Firewall: crie com a ação Log, use o app normalmente por alguns dias e confira no painel do Firewall que o uso normal não chega a 60 POSTs por minuto; depois troque para 429. Para ver o bloqueio: `for i in $(seq 65); do curl -s -o /dev/null -w "%{http_code}\n" -X POST https://<projeto>.vercel.app/; done | sort | uniq -c` deve terminar com alguns 429.
 9. Ação reenviada entre páginas: um POST de Server Action mandado à página errada é reenviado pelo Next à página certa com o cabeçalho `x-action-forwarded`, e as ações de senha recusam todo pedido com esse cabeçalho (seção 5, "Ações reenviadas"). Para conferir, copie do DevTools um POST real de entrada (cabeçalho `next-action` e corpo) e mande-o para `/termos`: a resposta deve ser um erro, e nenhuma tentativa conta. O app não reenvia ações no uso normal e não depende desse comportamento.
 10. A política de privacidade (`/privacidade`) mostra o responsável e o contato.
-11. No dia seguinte, Usage da Vercel e do Neon, para ter uma base de consumo.
+11. Verificação contra robôs, que localmente só rodou com as chaves de teste, as quais respondem sempre `example.com` e nenhuma ação. Em `/entrar`, o console do DevTools não mostra erro de CSP, e o campo escondido `desafio` recebe um token em poucos segundos; a entrada funciona. Nos logs da função, nenhuma linha `[desafio]`: `invalid-input-secret` é chave secreta errada, e um token aprovado que ainda assim não vale indica endereço ou ação diferentes dos esperados (`BETTER_AUTH_URL` e Hostname management). Num navegador com um bloqueador que barre `challenges.cloudflare.com`, a entrada continua, pela parte do orçamento de quem não passa pela verificação. O painel do Turnstile mostra as verificações dos últimos 7 dias.
+12. No dia seguinte, Usage da Vercel e do Neon, para ter uma base de consumo.
 
 ## 5. Custos e cotas
 
-O app usa só os planos gratuitos da Vercel (Hobby) e do Neon (Free), sem domínio e sem provedor de e-mail. Custo esperado: R$ 0 por mês, desde que nenhum cartão seja cadastrado na Vercel, no Neon ou no GitHub e nenhum teste do Pro seja iniciado. Nenhum dos três cobra sozinho nessa situação: o Hobby não tem ciclo de cobrança e a Vercel só pede cartão para passar ao Pro (https://vercel.com/docs/plans/hobby); o Neon Free não pede cartão e não tem excedente (https://neon.com/pricing); o Actions de um repositório privado para quando o uso incluído acaba, se a conta não tem forma de pagamento. Isso não garante o app no ar: quando uma cota acaba, uma parte do serviço para.
+O app usa só os planos gratuitos da Vercel (Hobby), do Neon (Free) e do Turnstile da Cloudflare (Free), sem domínio e sem provedor de e-mail. Custo esperado: R$ 0 por mês, desde que nenhum cartão seja cadastrado na Vercel, no Neon, na Cloudflare ou no GitHub e nenhum teste do Pro seja iniciado. Nenhum deles cobra sozinho nessa situação: o Hobby não tem ciclo de cobrança e a Vercel só pede cartão para passar ao Pro (https://vercel.com/docs/plans/hobby); o Neon Free não pede cartão e não tem excedente (https://neon.com/pricing); o Turnstile Free não limita as verificações (https://developers.cloudflare.com/turnstile/plans/); o Actions de um repositório privado para quando o uso incluído acaba, se a conta não tem forma de pagamento. Isso não garante o app no ar: quando uma cota acaba, uma parte do serviço para.
 
 O Hobby é só para uso pessoal ou não comercial (termos da Vercel, seção 4, https://vercel.com/legal/terms; os termos não definem "comercial"). Um app gratuito, sem anúncios e sem cobrança, publicado como projeto de portfólio, parece caber nisso; na dúvida, a Vercel manda perguntar ao suporte. Cobrar dos usuários, pôr anúncios ou operar o app para uma empresa exige o Pro.
 
@@ -181,6 +202,10 @@ Quando uma cota acaba, a Vercel pode pausar a conta Hobby inteira: todos os proj
 
 Fontes: https://neon.com/docs/introduction/plans, https://neon.com/pricing, https://neon.com/docs/introduction/scale-to-zero.
 
+### Cloudflare Turnstile Free
+
+Verificações sem limite, até 20 widgets, 10 endereços por widget e estatísticas dos últimos 7 dias, sem cartão (https://developers.cloudflare.com/turnstile/plans/, consultado em 08/12/2026). A conferência do token no servidor é uma chamada HTTP que espera a resposta, e a espera não conta como CPU ativa na Vercel.
+
 Quando acaba a computação ou a transferência, o compute do projeto fica suspenso até o mês seguinte, e toda conexão falha (SQLSTATE `53000`, inclusive o `pg_dump`): toda tela que lê o banco, inclusive entrar e criar conta, mostra a página de erro; a landing, que não toca o banco, continua no ar. Quando acaba o armazenamento, só as gravações falham: entrar também deixa de funcionar, porque a entrada grava a sessão e o contador de tentativas. Nos dois casos os dados continuam lá, e o outro projeto não é afetado.
 
 ### Onde o app gasta cada cota
@@ -196,11 +221,11 @@ Os limites de tentativa (entrada, cadastro, recuperação, ações com senha nas
 
 Ações reenviadas: quando um POST chega a uma página que não tem a ação, o Next o reenvia por fetch à página que tem (`next/dist/server/app-render/action-handler.js`, `createForwardedActionResponse`), pelo endereço público e com o cabeçalho `x-action-forwarded`. Na Vercel esse segundo pedido passa de novo pela borda e chegaria com o IP da função, e não o de quem mandou. O Next também aceita o cabeçalho vindo do cliente. Por isso toda ação que conta tentativas por IP recusa o pedido com `x-action-forwarded` antes de qualquer contagem (`ipDaRequisicao`). O app não reenvia ações no uso normal e não depende desse reenvio.
 
-O que esses limites não seguram: pedidos em massa que não chegam a um hash de senha (páginas, POSTs sem senha) ainda gastam invocações, memória da Vercel, horas e transferência do Neon, e muitos IPs mantêm o banco acordado. Muitas contas preparadas ao longo de dias ainda gastam o armazenamento do Neon, mais devagar. Cada teto do app inteiro (hashes, linhas gravadas, bytes lidos) pode ser esgotado por um IP só com contas próprias, e aí aquela parte do app para até a meia-noite de Brasília (`docs/SEGURANCA.md`, "O que não está coberto"). Contra isso, o que existe sem custo é a regra de rate limit do Firewall da Vercel (item 4 abaixo), o Attack Mode e o acompanhamento semanal.
+O que esses limites não seguram: pedidos em massa que não chegam a um hash de senha (páginas, POSTs sem senha) ainda gastam invocações, memória da Vercel, horas e transferência do Neon, e muitos IPs mantêm o banco acordado. Muitas contas preparadas ao longo de dias ainda gastam o armazenamento do Neon, mais devagar. Os tetos de linhas gravadas e de bytes lidos podem ser esgotados por um IP só com contas próprias, e aí aquela parte do app para até a meia-noite de Brasília; o de hashes, sem a verificação contra robôs, só até dois terços (`docs/SEGURANCA.md`, "O que não está coberto"). Contra isso, o que existe sem custo é a regra de rate limit do Firewall da Vercel (item 4 abaixo), o Attack Mode e o acompanhamento semanal.
 
 ### Configuração que protege as cotas
 
-1. Não cadastre cartão na Vercel, no Neon nem no GitHub deste projeto. Não inicie o teste do Pro.
+1. Não cadastre cartão na Vercel, no Neon, na Cloudflare nem no GitHub deste projeto. Não inicie o teste do Pro.
 2. No Neon, compute fixo em 0,25 CU (mínimo e máximo iguais).
 3. Monitor de disponibilidade, se houver, só na landing (`/`), que não toca o banco. Uma requisição a cada 5 minutos numa página com banco gasta 180 CU-h no mês, e a cota acaba no 17º dia.
 4. Uma regra de rate limit no Firewall da Vercel (a única do Hobby), por IP, para todo POST, em qualquer caminho: se o método é POST, Rate Limit em janela fixa de 60 s, 60 pedidos, chave IP, ação 429. Comece com a ação Log (seção 4, item 8). 60 por minuto é o mesmo teto de gravações de um usuário (`limitarEscritas`). Todo POST do app é uma Server Action (a única rota própria, a exportação de dados, só aceita GET), então a regra não precisa de condição de cabeçalho. Não use um número menor: "Paguei", salvar e duplicar lançamentos também são Server Actions, e quem marca várias contas como pagas em seguida, ou uma casa atrás do mesmo IP, levaria 429 da borda, que o Next mostra como erro genérico. A regra segura invocações e CPU de pedidos em massa; a CPU dos hashes de senha fica com o orçamento diário do app. Não filtre por caminho: o Next escolhe a ação pelo cabeçalho `next-action`, não pelo caminho, e reenvia à página certa (ver "Ações reenviadas" acima). `/api/auth` não existe. Os contadores do Firewall são por região da borda, então quem chega por duas regiões pode passar um pouco do número.
@@ -211,13 +236,15 @@ Toda semana, cerca de 5 minutos: Usage da Vercel (CPU, invocações, memória) e
 
 ## 6. Antes de tornar o repositório público
 
-- Varredura do histórico em 08/12/2026, de todos os refs até o commit 14becb9 (24 commits, só a `main`, sem tags), com expressões regulares locais e uma aproximação da regra genérica do Gitleaks: nenhuma URL do Postgres com senha (só o exemplo `postgres://dono:...@ep-...` deste documento), nenhum `BETTER_AUTH_SECRET` real (só os segredos fixos dos testes, que o `.gitleaks.toml` libera), nenhuma chave da Resend (só `re_chave_de_teste`, de um teste antigo), nenhum token do GitHub (`gho_`, `ghp_`, `github_pat_`), `sk-`, `AKIA`, senha do Neon (`npg_`) ou chave privada; nenhum `.env` além do `.env.exemplo`; nenhum dump, OFX, CSV ou captura com dados reais; e-mails só de exemplo (`exemplo.test`, `resend.dev`, `exemplo.com.br`) e o `noreply` do GitHub; nenhum caminho local. Os 24 commits têm o mesmo autor e committer, "Gabriel Barreto <127374084+noitsuka@users.noreply.github.com>". Commits feitos depois disso precisam da mesma conferência.
-- O Gitleaks em si roda no CI (job "Procura de segredos no histórico") e ainda não rodou: confira que ele passa no primeiro push.
+- Varredura do histórico inteiro da `main` em 08/12/2026 (sem tags), antes do primeiro push, com expressões regulares locais e uma aproximação da regra genérica do Gitleaks: nenhuma URL do Postgres com senha (só exemplos com `...` ou `SENHA` no lugar dela, como o `postgresql://neondb_owner:SENHA@...` da seção 2), nenhum `BETTER_AUTH_SECRET` real (só os segredos fixos dos testes, que o `.gitleaks.toml` libera), nenhuma chave da Resend (só valores de testes antigos: `re_chave_de_teste`, `re_chave_falsa` e `re_x`), nenhum token do GitHub (`gho_`, `ghp_`, `github_pat_`), `sk-`, `AKIA`, senha do Neon (`npg_`) ou chave privada; nenhum `.env` além do `.env.exemplo`; nenhum dump, OFX, CSV ou captura com dados reais; nenhum caminho local. Os e-mails são de domínios de exemplo e de teste (`exemplo.test`, `example.com`, `resend.dev`, `seu-dominio.com.br` e parecidos), o `noreply` do GitHub do autor e o `noreply@anthropic.com` do trailer `Co-Authored-By: Claude Opus 5.5`, presente em todos os commits. Todos têm o mesmo autor e committer, "Gabriel Barreto <127374084+noitsuka@users.noreply.github.com>". Commits feitos depois disso precisam da mesma conferência.
+- O Gitleaks em si roda no CI (job "Procura de segredos no histórico"): confira que ele passa no primeiro push.
 - [ ] Nenhum `.env*` versionado além de `.env.exemplo`; nenhum dump de banco, captura com dados reais ou log.
 - [ ] Se qualquer credencial já tiver sido commitada, troque-a no provedor. Reescrever o histórico não torna uma credencial exposta segura de novo.
 - [ ] Revisar `docs/` e o README em busca de caminhos locais, nomes e e-mails pessoais.
 - [ ] Next.js na versão de segurança mais recente da linha 16.5. A release de segurança anunciada para 15/12/2026 corrige oito falhas altas na linha 16.5.x (https://nextjs.org/blog/upcoming-nextjs-security-release-december-2026, acesso em 07/12/2026): não publique antes de atualizar `next` e `eslint-config-next` e rodar tsc, eslint, vitest e E2E.
 - [ ] `npm audit` sem vulnerabilidades altas ou críticas. Em 08/12/2026, num clone limpo: nenhuma alta ou crítica e 4 moderadas, todas do esbuild 0.18 que o `drizzle-kit` traz por `@esbuild-kit/core-utils` (GHSA-67mh-4wv8-2f99). O aviso é sobre o servidor de desenvolvimento do esbuild (`serve`), que nada aqui roda, e o `drizzle-kit` 0.31.11, a versão mais nova, nem carrega esse pacote. A única correção do npm é voltar o `drizzle-kit` para a 0.18.1. O Dependabot vai mostrar o alerta; ele pode ser dispensado como código vulnerável não usado.
+
+Depois de tornar o repositório público, ligue Private vulnerability reporting em Settings → Advanced Security: é o canal citado em `docs/SEGURANCA.md`, "Como relatar uma vulnerabilidade". Defina também `REPOSITORIO_PUBLICO=sim` nas variáveis de Production e faça um redeploy. A página lê a variável a cada requisição, mas a Vercel só aplica uma variável alterada nos deploys seguintes (https://vercel.com/docs/environment-variables). Enquanto ela estiver vazia, o rodapé fica sem o ícone do GitHub, e ninguém sem acesso ao repositório privado cai num 404.
 
 ## 7. Checklist de publicação
 
@@ -227,17 +254,18 @@ Toda semana, cerca de 5 minutos: Usage da Vercel (CPU, invocações, memória) e
 4. Variáveis de produção conferidas, com `sslmode=verify-full`; Preview apontando para o projeto de testes.
 5. Endereço de produção com HTTPS (o `*.vercel.app` ou um domínio próprio) igual ao `BETTER_AUTH_URL`.
 6. Compute do Neon fixo em 0,25 CU e regra de rate limit do Firewall ativa (seção 5).
-7. Conferências da seção 4 feitas.
-8. Teste de restauração de backup feito (seção 9).
-9. Política de privacidade com responsável e contato preenchidos.
-10. Riscos pendentes registrados em `docs/CONTINUIDADE.md`.
+7. Chaves de produção do Turnstile nas variáveis da Vercel, com o endereço de produção no widget (seção 3).
+8. Conferências da seção 4 feitas.
+9. Teste de restauração de backup feito (seção 9).
+10. Política de privacidade com responsável e contato preenchidos.
+11. Riscos pendentes conferidos em `docs/SEGURANCA.md`, "O que não está coberto".
 
 ## 8. Migrações depois do lançamento
 
 1. Tire o snapshot manual do projeto de produção (o Free tem um).
 2. Rode `npm run db:migrar:producao` antes do deploy do código que usa as colunas ou tabelas novas: o código novo falha num banco antigo. Entre a migração e o fim do deploy, o código antigo continua no ar com o banco novo, então a migração precisa ser compatível com ele (acrescentar antes de remover).
 3. Tabela nova sem dados financeiros (como as do Better Auth): `GRANT SELECT, INSERT, UPDATE, DELETE` ao `minetworth_web`. Tabela financeira nova: `GRANT` ao `minetworth_app` e política de RLS na própria migração, como na 0000 e na 0001. Depois, a consulta de permissões da seção 2, passo 6, deve voltar vazia.
-4. Num banco em que o papel `minetworth_web` foi criado antes da 0006, dê a ele a tabela nova logo depois de migrar, senão o cadastro, a escolha de nome, a recuperação e a geração de códigos falham com `permission denied`: `GRANT SELECT, INSERT, UPDATE, DELETE ON codigo_de_recuperacao TO minetworth_web;`. O GRANT da `rate_limit` sai junto com a tabela.
+4. Num banco em que o papel `minetworth_web` foi criado antes da 0006, dê a ele a tabela nova logo depois de migrar, senão o cadastro, a recuperação e a geração de códigos falham com `permission denied`: `GRANT SELECT, INSERT, UPDATE, DELETE ON codigo_de_recuperacao TO minetworth_web;`. O GRANT da `rate_limit` sai junto com a tabela.
 
 As migrações não rodam no build da Vercel. Lá, a credencial do dono do esquema ficaria disponível para todo código que roda no build, dependências incluídas, e para os Previews; e uma migração que falhasse no meio deixaria banco e código em versões diferentes. Rodando da máquina do responsável, a credencial do dono nunca sai dela.
 
@@ -247,7 +275,7 @@ O que o Neon Free oferece: restauração para qualquer ponto das últimas 6 hora
 
 Cópia manual, toda semana e antes de qualquer mudança arriscada:
 
-1. Instale o `pg_dump` 18 (ferramentas de linha de comando do PostgreSQL 18; no Windows, o instalador da EDB com só "Command Line Tools"). Esta máquina não tem o `pg_dump`, e o procedimento não foi testado.
+1. Instale o `pg_dump` 18 (ferramentas de linha de comando do PostgreSQL 18; no Windows, o instalador da EDB com só "Command Line Tools"). O procedimento ainda não foi testado.
 2. Gere a cópia com a URL direta do dono, a do `.env.migracao`: o papel da aplicação não lê as linhas financeiras fora da transação do usuário, e o pooler não serve para dump. Grave fora da pasta do projeto:
 
    ```bash
@@ -271,15 +299,17 @@ Teste antes do lançamento, só com dados fictícios: no projeto de testes, cada
 
 | Item | Situação em 08/12/2026 |
 | --- | --- |
-| Passos do job "Lint, tipos, testes e auditoria" num clone limpo do commit 14becb9 (`npm ci`, lint, tipos, 61 arquivos e 747 testes, `npm audit --audit-level=high`), Node 26.13.1 | conferido localmente, tudo passou |
+| Passos do job "Lint, tipos, testes e auditoria" num clone limpo (`npm ci`, lint, tipos, testes de unidade e integração, `npm audit --audit-level=high`), Node 26.13.1 | conferido localmente num clone limpo em 08/12/2026, tudo passou; os números atuais dos testes estão em `docs/TESTES.md`, "Resultados" |
 | Actions fixadas por SHA (checkout v7.0.1, setup-node v7.2.0, upload-artifact v7.0.2, codeql-action v4.39.5) e Gitleaks 8.30.1, as versões mais novas | conferido na API do GitHub |
 | `npm run db:migrar:producao` (drizzle-kit com `--env-file`) num Postgres vazio, duas vezes | conferido localmente (PGlite) |
 | SQL de papéis e GRANTs contra as migrações 0000 a 0007 | conferido localmente (PGlite) |
 | Cabeçalhos de segurança e CSP | conferido no `next dev` |
 | Cookies `__Secure-`, Secure, HttpOnly, SameSite=Lax | lido no código do Better Auth; só na hospedagem |
 | Varredura de segredos no histórico | conferido localmente com regex; o Gitleaks só roda no CI |
-| CI, CodeQL e Gitleaks no GitHub | não rodaram: o remoto não existe |
-| E2E (`npm run test:e2e`) | não rodou nesta conferência |
+| CI, CodeQL e Gitleaks no GitHub | só no GitHub, a partir do primeiro push |
+| E2E (`npm run test:e2e`) no build de produção | conferido localmente; execuções em `docs/TESTES.md`, "Resultados" |
 | Conexão pelo pooler do Neon com `verify-full`, `neon_superuser`, `statement_timeout` no papel | só na hospedagem |
 | Região `gru1`, tempo do scrypt, IP do `x-forwarded-for`, ação reenviada, regra do Firewall | só na hospedagem |
-| Backup com `pg_dump` e restauração | não testado (sem `pg_dump` nesta máquina) |
+| Verificação contra robôs: widget, CSP, token esperado antes do envio, Siteverify, tema, teclado, 390 e 1440 px, falha da Cloudflare | conferido no `next dev` com as chaves de teste (a que aprova, a que força a caixa de marcar e a que falha) e com `challenges.cloudflare.com` bloqueado |
+| Verificação contra robôs com as chaves reais: endereço e ação conferidos no Siteverify, decisão do modo Managed, tempo do Siteverify a partir de `gru1` | só na hospedagem |
+| Backup com `pg_dump` e restauração | não testado |
