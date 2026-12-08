@@ -133,7 +133,7 @@ export default async function PaginaInicial({ searchParams }: { searchParams: Pr
             ) : (
               <>
                 <LinkDeBotao href="/criar-conta">Criar conta gratuita</LinkDeBotao>
-                <p className={estilos.letraMiuda}>Para começar, basta o saldo da conta que você mais usa. Não há anúncios, e seus dados não são vendidos.</p>
+                <p className={estilos.letraMiuda}>A conta pede só um nome de usuário e uma senha. Não há anúncios, e seus dados não são vendidos.</p>
               </>
             )}
           </div>
@@ -170,7 +170,8 @@ export default async function PaginaInicial({ searchParams }: { searchParams: Pr
               <p>Funciona no navegador do celular e do computador, sem instalar nada.</p>
               <LinkDeBotao href="/criar-conta">Criar conta gratuita</LinkDeBotao>
               <p className={estilos.letraMiuda}>
-                A <Link href="/privacidade">política de privacidade</Link> diz quem guarda os seus dados e por quanto tempo.
+                Sem e-mail, quem esquece a senha usa um dos códigos de recuperação que recebe ao criar a conta. A{' '}
+                <Link href="/privacidade">política de privacidade</Link> diz quem guarda os seus dados e por quanto tempo.
               </p>
             </div>
           )}

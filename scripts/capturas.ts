@@ -3,7 +3,7 @@
 // numa imagem pareceriam clicáveis, e a página diz que os dados são de exemplo.
 //
 //   npm run banco          (outro terminal; banco local)
-//   npm run exemplo        (uma vez: cria a conta exemplo@minetworth.test)
+//   npm run exemplo        (uma vez: cria a conta exemplo)
 //   npm run dev            (outro terminal)
 //   npm run capturas -- http://localhost:3000
 //
@@ -262,7 +262,7 @@ const comum = () => ({ locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', extraHT
 const entrada = await navegador.newContext(comum());
 const login = await entrada.newPage();
 await login.goto(`${base}/entrar`);
-await login.getByLabel('E-mail').fill('exemplo@minetworth.test');
+await login.getByLabel('Nome de usuário').fill('exemplo');
 await login.getByLabel('Senha', { exact: true }).fill(process.env.SENHA_DO_EXEMPLO ?? 'exemplo local do minetworth');
 await login.getByRole('button', { name: 'Entrar' }).click();
 await login.waitForURL('**/painel');

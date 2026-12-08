@@ -35,7 +35,8 @@ export default async function LayoutDaAreaLogada({ children }: { children: React
         <div className={estilos.usuario}>
           <div>
             <strong>{contexto.nome}</strong>
-            <span>{contexto.email}</span>
+            {/* O nome começa igual ao de usuário, só com as maiúsculas do cadastro: repetido, não diria nada. */}
+            {contexto.nome.toLowerCase() !== contexto.nomeDeUsuario && <span>{contexto.nomeDeUsuario}</span>}
           </div>
           {/* A preferência vale para o app inteiro; daqui ela fica a um clique em qualquer tela. */}
           <div className={estilos.acoesDoUsuario}>

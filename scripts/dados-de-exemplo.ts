@@ -1,15 +1,17 @@
-// Cria uma conta de exemplo com três meses de dados fictícios, para conhecer o app,
-// gerar as capturas da landing e rodar os testes E2E. Só roda contra banco local.
+// Cria a conta "exemplo", com três meses de dados fictícios, para conhecer o app e gerar as
+// capturas da landing, e a conta "vazia", sem dados, para os estados vazios das telas.
+// Só roda contra banco local.
 //
 //   npm run exemplo
 //
-// Todos os nomes, valores e datas são inventados. O e-mail usa o domínio reservado .test.
+// Todos os nomes, valores e datas são inventados. Os códigos de recuperação das duas contas não
+// são mostrados: quem precisar deles gera outros em Configurações, com a senha.
 
-import { and, eq, isNull, lt, sql } from 'drizzle-orm';
+import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import { adicionarDias, adicionarMeses, hojeNoFuso, inicioDoMes, montarData, separarData } from '@/dominio/datas';
 import { autenticacao } from '@/servidor/autenticacao';
 import { banco } from '@/servidor/banco/cliente';
-import { lancamento, preferencia, user } from '@/servidor/banco/esquema';
+import { lancamento, preferencia, session, user } from '@/servidor/banco/esquema';
 import { type Escopo, emTransacaoDoUsuario } from '@/servidor/banco/transacao';
 import type { Banco } from '@/servidor/banco/transacao';
 import { categoriaPeloNome } from '@/servidor/casos-de-uso/categorias';
@@ -22,8 +24,8 @@ import { garantirDadosIniciais } from '@/servidor/casos-de-uso/novo-usuario';
 import { definirOrcamento } from '@/servidor/casos-de-uso/orcamentos';
 import { criarRecorrencia } from '@/servidor/casos-de-uso/recorrencias';
 
-const EMAIL = 'exemplo@minetworth.test';
 const SENHA = process.env.SENHA_DO_EXEMPLO ?? 'exemplo local do minetworth';
+const SENHA_DA_VAZIA = 'conta vazia local da auditoria';
 
 const url = new URL(process.env.DATABASE_URL ?? '');
 if (process.env.NODE_ENV === 'production' || !['127.0.0.1', 'localhost'].includes(url.hostname)) {
@@ -36,22 +38,34 @@ const aleatorio = () => ((semente = (semente * 1103515245 + 12345) % 2 ** 31) / 
 const entre = (min: number, max: number) => Math.round(min + aleatorio() * (max - min));
 
 const db = banco() as unknown as Banco;
-const existente = await db.select({ id: user.id }).from(user).where(eq(user.email, EMAIL));
-if (existente[0]) {
-  await db.delete(user).where(eq(user.id, existente[0].id));
-  console.info('Conta de exemplo anterior removida.');
+const hoje = hojeNoFuso('America/Sao_Paulo');
+
+/**
+ * Recria a conta pelo mesmo cadastro da tela, já com as boas-vindas concluídas. Apaga também a versão
+ * antiga, de e-mail, que os bancos locais de antes do cadastro por nome ainda têm.
+ */
+async function recriarConta(nomeDeUsuario: string, senha: string, nome: string): Promise<string> {
+  const anteriores = await db
+    .select({ id: user.id })
+    .from(user)
+    .where(or(eq(user.username, nomeDeUsuario), eq(user.email, `${nomeDeUsuario}@minetworth.test`)));
+  for (const { id } of anteriores) await db.delete(user).where(eq(user.id, id));
+  await autenticacao().api.criarContaPorUsuario({ body: { nomeDeUsuario, senha } });
+  const [criada] = await db.select({ id: user.id }).from(user).where(eq(user.username, nomeDeUsuario));
+  const id = criada!.id;
+  // O cadastro abre uma sessão que ninguém vai usar; o nome exibido é o das capturas.
+  await db.delete(session).where(eq(session.userId, id));
+  await db.update(user).set({ name: nome }).where(eq(user.id, id));
+  await emTransacaoDoUsuario(db, id, async (tx) => {
+    await garantirDadosIniciais(tx, id);
+    await tx.update(preferencia).set({ concluiuBoasVindas: true, sincronizadoEm: hoje }).where(eq(preferencia.usuarioId, id));
+  });
+  return id;
 }
 
-const { user: criado } = await autenticacao().api.signUpEmail({ body: { name: 'Marina', email: EMAIL, password: SENHA } });
-await db.update(user).set({ emailVerified: true }).where(eq(user.id, criado.id));
-const usuarioId = criado.id;
-const hoje = hojeNoFuso('America/Sao_Paulo');
+await recriarConta('vazia', SENHA_DA_VAZIA, 'Conta vazia');
+const usuarioId = await recriarConta('exemplo', SENHA, 'Marina');
 const como = <T>(operacao: (e: Escopo) => Promise<T>) => emTransacaoDoUsuario(db, usuarioId, (tx) => operacao({ tx, usuarioId, hoje }));
-
-await como(async (e) => {
-  await garantirDadosIniciais(e.tx, usuarioId);
-  await e.tx.update(preferencia).set({ concluiuBoasVindas: true, sincronizadoEm: hoje }).where(eq(preferencia.usuarioId, usuarioId));
-});
 
 const categoria = (nome: string, tipo: 'receita' | 'despesa' = 'despesa') =>
   como((e) => categoriaPeloNome(e, nome, tipo)).then((id) => {
@@ -239,5 +253,5 @@ for (const [categoriaId, valor] of [
   await como((e) => definirOrcamento(e, { categoriaId, mes: hoje.slice(0, 7), valor, somenteEsteMes: false }));
 }
 
-console.info(`Conta de exemplo pronta: ${EMAIL} (senha em SENHA_DO_EXEMPLO ou no início deste arquivo).`);
+console.info('Contas prontas: "exemplo" (senha em SENHA_DO_EXEMPLO ou no início deste arquivo) e "vazia" (senha no início deste arquivo).');
 process.exit(0);

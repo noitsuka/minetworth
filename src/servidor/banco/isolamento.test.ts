@@ -103,6 +103,15 @@ describe('isolamento entre usuários', () => {
       emTransacaoDoUsuario(banco, ana, (tx) => tx.execute(sql`select * from "session"`)),
     ).rejects.toThrow();
   });
+
+  it('o papel da aplicação não lê nem grava os códigos de recuperação de senha', async () => {
+    // O Drizzle embrulha o erro do Postgres: a recusa de permissão fica na causa.
+    const negado = { cause: { message: expect.stringMatching(/permission denied for table codigo_de_recuperacao/) } };
+    await expect(emTransacaoDoUsuario(banco, ana, (tx) => tx.execute(sql`select * from codigo_de_recuperacao`))).rejects.toMatchObject(negado);
+    await expect(
+      emTransacaoDoUsuario(banco, ana, (tx) => tx.execute(sql`insert into codigo_de_recuperacao (usuario_id, verificador) values (${ana}, 'x')`)),
+    ).rejects.toMatchObject(negado);
+  });
 });
 
 describe('integridade no banco', () => {

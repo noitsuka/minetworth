@@ -50,13 +50,13 @@ function descricoes(id: string, erro?: string, ajuda?: ReactNode): string | unde
   return erro ? `${id}-erro` : ajuda ? `${id}-ajuda` : undefined;
 }
 
-export function CampoTexto({ rotulo, erro, ajuda, opcional, ...props }: PropsDoCampo & ComponentProps<'input'>) {
+export function CampoTexto({ rotulo, erro, ajuda, opcional, className, ...props }: PropsDoCampo & ComponentProps<'input'>) {
   const id = useId();
   return (
     <Moldura id={id} rotulo={rotulo} erro={erro} ajuda={ajuda} opcional={opcional}>
       <input
         id={id}
-        className={estilos.controle}
+        className={[estilos.controle, className].filter(Boolean).join(' ')}
         aria-invalid={erro ? true : undefined}
         aria-describedby={descricoes(id, erro, ajuda)}
         required={!opcional}

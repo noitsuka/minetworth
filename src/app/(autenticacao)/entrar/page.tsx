@@ -8,33 +8,38 @@ import { FormularioDeEntrada } from '../formularios';
 
 export const metadata: Metadata = { title: 'Entrar' };
 
-export default async function PaginaDeEntrada({ searchParams }: { searchParams: Promise<{ para?: string; senha?: string; email?: string; error?: string }> }) {
+export default async function PaginaDeEntrada({ searchParams }: { searchParams: Promise<{ para?: string; senha?: string; restantes?: string }> }) {
   // Quem já entrou não precisa desta tela.
   if (await obterSessao()) redirect('/painel');
-  const { para, senha, email, error } = await searchParams;
+  const { para, senha, restantes } = await searchParams;
+  const sobram = Number(restantes);
   return (
     <section className={estilos.cartao} aria-labelledby="titulo">
       <header>
         <h1 id="titulo">Entrar</h1>
         <p>Acesse suas contas, faturas e a projeção do mês.</p>
       </header>
-      {senha === 'redefinida' && (
-        <Aviso tom="sucesso" papel="status">
-          Senha alterada. Entre com a nova senha.
-        </Aviso>
-      )}
-      {/* O Better Auth acrescenta error= ao destino quando o link de confirmação expirou ou é inválido. */}
-      {email === 'confirmado' &&
-        (error ? (
-          <Aviso tom="alerta" papel="alert">
-            O link de confirmação expirou ou não é válido. Entre com seu e-mail e senha para receber outro.
-          </Aviso>
-        ) : (
-          <Aviso tom="sucesso" papel="status">
-            E-mail confirmado. Entre com sua senha para começar.
-          </Aviso>
-        ))}
-      <FormularioDeEntrada para={para} />
+      <FormularioDeEntrada
+        para={para}
+        aviso={
+          senha === 'redefinida' && (
+            <Aviso tom="sucesso" papel="status">
+              Senha alterada, e todas as sessões da conta foram encerradas. Entre com a nova senha.
+              {Number.isInteger(sobram) && sobram >= 0 && sobram <= 10 && (
+                <>
+                  {' '}
+                  {sobram === 0
+                    ? 'Não sobrou nenhum código de recuperação.'
+                    : sobram === 1
+                      ? 'Resta 1 código de recuperação.'
+                      : `Restam ${sobram} códigos de recuperação.`}
+                  {sobram <= 3 && ' Gere novos em Configurações, na parte de Segurança.'}
+                </>
+              )}
+            </Aviso>
+          )
+        }
+      />
       <p className={estilos.rodape}>
         Ainda não tem conta? <Link href="/criar-conta">Criar conta</Link>
       </p>

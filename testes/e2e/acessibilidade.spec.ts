@@ -1,28 +1,43 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
 import { BANCO, ENDERECO_DO_APP, SEGREDO } from './ambiente';
-import { cadastrarEEntrar, expect, novoEmail, test } from './apoio';
+import { cadastrarEEntrar, entrarCom, expect, novoNomeDeUsuario, SENHA, semViolacoesGraves, test } from './apoio';
 
-// Verificação automática (axe-core, regras WCAG 2.2 A e AA). Não substitui teste com
-// leitor de tela e teclado, mas pega rótulos faltando, contraste e ARIA inválido.
-const regras = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+// Verificação automática (axe-core, regras WCAG 2.2 A e AA; ver semViolacoesGraves em apoio.ts).
+// A senha que scripts/dados-de-exemplo.ts usa quando SENHA_DO_EXEMPLO não está definida.
+const SENHA_DO_EXEMPLO = 'exemplo local do minetworth';
 
-async function semViolacoesGraves(page: import('@playwright/test').Page, onde = page.url()) {
-  const resultado = await new AxeBuilder({ page }).withTags(regras).analyze();
-  const graves = resultado.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-  expect(graves.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), onde).toEqual([]);
-}
+for (const [tema, nome] of [
+  ['light', 'claro'],
+  ['dark', 'escuro'],
+] as const) {
+  test(`páginas públicas, tema ${nome}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: tema });
+    for (const caminho of ['/', '/entrar', '/criar-conta', '/recuperar-conta', '/termos', '/privacidade']) {
+      await page.goto(caminho);
+      await semViolacoesGraves(page);
+    }
+    // Erros de campo e o aviso geral da recuperação.
+    await page.goto('/recuperar-conta');
+    await page.getByRole('button', { name: 'Trocar a senha' }).click();
+    await expect(page.getByLabel('Nome de usuário')).toBeFocused();
+    await semViolacoesGraves(page, 'recuperação com erros de campo');
+  });
 
-for (const caminho of ['/', '/entrar', '/criar-conta', '/recuperar-senha']) {
-  test(`página pública ${caminho}`, async ({ page }) => {
-    await page.goto(caminho);
-    await semViolacoesGraves(page);
+  test(`tela dos códigos de recuperação, tema ${nome}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: tema });
+    await page.goto('/criar-conta');
+    await page.getByLabel('Nome de usuário').fill(novoNomeDeUsuario(`a11y-codigos-${nome}`));
+    await page.getByLabel('Senha', { exact: true }).fill(SENHA);
+    await page.getByLabel('Repita a senha').fill(SENHA);
+    await page.getByRole('button', { name: 'Criar conta' }).click();
+    await expect(page.getByRole('list', { name: 'Códigos de recuperação' }).locator('code')).toHaveCount(10);
+    await semViolacoesGraves(page, 'códigos depois do cadastro');
   });
 }
 
 test('páginas da área logada', async ({ page }) => {
-  await cadastrarEEntrar(page, novoEmail('a11y'));
+  await cadastrarEEntrar(page, novoNomeDeUsuario('a11y'));
   for (const caminho of ['/painel', '/lancamentos', '/lancamentos/novo', '/contas', '/contas-fixas', '/planejamento', '/calendario', '/projecao', '/relatorios', '/configuracoes']) {
     await page.goto(caminho);
     await semViolacoesGraves(page);
@@ -31,7 +46,7 @@ test('páginas da área logada', async ({ page }) => {
 
 test('tema escuro mantém o contraste', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
-  await cadastrarEEntrar(page, novoEmail('a11y-escuro'));
+  await cadastrarEEntrar(page, novoNomeDeUsuario('a11y-escuro'));
   for (const caminho of ['/painel', '/lancamentos/novo']) {
     await page.goto(caminho);
     await semViolacoesGraves(page);
@@ -59,10 +74,7 @@ test.describe('com dados de exemplo', () => {
     test(`todas as telas, tema ${nome}`, async ({ page }) => {
       test.setTimeout(180_000);
       await page.emulateMedia({ colorScheme: tema });
-      await page.goto('/entrar');
-      await page.getByLabel('E-mail').fill('exemplo@minetworth.test');
-      await page.getByLabel('Senha', { exact: true }).fill('exemplo local do minetworth');
-      await page.getByRole('button', { name: 'Entrar' }).click();
+      await entrarCom(page, 'exemplo', SENHA_DO_EXEMPLO);
       await expect(page).toHaveURL(/\/painel/);
 
       const caminhos = [
@@ -104,10 +116,7 @@ test.describe('com dados de exemplo', () => {
   // O aviso com Desfazer é o único que leva o foco, e só pelo teclado: com o foco nele, ele não some.
   // Desfeito, o foco volta ao item.
   test('marcar como pago no painel avisa sem sair do lugar, leva o foco ao Desfazer e devolve o item', async ({ page }) => {
-    await page.goto('/entrar');
-    await page.getByLabel('E-mail').fill('exemplo@minetworth.test');
-    await page.getByLabel('Senha', { exact: true }).fill('exemplo local do minetworth');
-    await page.getByRole('button', { name: 'Entrar' }).click();
+    await entrarCom(page, 'exemplo', SENHA_DO_EXEMPLO);
     await expect(page).toHaveURL(/\/painel/);
 
     const vencimentos = page.getByRole('region', { name: 'Próximos vencimentos' });

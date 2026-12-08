@@ -12,9 +12,10 @@ import {
   autenticacao,
   encerrarAtivacaoDoDoisFatores,
   registrarAtivacaoDoDoisFatores,
+  rotularUriDoAutenticador,
 } from '@/servidor/autenticacao';
 import { atualizarPreferencias } from '@/servidor/casos-de-uso/preferencias';
-import { consumirTentativa, ipDaRequisicao, limitarEscritas } from '@/servidor/limite-de-taxa';
+import { COTA_DE_HASHES_ESGOTADA, consumirTentativa, cotaDeHashes, ipDaRequisicao, limitarEscritas } from '@/servidor/limite-de-taxa';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { tokenDaSessao } from '@/servidor/sessoes-abertas';
 import { errosPorCampo, lerFormulario, zCodigoDoAutenticador, zTexto } from '@/servidor/validacao';
@@ -35,10 +36,17 @@ function mensagemDaAutenticacao(erro: unknown): string | null {
   return null;
 }
 
-/** Senha conferida contra força bruta: por usuário e por IP. */
-async function limitarSenha(chave: string): Promise<boolean> {
+/**
+ * Senha conferida contra força bruta, por usuário e por IP, e a cota de hashes do IP, que soma todas as
+ * telas: `hashes` é quantos scrypt a ação faz. Devolve a mensagem da recusa, ou null.
+ */
+async function limitarSenha(chave: string, hashes: number): Promise<string | null> {
   const { usuarioId } = await obterContexto();
-  return (await consumirTentativa(`${chave}:usuario:${usuarioId}`, 5, 15 * 60)) && (await consumirTentativa(`${chave}:ip:${await ipDaRequisicao()}`, 20, 15 * 60));
+  const ip = await ipDaRequisicao();
+  if (!(await consumirTentativa(`${chave}:usuario:${usuarioId}`, 5, 15 * 60)) || !(await consumirTentativa(`${chave}:ip:${ip}`, 20, 15 * 60))) {
+    return MUITAS_TENTATIVAS;
+  }
+  return hashes === 0 || (await consumirTentativa(...cotaDeHashes(ip), hashes)) ? null : COTA_DE_HASHES_ESGOTADA;
 }
 
 export async function salvarPerfil(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
@@ -75,7 +83,9 @@ export async function trocarSenha(_: EstadoDoFormulario, dados: FormData): Promi
     .refine((d) => d.nova !== d.atual, { path: ['nova'], message: 'A nova senha precisa ser diferente da atual.' })
     .safeParse(lerFormulario(dados));
   if (!resultado.success) return { ok: false, campos: errosPorCampo(resultado.error) };
-  if (!(await limitarSenha('trocar-senha'))) return { ok: false, erro: MUITAS_TENTATIVAS };
+  // O Better Auth calcula o hash da senha nova antes de conferir a atual: são dois.
+  const recusa = await limitarSenha('trocar-senha', 2);
+  if (recusa) return { ok: false, erro: recusa };
   try {
     await autenticacao().api.changePassword({
       body: { currentPassword: resultado.data.atual, newPassword: resultado.data.nova, revokeOtherSessions: true },
@@ -106,17 +116,19 @@ function desenharQr(texto: string): { tamanho: number; caminho: string } {
 export async function iniciarDoisFatores(_: EstadoDoDoisFatores, dados: FormData): Promise<EstadoDoDoisFatores> {
   const senha = z.string().min(1).max(128).safeParse(dados.get('senha'));
   if (!senha.success) return { etapa: 'erro', erro: 'Informe sua senha.' };
-  if (!(await limitarSenha('dois-fatores'))) return { etapa: 'erro', erro: MUITAS_TENTATIVAS };
+  const recusa = await limitarSenha('dois-fatores', 1);
+  if (recusa) return { etapa: 'erro', erro: recusa };
   try {
     const resultado = await autenticacao().api.enableTwoFactor({
       body: { password: senha.data, issuer: 'MiNetworth' },
       headers: await headers(),
     });
     if (resultado.method !== 'totp') throw new Error('Better Auth não devolveu os dados do TOTP.');
-    const { totpURI, backupCodes } = resultado;
+    const { usuarioId, nomeDeUsuario } = await obterContexto();
+    const totpURI = rotularUriDoAutenticador(resultado.totpURI, nomeDeUsuario);
     const segredo = new URL(totpURI).searchParams.get('secret') ?? '';
-    await registrarAtivacaoDoDoisFatores((await obterContexto()).usuarioId);
-    return { etapa: 'confirmar', qr: desenharQr(totpURI), segredo, codigosDeRecuperacao: backupCodes };
+    await registrarAtivacaoDoDoisFatores(usuarioId);
+    return { etapa: 'confirmar', qr: desenharQr(totpURI), segredo, codigosDeRecuperacao: resultado.backupCodes };
   } catch (erro) {
     const mensagem = mensagemDaAutenticacao(erro);
     if (!mensagem) registrarFalha('configuracoes', erro);
@@ -131,7 +143,8 @@ export type RespostaDaConfirmacao = { erro: string } | { venceu: true } | null;
 export async function confirmarDoisFatores(_: RespostaDaConfirmacao, dados: FormData): Promise<RespostaDaConfirmacao> {
   const codigo = zCodigoDoAutenticador.safeParse(dados.get('codigo'));
   if (!codigo.success) return { erro: 'Digite os 6 números que aparecem no app autenticador.' };
-  if (!(await limitarSenha('dois-fatores-codigo'))) return { erro: MUITAS_TENTATIVAS };
+  const recusa = await limitarSenha('dois-fatores-codigo', 0);
+  if (recusa) return { erro: recusa };
   const { usuarioId } = await obterContexto();
   if (!(await ativacaoDoDoisFatoresNoPrazo(usuarioId))) return { venceu: true };
   try {
@@ -147,7 +160,8 @@ export async function confirmarDoisFatores(_: RespostaDaConfirmacao, dados: Form
 export async function desativarDoisFatores(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
   const senha = z.string().min(1).max(128).safeParse(dados.get('senha'));
   if (!senha.success) return { ok: false, campos: { senha: 'Informe sua senha.' } };
-  if (!(await limitarSenha('dois-fatores'))) return { ok: false, erro: MUITAS_TENTATIVAS };
+  const recusa = await limitarSenha('dois-fatores', 1);
+  if (recusa) return { ok: false, erro: recusa };
   try {
     await autenticacao().api.disableTwoFactor({ body: { password: senha.data }, headers: await headers() });
   } catch (erro) {
@@ -155,6 +169,26 @@ export async function desativarDoisFatores(_: EstadoDoFormulario, dados: FormDat
   }
   revalidatePath('/configuracoes');
   redirect('/configuracoes?aviso=dois-fatores-desativado#seguranca');
+}
+
+/** `codigos` só no sucesso e só nesta resposta: o servidor guarda verificadores, nunca os códigos. */
+export type EstadoDosCodigos = { erro?: string; campos?: Record<string, string>; codigos?: string[] } | null;
+
+/** Novos códigos de recuperação de senha; os antigos deixam de valer na mesma transação. */
+export async function gerarNovosCodigos(_: EstadoDosCodigos, dados: FormData): Promise<EstadoDosCodigos> {
+  const senha = z.string().min(1).max(128).safeParse(dados.get('senha'));
+  if (!senha.success) return { campos: { senha: 'Informe sua senha.' } };
+  const recusa = await limitarSenha('codigos-de-recuperacao', 1);
+  if (recusa) return { erro: recusa };
+  try {
+    const { codigos } = await autenticacao().api.gerarCodigosDeRecuperacao({ body: { password: senha.data }, headers: await headers() });
+    revalidatePath('/configuracoes');
+    return { codigos };
+  } catch (erro) {
+    const mensagem = mensagemDaAutenticacao(erro);
+    if (!mensagem) registrarFalha('configuracoes', erro);
+    return { erro: mensagem ?? 'Não foi possível gerar os códigos agora.' };
+  }
 }
 
 /** O token da sessão nunca vai para o navegador: a tela manda o id, e o servidor acha o token. */
@@ -189,7 +223,8 @@ export async function excluirConta(_: EstadoDoFormulario, dados: FormData): Prom
     .object({ senha: z.string().min(1, 'Informe sua senha.').max(128), confirmacao: z.literal('EXCLUIR', 'Digite EXCLUIR para confirmar.') })
     .safeParse(lerFormulario(dados));
   if (!resultado.success) return { ok: false, campos: errosPorCampo(resultado.error) };
-  if (!(await limitarSenha('excluir-conta'))) return { ok: false, erro: MUITAS_TENTATIVAS };
+  const recusa = await limitarSenha('excluir-conta', 1);
+  if (recusa) return { ok: false, erro: recusa };
   try {
     await autenticacao().api.deleteUser({ body: { password: resultado.data.senha }, headers: await headers() });
   } catch (erro) {

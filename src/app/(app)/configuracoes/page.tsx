@@ -6,6 +6,7 @@ import estilosDosCampos from '@/componentes/campos.module.css';
 import { Linha, Lista } from '@/componentes/lista';
 import { PilulasDoTema } from '@/componentes/tema';
 import { formatarData } from '@/dominio/datas';
+import { contarCodigosRestantes } from '@/servidor/codigos-de-recuperacao';
 import { obterContexto, obterSessao } from '@/servidor/sessao';
 import { listarSessoes } from '@/servidor/sessoes-abertas';
 import { escolherTema } from '../acoes-da-sessao';
@@ -19,6 +20,7 @@ import {
   FormularioDePerfil,
   FormularioDePreferencias,
   FormularioDeSenha,
+  GerarCodigosDeRecuperacao,
 } from './formularios';
 
 export const metadata: Metadata = { title: 'Configurações' };
@@ -43,6 +45,7 @@ export default async function PaginaDeConfiguracoes() {
   const sessoes = (await listarSessoes(contexto.usuarioId)).sort((a, b) => Number(b.id === sessao?.session.id) - Number(a.id === sessao?.session.id));
   const cookieDoTema = (await cookies()).get('tema')?.value;
   const tema = cookieDoTema === 'claro' || cookieDoTema === 'escuro' ? cookieDoTema : 'sistema';
+  const codigosRestantes = await contarCodigosRestantes(contexto.usuarioId);
   const doisFatoresAtivo = Boolean((sessao?.user as { twoFactorEnabled?: boolean } | undefined)?.twoFactorEnabled);
 
   const linhaDaSessao = (s: (typeof sessoes)[number]) => {
@@ -77,7 +80,7 @@ export default async function PaginaDeConfiguracoes() {
       <CabecalhoDaPagina titulo="Configurações" />
       <div className={estilos.grade}>
         <Secao titulo="Perfil" rotuloId="perfil">
-          <FormularioDePerfil nome={contexto.nome} email={contexto.email} />
+          <FormularioDePerfil nome={contexto.nome} nomeDeUsuario={contexto.nomeDeUsuario} />
         </Secao>
 
         <Secao titulo="Aparência e região" rotuloId="preferencias">
@@ -114,6 +117,21 @@ export default async function PaginaDeConfiguracoes() {
         <Secao titulo="Segurança" rotuloId="seguranca">
           <div className={estilos.formulario}>
             <FormularioDeSenha />
+            <hr className={estilos.separador} />
+            <div className={estilos.linha}>
+              <p>
+                <strong>
+                  Códigos de recuperação de senha{' '}
+                  <Etiqueta tom={codigosRestantes <= 3 ? 'atencao' : 'neutro'}>
+                    {codigosRestantes === 0 ? 'Nenhum restante' : codigosRestantes === 1 ? '1 restante' : `${codigosRestantes} restantes`}
+                  </Etiqueta>
+                </strong>
+                {codigosRestantes === 0
+                  ? 'Sem códigos, esquecer a senha significa perder a conta. Gere novos e guarde.'
+                  : 'Se você esquecer a senha, cada código serve para trocá-la uma vez.'}
+              </p>
+              <GerarCodigosDeRecuperacao nomeDeUsuario={contexto.nomeDeUsuario} />
+            </div>
             <hr className={estilos.separador} />
             <div className={estilos.linha}>
               <p>

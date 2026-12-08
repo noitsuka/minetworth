@@ -18,7 +18,7 @@ export const obterSessao = cache(async () => autenticacao().api.getSession({ hea
 export interface Contexto {
   usuarioId: string;
   nome: string;
-  email: string;
+  nomeDeUsuario: string;
   moeda: Moeda;
   fuso: string;
   /** Data de hoje no fuso do usuário. */
@@ -36,6 +36,8 @@ export const obterContexto = cache(async (): Promise<Contexto> => {
   const sessao = await obterSessao();
   if (!sessao) redirect('/entrar');
   const { user } = sessao;
+  // Conta antiga, de e-mail: antes de qualquer tela, escolhe o nome de usuário e recebe os códigos.
+  if (!user.username) redirect('/escolher-nome');
 
   const pref = await comUsuario(user.id, async (tx) => {
     const buscar = () => tx.select().from(preferencia).where(eq(preferencia.usuarioId, user.id));
@@ -58,7 +60,7 @@ export const obterContexto = cache(async (): Promise<Contexto> => {
   return {
     usuarioId: user.id,
     nome: user.name,
-    email: user.email,
+    nomeDeUsuario: user.username,
     moeda,
     fuso: pref.fuso,
     hoje: pref.hoje,

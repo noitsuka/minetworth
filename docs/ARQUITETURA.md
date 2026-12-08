@@ -8,8 +8,8 @@ src/
   servidor/     só roda no servidor ('server-only')
     banco/      esquema Drizzle, cliente pg, transação por usuário, banco de teste (PGlite)
     casos-de-uso/  operações da aplicação, uma por função, recebendo um Escopo
-    autenticacao.ts, sessao.ts, sessoes-abertas.ts, email.ts, senha.ts, limite-de-taxa.ts,
-    validacao.ts, ambiente.ts, registro.ts
+    autenticacao.ts, conta-por-usuario.ts, codigos-de-recuperacao.ts, nome-de-usuario.ts,
+    sessao.ts, sessoes-abertas.ts, senha.ts, limite-de-taxa.ts, validacao.ts, ambiente.ts, registro.ts
   app/          rotas do Next.js (App Router), páginas e Server Actions
   componentes/  componentes de interface compartilhados
   estilos/      tokens e estilos globais
@@ -56,11 +56,16 @@ O pool de conexões (`banco/cliente.ts`) usa uma conexão com o PGlite local (`n
 
 ## Autenticação
 
-Better Auth, com sessões no banco e cookies `HttpOnly`, `Secure` em produção e `SameSite=Lax`. Cadastro exige e-mail confirmado; o cadastro com e-mail já usado responde igual a um novo e avisa o dono do e-mail, sem revelar que a conta existe. Senhas com scrypt nos parâmetros da OWASP (`servidor/senha.ts`), checagem contra vazamentos públicos pela API de k-anonimato do Have I Been Pwned e 2FA por TOTP opcional.
+Better Auth, com sessões no banco e cookies `HttpOnly`, `Secure` em produção e `SameSite=Lax`. A conta é só nome de usuário e senha, sem e-mail. Senhas com scrypt nos parâmetros da OWASP (`servidor/senha.ts`), checagem contra vazamentos públicos pela API de k-anonimato do Have I Been Pwned e 2FA por TOTP opcional.
 
-O link de confirmação valida o e-mail e leva para a entrada, sem abrir sessão. Os e-mails saem em segundo plano, depois da resposta (`backgroundTasks` com `waitUntil`).
+- A entrada usa `/sign-in/username`, do plugin `username` do Better Auth, que compara a senha com o mesmo custo quando o nome não existe e trata o caminho como entrada que exige o segundo fator.
+- O Better Auth não cadastra sem e-mail nem recupera senha sem link. Para o cadastro, a recuperação e a escolha de nome da conta antiga, um plugin próprio (`servidor/conta-por-usuario.ts`) cria esses endpoints com `createAuthEndpoint`, `internalAdapter` e o hash do próprio Better Auth. Eles são marcados `SERVER_ONLY`, e o roteador HTTP não os registra.
+- Os códigos de recuperação de senha (`servidor/codigos-de-recuperacao.ts`) são 10 por conta, de 80 bits cada, sorteados com `crypto.randomInt`. O banco guarda só o HMAC-SHA256 de cada um, com chave derivada do `BETTER_AUTH_SECRET` por HKDF. O gasto é um `UPDATE … WHERE usado_em IS NULL RETURNING`, atômico. Com 2FA ativo, a recuperação confere o código do app ou um código de reserva antes de gastar qualquer coisa; depois troca a senha, apaga todas as sessões e os aparelhos confiáveis numa transação, e não abre sessão.
+- O e-mail ficou opcional no esquema. O núcleo do Better Auth declara `user.email` obrigatório, mas não grava campo ausente, e nenhum caminho que o app usa lê o e-mail. A coluna ficou sem `NOT NULL`, com o `UNIQUE`. Não existe e-mail fictício. Contas antigas, de e-mail, entram uma última vez com ele e escolhem o nome; o e-mail sai na mesma gravação.
 
-A rota `/api/auth` só aceita GET, usado pelos links dos e-mails. Todo formulário de acesso é uma Server Action que chama a API do Better Auth direto. Há dois limitadores de tentativas, ambos no Postgres, porque memória não é compartilhada entre funções serverless: o do Better Auth, que hoje só cobre esses GET, e o próprio (`servidor/limite-de-taxa.ts`), que cobre todo o resto: entrada, cadastro, recuperação de senha, 2FA, ações com senha nas configurações e o teto de gravações por usuário.
+Os códigos aparecem uma vez, no estado da Server Action que os gerou: nada em URL, cookie, log ou HTML em cache.
+
+A rota `/api/auth` não existe: todo formulário de acesso é uma Server Action que chama a API do Better Auth direto, e o limitador HTTP do Better Auth fica desligado. Os limites de tentativas ficam no Postgres (`servidor/limite-de-taxa.ts`), porque memória não é compartilhada entre funções serverless; os números estão em [SEGURANCA.md](SEGURANCA.md).
 
 ## Decisões e motivos
 
@@ -68,7 +73,7 @@ A rota `/api/auth` só aceita GET, usado pelos links dos e-mails. Todo formulár
 | --- | --- |
 | Next.js App Router com Server Components e Server Actions | Leitura de dados no servidor, sem API própria para manter; formulários funcionam sem JavaScript; Server Actions checam a origem da requisição contra CSRF. |
 | Drizzle ORM | SQL explícito e tipado, sem motor de consulta próprio; RLS e chaves compostas declaradas no esquema. |
-| Better Auth | Biblioteca mantida, com sessões no banco, verificação de e-mail, limite de tentativas em banco e 2FA. Autenticação artesanal estava fora de questão. |
+| Better Auth | Biblioteca mantida, com sessões no banco, hash de senha configurável, 2FA e API de plugins. O que ela não tem (cadastro sem e-mail, recuperação por código) entrou como plugin sobre as funções dela, não como autenticação artesanal. |
 | PGlite nos testes | Testes de integração contra Postgres de verdade, com RLS e gatilhos, sem Docker. |
 | CSS Modules com tokens em custom properties | Nenhuma dependência de estilo; tema claro e escuro trocando variáveis. |
 | Gráficos em SVG desenhados no servidor | Zero JavaScript de gráfico no navegador; acessíveis com tabela equivalente. As bibliotecas avaliadas entregam um contêiner vazio no HTML do servidor (ver PESQUISA-TECNICA.md). |
@@ -78,7 +83,7 @@ A rota `/api/auth` só aceita GET, usado pelos links dos e-mails. Todo formulár
 ## Convenções
 
 - Identificadores, comentários, testes e commits em português, sem acento nos identificadores. Nomes de bibliotecas e contratos externos ficam no original (as tabelas do Better Auth, por exemplo).
-- Todo arquivo de `servidor/` começa com `import 'server-only'`.
+- Todo arquivo de `servidor/` começa com `import 'server-only'`, menos `nome-de-usuario.ts`: funções puras de formato, que a interface pode usar.
 - Caso de uso: `async function verboObjeto(escopo: Escopo, ...)`. Filtra por `escopo.usuarioId` explicitamente, mesmo com RLS.
 - Erro que o usuário deve ler: `throw new ErroDeNegocio('mensagem')`. Qualquer outro erro vira mensagem genérica na interface e vai para o log por `registrarFalha`: de erro de banco, só código, restrição e tabela (sem a consulta e os parâmetros); dos outros, nome e mensagem.
 - Comentário só para o porquê que o código não mostra.

@@ -1,11 +1,11 @@
-import { cadastrarEEntrar, expect, novoEmail, test } from './apoio';
+import { cadastrarEEntrar, expect, novoNomeDeUsuario, test } from './apoio';
 
 // Abaixo de 640 px a fileira de escolhas rola de lado, e o foco do navegador só rola quando a
 // pílula está toda fora da vista: a que estava pela metade ficava cortada, com o anel aberto.
 test.use({ viewport: { width: 390, height: 844 } });
 
 test('no celular, a pílula focada pelo teclado aparece inteira, com o anel de foco', async ({ page }) => {
-  await cadastrarEEntrar(page, novoEmail('pilula'));
+  await cadastrarEEntrar(page, novoNomeDeUsuario('pilula'));
   await page.goto('/projecao');
   const fileira = page.getByRole('navigation', { name: 'Período da projeção' });
   await fileira.getByRole('link', { name: '6 meses' }).focus();
@@ -24,7 +24,7 @@ test('no celular, a pílula focada pelo teclado aparece inteira, com o anel de f
 
 // Tocar a escolhida refazia a página e a transição sem mudar nada.
 test('a pílula escolhida não navega de novo e continua no Tab, anunciada como a atual', async ({ page }) => {
-  await cadastrarEEntrar(page, novoEmail('pilula-atual'));
+  await cadastrarEEntrar(page, novoNomeDeUsuario('pilula-atual'));
   await page.goto('/projecao');
   const fileira = page.getByRole('navigation', { name: 'Período da projeção' });
   const atual = fileira.getByRole('link', { name: 'Fim do mês' });
@@ -49,7 +49,7 @@ test('a pílula escolhida não navega de novo e continua no Tab, anunciada como 
 
 // A escolhida ignorava o toque mesmo com outra carregando: quem mudava de ideia acabava na outra.
 test('tocar outra pílula e voltar à escolhida antes da resposta fica na escolhida', async ({ page }) => {
-  await cadastrarEEntrar(page, novoEmail('pilula-volta'));
+  await cadastrarEEntrar(page, novoNomeDeUsuario('pilula-volta'));
   let liberar = () => {};
   const liberado = new Promise<void>((r) => (liberar = r));
   await page.route(
@@ -79,7 +79,7 @@ test.describe('no toque', () => {
 
   // Rolar a pílula no foco que o toque dá tirava o link de baixo do dedo antes de ele subir.
   test('a pílula meio escondida troca o período tocada na borda', async ({ page }) => {
-    await cadastrarEEntrar(page, novoEmail('pilula-toque'));
+    await cadastrarEEntrar(page, novoNomeDeUsuario('pilula-toque'));
     await page.goto('/projecao?horizonte=12');
     // Numa carga completa, o esqueleto do loading.tsx fica por cima até o React revelar a página (em lotes
     // de até 300 ms) e a transição de saída dele acabar. O toque por coordenada não espera isso como o click.

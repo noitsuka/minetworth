@@ -20,7 +20,7 @@ O número principal da MiNetworth é o "livre para gastar": o menor saldo projet
 - Projeção e simulador "E se…?": saldo dia a dia por até 12 meses, contando o atual, e hipóteses (gasto ou receita extra, compra parcelada, cancelar uma conta fixa, atrasar um recebimento previsto, como o salário) calculadas sem gravar nada.
 - Relatórios e calendário: receitas × despesas pela data da compra ou pelo que saiu da conta, categorias, patrimônio, fixos × variáveis, comprometimento da renda, faturas por mês de vencimento; calendário com o que entra e sai em cada dia do mês.
 - Seus dados: importação de extratos OFX e CSV com prévia, detecção de duplicatas e opção de desfazer, exportação em JSON e CSV, exclusão da conta pelo app.
-- Conta: confirmação de e-mail, verificação em duas etapas, sessões abertas, modo que oculta os valores da tela, tema claro e escuro.
+- Conta: só nome de usuário e senha, sem e-mail; recuperação da senha por códigos de uso único; verificação em duas etapas opcional; sessões abertas; modo que oculta os valores da tela; tema claro e escuro.
 
 ## Como funciona por dentro
 
@@ -28,7 +28,7 @@ O número principal da MiNetworth é o "livre para gastar": o menor saldo projet
 - PostgreSQL 18 com Drizzle ORM. Em produção, Neon; no desenvolvimento e nos testes, PGlite (o próprio Postgres em WebAssembly), sem Docker.
 - Livro de lançamentos: não existe coluna de saldo. O saldo é a soma dos lançamentos efetivados, em centavos inteiros. Transferências são duas linhas que somam zero, garantidas por um gatilho no banco.
 - Isolamento entre usuários em três camadas: filtro por usuário em toda consulta, chaves estrangeiras compostas e Row-Level Security.
-- Better Auth para autenticação, com hash scrypt nos parâmetros mínimos da OWASP.
+- Better Auth para autenticação, com hash scrypt nos parâmetros mínimos da OWASP e um plugin próprio para o cadastro por nome de usuário e a recuperação por códigos, que o Better Auth não tem.
 - Regras financeiras puras em `src/dominio`, sem banco nem React, com testes de propriedade (fast-check). O simulador usa no navegador as mesmas funções que o servidor.
 - Interface em CSS Modules com tokens; gráficos em SVG desenhados no servidor, sem biblioteca de gráficos no navegador.
 
@@ -45,15 +45,13 @@ npm run banco                   # Postgres local na porta 5433, deixe rodando
 npm run dev                     # em outro terminal: http://localhost:3000
 ```
 
-Sem chave da Resend, os e-mails de confirmação ficam em `.dados/emails/`; abra o arquivo mais recente e copie o link.
-
 Para conhecer o app com dados prontos:
 
 ```bash
-npm run exemplo   # cria exemplo@minetworth.test com três meses de dados fictícios
+npm run exemplo   # cria a conta "exemplo" com três meses de dados fictícios e a "vazia", sem dados
 ```
 
-A senha da conta de exemplo está no começo de `scripts/dados-de-exemplo.ts`. O script se recusa a rodar contra um banco que não seja local.
+As senhas das duas contas estão no começo de `scripts/dados-de-exemplo.ts`. O script se recusa a rodar contra um banco que não seja local.
 
 ### Variáveis de ambiente
 
@@ -61,9 +59,8 @@ A senha da conta de exemplo está no começo de `scripts/dados-de-exemplo.ts`. O
 | --- | --- |
 | `DATABASE_URL` | Conexão da aplicação (papel sem permissão de alterar tabelas). |
 | `DATABASE_URL_MIGRACAO` | Conexão do dono do esquema, só para migrações. |
-| `BETTER_AUTH_SECRET` | Assina sessões e tokens. 32 bytes aleatórios. |
+| `BETTER_AUTH_SECRET` | Assina sessões e tokens e deriva a chave dos códigos de recuperação. 32 bytes aleatórios. Trocar o valor invalida os códigos já entregues. |
 | `BETTER_AUTH_URL` | Endereço público da aplicação. |
-| `RESEND_API_KEY`, `EMAIL_REMETENTE` | Envio de e-mail de confirmação e de recuperação de senha. |
 | `RESPONSAVEL_PELOS_DADOS`, `EMAIL_DE_PRIVACIDADE` | Controlador e contato exibidos na política de privacidade. |
 
 Nenhum valor real fica no repositório. Configuração de produção em [docs/IMPLANTACAO.md](docs/IMPLANTACAO.md).

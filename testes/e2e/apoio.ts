@@ -1,7 +1,8 @@
 import { createHmac, randomInt } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import path from 'node:path';
+import AxeBuilder from '@axe-core/playwright';
 import { test as testeBase, expect, type Page } from '@playwright/test';
+import { Client } from 'pg';
+import { BANCO } from './ambiente';
 
 export { expect };
 
@@ -26,17 +27,28 @@ export const test = testeBase.extend({
 
 let contador = 0;
 
-/** E-mail único por teste no domínio reservado .test. */
-export function novoEmail(prefixo: string): string {
-  return `${prefixo}-${Date.now()}-${contador++}@exemplo.test`;
+/** Nome de usuário único por teste, no formato que o cadastro aceita. */
+export function novoNomeDeUsuario(prefixo: string): string {
+  return `${prefixo.replace(/-/g, '.')}.${Date.now().toString(36)}${contador++}`;
 }
 
-const arquivoDe = (para: string) => para.replace(/[^a-z0-9@._-]/gi, '_');
-const pastaDosEmails = () => path.join(process.cwd(), '.dados', 'emails');
+/** Valor entre aspas simples para SQL sem parâmetros (ver noBanco). */
+export const textoSql = (valor: string) => `'${valor.replaceAll("'", "''")}'`;
 
-/** Quantos e-mails o app gravou para o endereço. */
-export function quantosEmails(para: string): number {
-  return existsSync(pastaDosEmails()) ? readdirSync(pastaDosEmails()).filter((a) => a.endsWith(`-${arquivoDe(para)}.json`)).length : 0;
+/**
+ * Consulta direta no banco do E2E. O PGlite atende uma sessão só: quem chama espera a página parar
+ * de pedir, e cada consulta vai sem parâmetros, numa mensagem só, que não se intercala com as do app.
+ */
+export async function noBanco(...consultas: string[]) {
+  const cliente = new Client({ connectionString: BANCO });
+  await cliente.connect();
+  try {
+    const linhas = [];
+    for (const sql of consultas) linhas.push((await cliente.query(sql)).rows);
+    return linhas.at(-1) ?? [];
+  } finally {
+    await cliente.end();
+  }
 }
 
 /** Código de 6 números do app autenticador para o segredo em base32 (RFC 6238: SHA-1, 30 s). */
@@ -51,47 +63,39 @@ export function codigoDoAutenticador(segredo: string): string {
   return String((h.readUInt32BE(inicio) & 0x7fffffff) % 1_000_000).padStart(6, '0');
 }
 
-/** Último link enviado para o endereço, lido do arquivo que o app grava nos testes. */
-export async function linkDoEmail(para: string, assunto: RegExp): Promise<string> {
-  const pasta = pastaDosEmails();
-  for (let tentativa = 0; tentativa < 20; tentativa++) {
-    // A redefinição de senha sai depois da resposta: no primeiro envio a pasta pode ainda não existir.
-    const arquivos = (existsSync(pasta) ? readdirSync(pasta) : [])
-      .filter((a) => a.includes(arquivoDe(para)))
-      .sort()
-      .reverse();
-    for (const arquivo of arquivos) {
-      const email = JSON.parse(readFileSync(path.join(pasta, arquivo), 'utf8')) as { assunto: string; texto: string };
-      if (assunto.test(email.assunto)) {
-        const link = email.texto.match(/https?:\/\/\S+/)?.[0];
-        if (link) return link;
-      }
-    }
-    await new Promise((r) => setTimeout(r, 250));
-  }
-  throw new Error(`Nenhum e-mail "${assunto}" para ${para}.`);
+/**
+ * Verificação automática com axe-core, regras WCAG 2.2 A e AA. Não substitui teste com leitor de tela e
+ * teclado, mas pega rótulos faltando, contraste e ARIA inválido.
+ */
+export async function semViolacoesGraves(page: Page, onde = page.url()) {
+  const resultado = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  const graves = resultado.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  expect(graves.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), onde).toEqual([]);
+}
+
+/** Preenche e envia a entrada. Com "@", o campo leva o e-mail de uma conta antiga. */
+export async function entrarCom(pagina: Page, usuario: string, senha = SENHA) {
+  await pagina.goto('/entrar');
+  await pagina.getByLabel('Nome de usuário').fill(usuario);
+  await pagina.getByLabel('Senha', { exact: true }).fill(senha);
+  await pagina.getByRole('button', { name: 'Entrar' }).click();
 }
 
 /**
- * Cadastro completo: formulário, confirmação por e-mail, entrada com a senha e boas-vindas
- * até o painel. O link de confirmação não abre sessão: quem o abre ainda precisa da senha.
+ * Cadastro completo: formulário, códigos de recuperação mostrados uma vez, acesso imediato e
+ * boas-vindas até o painel. Devolve os códigos para os testes de recuperação.
  */
-export async function cadastrarEEntrar(pagina: Page, email: string, opcoes: { pularBoasVindas?: boolean } = {}) {
+export async function cadastrarEEntrar(pagina: Page, nomeDeUsuario: string, opcoes: { pularBoasVindas?: boolean } = {}) {
   await pagina.goto('/criar-conta');
-  await pagina.getByLabel('Como quer ser chamado').fill('Pessoa de teste');
-  await pagina.getByLabel('E-mail').fill(email);
-  await pagina.getByLabel('Senha').fill(SENHA);
-  await pagina.getByText('Li e aceito').click();
-  await pagina.getByRole('button', { name: 'Criar conta' }).click();
-  await expect(pagina.getByRole('heading', { name: 'Confira seu e-mail' })).toBeVisible();
-
-  await pagina.goto(await linkDoEmail(email, /Confirme seu e-mail/));
-  await expect(pagina).toHaveURL(/\/entrar\?/);
-  await expect(pagina.getByText('E-mail confirmado. Entre com sua senha para começar.')).toBeVisible();
-  expect((await pagina.context().cookies()).some((c) => c.name.endsWith('session_token'))).toBe(false);
-  await pagina.getByLabel('E-mail').fill(email);
+  await pagina.getByLabel('Nome de usuário').fill(nomeDeUsuario);
   await pagina.getByLabel('Senha', { exact: true }).fill(SENHA);
-  await pagina.getByRole('button', { name: 'Entrar' }).click();
+  await pagina.getByLabel('Repita a senha').fill(SENHA);
+  await pagina.getByRole('button', { name: 'Criar conta' }).click();
+  const lista = pagina.getByRole('list', { name: 'Códigos de recuperação' }).locator('code');
+  await expect(lista).toHaveCount(10);
+  const codigos = await lista.allInnerTexts();
+  expect((await pagina.context().cookies()).some((c) => c.name.endsWith('session_token'))).toBe(true);
+  await pagina.getByRole('link', { name: 'Já guardei' }).click();
   await expect(pagina).toHaveURL(/\/boas-vindas/);
 
   await pagina.getByLabel('Saldo de hoje').fill('2.500,00');
@@ -101,9 +105,5 @@ export async function cadastrarEEntrar(pagina: Page, email: string, opcoes: { pu
     await pagina.getByRole('button', { name: 'Terminar depois' }).click();
     await expect(pagina).toHaveURL(/\/painel/);
   }
-}
-
-export async function sair(pagina: Page) {
-  await pagina.goto('/configuracoes');
-  await pagina.context().clearCookies();
+  return codigos;
 }

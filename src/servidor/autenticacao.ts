@@ -1,48 +1,20 @@
 import 'server-only';
-import { AsyncLocalStorage } from 'node:async_hooks';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { nextCookies } from 'better-auth/next-js';
-import { haveIBeenPwned, twoFactor } from 'better-auth/plugins';
-import { waitUntil } from '@vercel/functions';
+import { haveIBeenPwned, twoFactor, username } from 'better-auth/plugins';
 import { and, eq, gt } from 'drizzle-orm';
 import { ambiente } from './ambiente';
 import { banco } from './banco/cliente';
 import * as esquema from './banco/esquema';
 import { prepararNovoUsuario } from './casos-de-uso/novo-usuario';
-import { type Email, emailDeCadastroRepetido, emailDeConfirmacao, emailDeRedefinicao, enviarEmail, type ResultadoDoEnvio } from './email';
+import { CAMINHO_DA_REDEFINICAO, CAMINHO_DO_CADASTRO, contaPorUsuario } from './conta-por-usuario';
+import { erroDeFormato, nomeDeExibicao, normalizarNomeDeUsuario, TAMANHO_MAXIMO_DO_NOME, TAMANHO_MINIMO_DO_NOME } from './nome-de-usuario';
 import { registrarFalha } from './registro';
 import { gerarHashDeSenha, verificarSenha } from './senha';
 
 const MINUTO = 60;
-const HORA = 60 * MINUTO;
-const DIA = 24 * HORA;
-
-/**
- * O cadastro e o reenvio na entrada mostram o resultado do envio. O Better Auth chama o envio
- * em segundo plano e não devolve nada; a ação abre este contexto, e o próprio envio guarda
- * nele a promessa do resultado.
- */
-const envios = new AsyncLocalStorage<{ resultado?: Promise<ResultadoDoEnvio> }>();
-
-function enviarAcompanhado(email: Email): Promise<ResultadoDoEnvio> {
-  const resultado = enviarEmail(email);
-  const contexto = envios.getStore();
-  if (contexto) contexto.resultado = resultado;
-  return resultado;
-}
-
-/** Roda a operação e devolve o resultado do e-mail que ela mandou; null se não mandou nenhum ou se o envio falhou. */
-export async function acompanharEnvio(operacao: () => Promise<unknown>): Promise<ResultadoDoEnvio | null> {
-  const contexto: { resultado?: Promise<ResultadoDoEnvio> } = {};
-  await envios.run(contexto, operacao);
-  try {
-    return (await contexto.resultado) ?? null;
-  } catch (erro) {
-    registrarFalha('e-mail', erro);
-    return null;
-  }
-}
+const DIA = 24 * 60 * MINUTO;
 
 function criarAutenticacao() {
   const env = ambiente();
@@ -58,62 +30,31 @@ function criarAutenticacao() {
         account: esquema.account,
         verification: esquema.verification,
         twoFactor: esquema.twoFactor,
-        rateLimit: esquema.rateLimit,
       },
     }),
     emailAndPassword: {
+      // Ligado só para a entrada das contas antigas por e-mail e para a troca de senha logado.
+      // Ninguém cadastra por e-mail: o cadastro é o endpoint de conta-por-usuario.ts.
       enabled: true,
-      // Sem e-mail confirmado não há sessão. Com isso, o cadastro com e-mail já usado
-      // responde igual a um cadastro novo e avisa o dono do e-mail, sem revelar a conta.
-      requireEmailVerification: true,
-      autoSignIn: false,
+      disableSignUp: true,
+      // O app não manda e-mail: não há como confirmar endereço, e a conta antiga entra sem isso.
+      requireEmailVerification: false,
       minPasswordLength: 10,
       maxPasswordLength: 128,
       password: { hash: gerarHashDeSenha, verify: verificarSenha },
-      resetPasswordTokenExpiresIn: HORA,
-      revokeSessionsOnPasswordReset: true,
-      sendResetPassword: async ({ user, url }) => {
-        await enviarEmail(emailDeRedefinicao(user.email, url));
-      },
-      // Um link antigo, de um e-mail que outra pessoa leu, não troca a senha de novo. Apaga também
-      // os registros de 2FA da entrada e de aparelho confiável, que a senha nova já invalida.
-      onPasswordReset: async ({ user }) => {
-        await banco().delete(esquema.verification).where(eq(esquema.verification.value, user.id));
-      },
-      onExistingUserSignUp: async ({ user }) => {
-        await enviarAcompanhado(emailDeCadastroRepetido(user.email, `${env.BETTER_AUTH_URL}/entrar`));
-      },
     },
-    emailVerification: {
-      sendOnSignUp: true,
-      // O reenvio fica na ação de entrar, com intervalo de 5 minutos por e-mail.
-      sendOnSignIn: false,
-      // Quem abre o link não prova que sabe a senha: com sessão automática, um cadastro feito
-      // por outra pessoa com o e-mail da vítima viraria uma conta que as duas usam.
-      autoSignInAfterVerification: false,
-      expiresIn: DIA,
-      sendVerificationEmail: async ({ user, url }) => {
-        await enviarAcompanhado(emailDeConfirmacao(user.email, url));
-      },
-    },
-    // Tokens de redefinição e registros do 2FA gravados com hash: quem lê a tabela não recebe um
-    // token válido. Links pedidos antes desta opção continuam valendo, porque o Better Auth também
-    // procura o identificador sem hash.
+    // Registros do 2FA gravados com hash: quem lê a tabela não recebe um identificador válido.
     verification: { storeIdentifier: 'hashed' },
     session: {
       expiresIn: 14 * DIA,
       updateAge: DIA,
-      // Trocar senha, desativar 2FA e excluir a conta exigem login recente.
+      // Só a escolha de nome da conta antiga exige login recente (freshSessionMiddleware). Trocar a senha,
+      // desativar o 2FA e excluir a conta pedem a senha atual: o Better Auth confere o freshAge na exclusão só sem senha.
       freshAge: 15 * MINUTO,
     },
-    // Só os links dos e-mails (GET) chegam pela rota HTTP; os formulários são Server Actions,
-    // limitadas em limite-de-taxa.ts.
-    rateLimit: {
-      enabled: true,
-      storage: 'database',
-      window: MINUTO,
-      max: 60,
-    },
+    // Nenhuma rota HTTP do Better Auth fica exposta (não há /api/auth): todo pedido chega por Server
+    // Action, com os limites de limite-de-taxa.ts. O limitador dele só vale para essas rotas.
+    rateLimit: { enabled: false },
     user: {
       deleteUser: { enabled: true },
     },
@@ -129,13 +70,9 @@ function criarAutenticacao() {
     advanced: {
       cookiePrefix: 'minetworth',
       useSecureCookies: env.NODE_ENV === 'production',
-      // O e-mail sai depois da resposta: esperar a Resend só quando a conta existe revelaria,
-      // pelo tempo, quem tem conta no pedido de nova senha. O cadastro espera pelo acompanharEnvio,
-      // porque lá a conta nova e o e-mail já cadastrado mandam um e-mail cada.
-      backgroundTasks: { handler: waitUntil },
     },
     // O logger padrão imprime o erro inteiro, e o do Drizzle traz os parâmetros da consulta
-    // (token de redefinição, e-mail, nome).
+    // (hash de senha, verificador, nome).
     logger: {
       log: (nivel, mensagem, ...detalhes) => {
         // String(): há chamadas do Better Auth que passam o próprio erro como mensagem.
@@ -144,13 +81,26 @@ function criarAutenticacao() {
       },
     },
     plugins: [
+      // Entrada por /sign-in/username. O validador olha só o formato: um nome que entrar depois na lista
+      // de proibidos não tranca a conta que já o usa. As listas valem no cadastro (conta-por-usuario.ts).
+      username({
+        minUsernameLength: TAMANHO_MINIMO_DO_NOME,
+        maxUsernameLength: TAMANHO_MAXIMO_DO_NOME,
+        usernameNormalization: normalizarNomeDeUsuario,
+        displayUsernameNormalization: nomeDeExibicao,
+        usernameValidator: (nome) => erroDeFormato(nome) === null,
+        validationOrder: { username: 'post-normalization', displayUsername: 'post-normalization' },
+      }),
       twoFactor({ issuer: 'MiNetworth' }),
+      contaPorUsuario(),
       ...(process.env.VERIFICAR_SENHA_VAZADA === 'nao'
         ? []
         : [
             haveIBeenPwned({
-              customPasswordCompromisedMessage:
-                'Essa senha já apareceu em vazamentos de dados públicos. Escolha outra.',
+              // O plugin confere a senha no hash, só nos caminhos listados: os do cadastro e da recuperação
+              // por código, e a troca de senha logado.
+              paths: [CAMINHO_DO_CADASTRO, CAMINHO_DA_REDEFINICAO, '/change-password'],
+              customPasswordCompromisedMessage: 'Essa senha já apareceu em vazamentos de dados públicos. Escolha outra.',
             }),
           ]),
       nextCookies(),
@@ -160,14 +110,22 @@ function criarAutenticacao() {
 
 type Autenticacao = ReturnType<typeof criarAutenticacao>;
 
-// Por módulo, e não no globalThis: em desenvolvimento a recarga do módulo traz a configuração
-// nova, e o contexto de `envios` é sempre o da mesma cópia do módulo que criou a instância.
+// Por módulo, e não no globalThis: em desenvolvimento a recarga do módulo traz a configuração nova.
 let instancia: Autenticacao | undefined;
 
 /** Instância criada no primeiro uso, depois que o ambiente já pode ser validado. */
 export function autenticacao(): Autenticacao {
   instancia ??= criarAutenticacao();
   return instancia;
+}
+
+/**
+ * O Better Auth põe o e-mail da conta no rótulo que o app autenticador mostra; a MiNetworth não guarda
+ * e-mail e usa o nome de usuário. Só o rótulo muda: o segredo e os parâmetros seguem como vieram.
+ */
+export function rotularUriDoAutenticador(totpURI: string, nomeDeUsuario: string): string {
+  const { search } = new URL(totpURI);
+  return `otpauth://totp/${encodeURIComponent('MiNetworth')}:${encodeURIComponent(nomeDeUsuario)}${search}`;
 }
 
 const PRAZO_DA_ATIVACAO_DO_2FA = 10 * MINUTO;

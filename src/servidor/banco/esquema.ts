@@ -30,10 +30,14 @@ const quando = () => timestamp({ withTimezone: true }).notNull().defaultNow();
 export const user = pgTable('user', {
   id: text().primaryKey(),
   name: text().notNull(),
-  email: text().notNull().unique(),
+  /** Só contas anteriores ao cadastro por nome de usuário; apagado quando a conta escolhe o nome. */
+  email: text().unique(),
   emailVerified: boolean().notNull().default(false),
   image: text(),
   twoFactorEnabled: boolean().default(false),
+  /** Normalizado (servidor/nome-de-usuario.ts). Vazio só em conta antiga que ainda não escolheu. */
+  username: text().unique(),
+  displayUsername: text(),
   createdAt: quando(),
   updatedAt: quando(),
 });
@@ -106,12 +110,24 @@ export const twoFactor = pgTable(
   (t) => [index().on(t.secret), index().on(t.userId)],
 );
 
-export const rateLimit = pgTable('rate_limit', {
-  id: text().primaryKey(),
-  key: text().notNull().unique(),
-  count: integer().notNull(),
-  lastRequest: bigint({ mode: 'number' }).notNull(),
-});
+/**
+ * Códigos de recuperação de senha, diferentes dos códigos do 2FA. O banco guarda só o verificador
+ * (HMAC, ver servidor/codigos-de-recuperacao.ts), nunca o código. Acesso como o das tabelas do
+ * Better Auth: o papel de login da aplicação, sem RLS; o papel minetworth_app não enxerga a tabela.
+ */
+export const codigoDeRecuperacao = pgTable(
+  'codigo_de_recuperacao',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    usuarioId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    verificador: text().notNull(),
+    usadoEm: timestamp({ withTimezone: true }),
+    criadoEm: quando(),
+  },
+  (t) => [index().on(t.usuarioId)],
+);
 
 /*
  * Dados financeiros.
@@ -448,7 +464,7 @@ export const preferencia = pgTable(
   () => [somenteDoUsuario],
 );
 
-/** Contador de tentativas por chave (HMAC de IP e e-mail), em janelas fixas. Ver servidor/limite-de-taxa.ts. */
+/** Contador de tentativas por chave (HMAC de IP, nome de usuário, e-mail de conta antiga ou conta), em janelas fixas. Ver servidor/limite-de-taxa.ts. */
 export const limiteDeTaxa = pgTable('limite_de_taxa', {
   chave: text().primaryKey(),
   contagem: integer().notNull(),

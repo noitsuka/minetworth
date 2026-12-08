@@ -57,19 +57,9 @@
   color: var(--texto-secundario);
 }
 
-/* Depois do envio, o subtítulo ("vamos mandar", "enviaremos") contradiria o resultado logo abaixo. */
-.cartao > header:has(+ .resultado) p {
-  display: none;
-}
-
 .formulario {
   display: grid;
   gap: var(--espaco-4);
-}
-
-/* Abaixo do h1 do cartão. */
-.formulario h2 {
-  font-size: var(--tamanho-medio);
 }
 
 .linha {
@@ -102,46 +92,28 @@
   color: var(--texto-terciario);
 }
 
-.iconeEnviado {
-  width: 32px;
-  height: 32px;
-  color: var(--marca);
+/* Texto que recebe o foco só para o leitor de tela começar por ele (o título dos códigos, o aviso da
+   senha trocada); não é um controle, e o anel ficaria em volta do texto. */
+.focoSemAnel:focus {
+  outline: none;
 }
 
-.iconeFalhou {
-  width: 32px;
-  height: 32px;
-  color: var(--atencao);
+/* O nome que a pessoa vai digitar para entrar, como ela vai digitar. */
+.nome {
+  font-family: var(--fonte-mono);
+  color: var(--texto);
+  overflow-wrap: anywhere;
 }
 
-/* Ação que fica na própria tela (volta ao formulário), com cara de link. */
-.botaoDeTexto {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--alvo-minimo);
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: var(--marca);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-  text-decoration-thickness: 1px;
-  cursor: pointer;
+/* Códigos digitados ou colados: na fonte monoespaçada, cada grupo de quatro fica no mesmo lugar e 0 e O, 1 e l não se confundem. */
+.codigo {
+  font-family: var(--fonte-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
 }
 
-@media (hover: hover) {
-  .botaoDeTexto:hover {
-    text-decoration-thickness: 2px;
-  }
-}
-
-.botaoDeTexto:active {
-  text-decoration-thickness: 2px;
-}
-
-@media (forced-colors: active) {
-  .botaoDeTexto {
-    color: LinkText;
-  }
+.aceite {
+  font-size: var(--tamanho-legenda);
+  color: var(--texto-secundario);
+  text-align: center;
 }

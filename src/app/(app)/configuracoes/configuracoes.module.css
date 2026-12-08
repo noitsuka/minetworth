@@ -54,7 +54,8 @@
   color: var(--texto);
 }
 
-.email {
+.nomeDeUsuario {
+  font-family: var(--fonte-mono);
   overflow-wrap: anywhere;
 }
 
@@ -162,17 +163,8 @@
   justify-items: start;
 }
 
-/* A confirmação ocupa o espaço ao lado do botão, que não muda de largura. */
-.copiar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--espaco-2) var(--espaco-3);
-  font-size: var(--tamanho-pequeno);
-  color: var(--texto-secundario);
-}
-
-.codigos .copiar {
+/* O Copiar, depois da lista. */
+.codigos > :last-child {
   margin-top: var(--espaco-3);
 }
 

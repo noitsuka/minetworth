@@ -1,11 +1,13 @@
 'use client';
 
-import { Check, ChevronDown, Copy } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { type ReactNode, useActionState, useEffect, useRef, useState } from 'react';
 import { Aviso } from '@/componentes/basicos';
 import { Botao } from '@/componentes/botao';
 import { CampoSelecao, CampoTexto } from '@/componentes/campos';
 import estilosDosCampos from '@/componentes/campos.module.css';
+import { CodigosDeRecuperacao } from '@/componentes/codigos-de-recuperacao';
+import { Copiar } from '@/componentes/copiar';
 import { Dialogo } from '@/componentes/dialogo';
 import estilosDoDialogo from '@/componentes/dialogo.module.css';
 import { useFocoNoErro } from '@/componentes/foco-no-erro';
@@ -17,7 +19,9 @@ import {
   encerrarOutrasSessoes,
   encerrarSessao,
   type EstadoDoDoisFatores,
+  type EstadoDosCodigos,
   excluirConta,
+  gerarNovosCodigos,
   iniciarDoisFatores,
   type RespostaDaConfirmacao,
   salvarPerfil,
@@ -37,16 +41,24 @@ const erroDe = (estado: EstadoDoFormulario, campo: string) => (estado && !estado
 const anteriorDe = (estado: EstadoDoFormulario, campo: string) => (estado && !estado.ok ? estado.valores?.[campo] : undefined);
 const recusado = (estado: EstadoDoFormulario) => Boolean(estado && !estado.ok);
 
-export function FormularioDePerfil({ nome, email }: { nome: string; email: string }) {
+export function FormularioDePerfil({ nome, nomeDeUsuario }: { nome: string; nomeDeUsuario: string }) {
   const [estado, acao, pendente] = useActionState(salvarPerfil, null);
   const formulario = useFocoNoErro(estado, recusado(estado));
   return (
     <form ref={formulario} action={acao} className={estilos.formulario}>
       <Retorno estado={estado} />
-      <CampoTexto rotulo="Nome" name="nome" defaultValue={anteriorDe(estado, 'nome') ?? nome} maxLength={60} autoComplete="given-name" erro={erroDe(estado, 'nome')} />
+      <CampoTexto
+        rotulo="Como quer ser chamado"
+        name="nome"
+        defaultValue={anteriorDe(estado, 'nome') ?? nome}
+        maxLength={60}
+        autoComplete="given-name"
+        erro={erroDe(estado, 'nome')}
+      />
       <div className={estilosDosCampos.campo}>
-        <span className={estilosDosCampos.rotulo}>E-mail de acesso</span>
-        <p className={estilos.email}>{email}</p>
+        <span className={estilosDosCampos.rotulo}>Nome de usuário</span>
+        <p className={estilos.nomeDeUsuario}>{nomeDeUsuario}</p>
+        <p className={estilosDosCampos.ajuda}>É com ele que você entra. Não muda depois do cadastro.</p>
       </div>
       <div className={estilos.acoes}>
         <Botao type="submit" variante="secundario" pendente={pendente} rotuloPendente="Salvando…">
@@ -129,31 +141,6 @@ type Ativacao = Extract<EstadoDoDoisFatores, { etapa: 'confirmar' }>;
 /** O prazo em que o servidor aceita a confirmação (PRAZO_DA_ATIVACAO_DO_2FA, em servidor/autenticacao.ts). */
 const PRAZO_DA_CHAVE_MS = 10 * 60_000;
 
-/** O rótulo não muda, e o botão não muda de largura: a confirmação aparece ao lado, num role="status". */
-function Copiar({ texto, rotulo }: { texto: string; rotulo: string }) {
-  const [resultado, setResultado] = useState<'copiado' | 'falhou' | null>(null);
-  const espera = useRef<ReturnType<typeof setTimeout>>(undefined);
-  async function copiar() {
-    clearTimeout(espera.current);
-    try {
-      await navigator.clipboard.writeText(texto);
-      setResultado('copiado');
-    } catch {
-      setResultado('falhou');
-    }
-    espera.current = setTimeout(() => setResultado(null), 4000);
-  }
-  return (
-    <div className={estilos.copiar}>
-      <Botao variante="secundario" pequeno onClick={copiar}>
-        {resultado === 'copiado' ? <Check aria-hidden /> : <Copy aria-hidden />}
-        {rotulo}
-      </Botao>
-      <span role="status">{resultado === 'copiado' ? 'Copiado.' : resultado === 'falhou' ? 'Não deu para copiar. Selecione o texto e copie.' : ''}</span>
-    </div>
-  );
-}
-
 export function AtivarDoisFatores() {
   // Fora do diálogo para sobreviver ao fechar: pedir de novo gera outro segredo e outros códigos, e o que o app já leu deixa de valer.
   // Vencida, a chave sai da tela mesmo com o diálogo fechado: reabrir pede a senha, e ninguém guarda códigos que nunca vão valer.
@@ -203,11 +190,12 @@ function ConfirmacaoDaAtivacao({ ativacao, fechar, aoVencer }: { ativacao: Ativa
       </div>
       <details className={estilos.codigos}>
         <summary>
-          Códigos de recuperação (guarde agora)
+          Códigos de reserva (guarde agora)
           <ChevronDown aria-hidden />
         </summary>
         <p className={estilos.nota}>
-          Guarde estes códigos. Cada um serve para entrar uma vez se você perder o celular. Depois da ativação, eles não aparecem de novo.
+          Se você perder o celular, cada código substitui o do app uma vez. Guarde estes em outro lugar, longe dos códigos de recuperação de senha.
+          Depois da ativação, eles não aparecem de novo.
         </p>
         <ul>
           {ativacao.codigosDeRecuperacao.map((c) => (
@@ -267,6 +255,88 @@ function InicioDaAtivacao({ aoGerar, fechar, venceu }: { aoGerar: (ativacao: Ati
         </Botao>
         <Botao type="submit" pendente={iniciando} rotuloPendente="Gerando…">
           Continuar
+        </Botao>
+      </div>
+    </form>
+  );
+}
+
+export function GerarCodigosDeRecuperacao({ nomeDeUsuario }: { nomeDeUsuario: string }) {
+  // Fora do diálogo, como em AtivarDoisFatores: os antigos já não valem, e um toque no fundo, o Esc ou o X
+  // não podem levar os novos embora antes de "Já guardei". Só esse botão os tira da memória da tela.
+  const [codigos, setCodigos] = useState<string[] | null>(null);
+  return (
+    <Dialogo rotuloDoBotao="Gerar novos códigos" titulo="Novos códigos de recuperação de senha">
+      {(fechar) =>
+        codigos ? (
+          <CodigosNovos codigos={codigos} nomeDeUsuario={nomeDeUsuario} fechar={fechar} descartar={setCodigos} />
+        ) : (
+          <GeracaoDeCodigos aoGerar={setCodigos} fechar={fechar} />
+        )
+      }
+    </Dialogo>
+  );
+}
+
+function CodigosNovos({
+  codigos,
+  nomeDeUsuario,
+  fechar,
+  descartar,
+}: {
+  codigos: string[];
+  nomeDeUsuario: string;
+  fechar: () => void;
+  descartar: (codigos: null) => void;
+}) {
+  const guardou = useRef(false);
+  // O diálogo remonta o conteúdo depois da saída: descartar só aí evita trocar a lista pelo formulário enquanto ele some.
+  useEffect(
+    () => () => {
+      if (guardou.current) descartar(null);
+    },
+    [descartar],
+  );
+  return (
+    <div className={estilos.formulario}>
+      <CodigosDeRecuperacao codigos={codigos} nomeDeUsuario={nomeDeUsuario} />
+      <div className={estilosDoDialogo.acoes}>
+        <Botao
+          onClick={() => {
+            guardou.current = true;
+            fechar();
+          }}
+        >
+          Já guardei
+        </Botao>
+      </div>
+    </div>
+  );
+}
+
+/** Dentro do diálogo, para o erro do último envio sair junto com o conteúdo descartado ao fechar. */
+function GeracaoDeCodigos({ aoGerar, fechar }: { aoGerar: (codigos: string[]) => void; fechar: () => void }) {
+  const [estado, acao, pendente] = useActionState<EstadoDosCodigos, FormData>(async (anterior, dados) => {
+    const resultado = await gerarNovosCodigos(anterior, dados);
+    if (resultado?.codigos) aoGerar(resultado.codigos);
+    return resultado;
+  }, null);
+  const formulario = useFocoNoErro(estado, Boolean(estado?.erro || estado?.campos));
+  return (
+    <form ref={formulario} action={acao} className={estilos.formulario}>
+      <p>Os códigos que você tem hoje deixam de valer assim que os novos aparecem.</p>
+      {estado?.erro && (
+        <Aviso tom="alerta" papel="alert">
+          {estado.erro}
+        </Aviso>
+      )}
+      <CampoTexto rotulo="Sua senha" name="senha" type="password" autoComplete="current-password" erro={estado?.campos?.senha} />
+      <div className={estilosDoDialogo.acoes}>
+        <Botao variante="secundario" onClick={fechar}>
+          Cancelar
+        </Botao>
+        <Botao type="submit" pendente={pendente} rotuloPendente="Gerando…">
+          Gerar códigos
         </Botao>
       </div>
     </form>

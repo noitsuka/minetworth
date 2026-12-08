@@ -2,8 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 import { BANCO, ENDERECO_DO_APP, PORTA_DO_APP, PORTA_DO_BANCO, SEGREDO } from './testes/e2e/ambiente';
 
 // Os testes E2E rodam o build de produção contra um PGlite em memória, com as
-// mesmas migrações. Nada aqui toca banco real nem envia e-mail: as mensagens são
-// gravadas em .dados/emails e lidas pelos testes.
+// mesmas migrações. Nada aqui toca banco real.
 
 export default defineConfig({
   testDir: './testes/e2e',
@@ -43,9 +42,6 @@ export default defineConfig({
         BETTER_AUTH_URL: ENDERECO_DO_APP,
         BETTER_AUTH_SECRET: SEGREDO,
         VERIFICAR_SENHA_VAZADA: 'nao',
-        EMAIL_EM_ARQUIVO_SO_PARA_TESTES: 'sim',
-        // O next start lê o .env.local; vazia, a chave dele não vale (o @next/env não sobrescreve) e nenhum e-mail sai.
-        RESEND_API_KEY: '',
         NEXT_TELEMETRY_DISABLED: '1',
       },
     },

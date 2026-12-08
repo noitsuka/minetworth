@@ -1,0 +1,9 @@
+/* A confirmação ocupa o espaço ao lado do botão, que não muda de largura. */
+.copiar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-2) var(--espaco-3);
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-secundario);
+}

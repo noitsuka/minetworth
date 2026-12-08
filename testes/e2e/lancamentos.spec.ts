@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { cadastrarEEntrar, expect, ipDeTeste, novoEmail, test } from './apoio';
+import { cadastrarEEntrar, expect, ipDeTeste, novoNomeDeUsuario, test } from './apoio';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -10,7 +10,7 @@ async function terminarDepois(pagina: Page) {
 }
 
 test('boas-vindas completas, despesa, compra parcelada, edição e exclusão', async ({ page }) => {
-  await cadastrarEEntrar(page, novoEmail('lancamentos'), { pularBoasVindas: false });
+  await cadastrarEEntrar(page, novoNomeDeUsuario('lancamentos'), { pularBoasVindas: false });
 
   // Passo 2: renda
   await page.getByLabel('Quanto cai na conta').fill('4.300,00');
@@ -87,7 +87,7 @@ test('boas-vindas completas, despesa, compra parcelada, edição e exclusão', a
 
 test('isolamento: ninguém abre o lançamento de outra pessoa pelo endereço', async ({ browser }) => {
   const ana = await browser.newPage({ extraHTTPHeaders: { 'x-forwarded-for': ipDeTeste() } });
-  await cadastrarEEntrar(ana, novoEmail('ana'), { pularBoasVindas: false });
+  await cadastrarEEntrar(ana, novoNomeDeUsuario('ana'), { pularBoasVindas: false });
   await terminarDepois(ana);
   await ana.goto('/lancamentos/novo');
   await ana.getByLabel('Valor', { exact: true }).fill('10,00');
@@ -99,7 +99,7 @@ test('isolamento: ninguém abre o lançamento de outra pessoa pelo endereço', a
   const endereco = new URL(ana.url()).pathname;
 
   const bruno = await browser.newPage({ extraHTTPHeaders: { 'x-forwarded-for': ipDeTeste() } });
-  await cadastrarEEntrar(bruno, novoEmail('bruno'), { pularBoasVindas: false });
+  await cadastrarEEntrar(bruno, novoNomeDeUsuario('bruno'), { pularBoasVindas: false });
   await terminarDepois(bruno);
   const resposta = await bruno.goto(endereco);
   expect(resposta?.status()).toBe(404);
@@ -108,7 +108,7 @@ test('isolamento: ninguém abre o lançamento de outra pessoa pelo endereço', a
 });
 
 test('filtro: reenvio durante o pendente, foco depois do envio e campos que seguem o endereço', async ({ page }) => {
-  await cadastrarEEntrar(page, novoEmail('filtro'));
+  await cadastrarEEntrar(page, novoNomeDeUsuario('filtro'));
   await page.goto('/lancamentos');
   const filtrar = page.getByRole('button', { name: 'Filtrar' });
   const tipo = page.getByLabel('Tipo', { exact: true });

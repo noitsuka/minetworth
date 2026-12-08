@@ -22,7 +22,7 @@ export function comoUsuario(banco: Banco, usuarioId: string) {
     emTransacaoDoUsuario(banco, usuarioId, (tx) => operacao({ tx, usuarioId, hoje }));
 }
 
-/** Cria um usuário mínimo, como o Better Auth faria no cadastro. */
+/** Cria um usuário mínimo, só com as colunas que os testes dos casos de uso leem. */
 export async function criarUsuarioDeTeste(banco: Banco, nome: string): Promise<string> {
   const id = `usuario-${nome}-${crypto.randomUUID()}`;
   await banco.insert(esquema.user).values({ id, name: nome, email: `${id}@exemplo.test`, emailVerified: true });

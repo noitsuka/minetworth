@@ -1,0 +1,57 @@
+.codigos {
+  display: grid;
+  gap: var(--espaco-4);
+}
+
+/* Recebe o foco só para o leitor de tela começar daqui; o anel ficaria em volta de um parágrafo. */
+.instrucao:focus {
+  outline: none;
+}
+
+/* A folha que a pessoa vai copiar à mão: monoespaçada, com o número de cada linha para riscar o que usou. */
+.lista {
+  display: grid;
+  padding: var(--espaco-2) var(--espaco-4);
+  margin: 0;
+  list-style: none;
+  counter-reset: codigo;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  background: var(--superficie-sutil);
+  font-family: var(--fonte-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.lista li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--espaco-3);
+  padding: var(--espaco-1) 0;
+  counter-increment: codigo;
+}
+
+.lista li + li {
+  border-top: 1px solid var(--borda);
+}
+
+.lista li::before {
+  content: counter(codigo);
+  min-width: 2ch;
+  text-align: right;
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-terciario);
+}
+
+.lista code {
+  font: inherit;
+  font-size: var(--tamanho-medio);
+  letter-spacing: 0.04em;
+  color: var(--texto);
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-2) var(--espaco-3);
+}

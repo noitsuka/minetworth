@@ -13,6 +13,7 @@ const AREA_LOGADA = [
   '/relatorios',
   '/configuracoes',
   '/boas-vindas',
+  '/escolher-nome',
 ];
 
 function politicaDeConteudo(nonce: string): string {

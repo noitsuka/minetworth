@@ -1,7 +1,7 @@
-import { cadastrarEEntrar, expect, novoEmail, test } from './apoio';
+import { cadastrarEEntrar, expect, novoNomeDeUsuario, SENHA, test } from './apoio';
 
 test('no celular, a barra inferior leva a todas as seções', async ({ page }) => {
-  await cadastrarEEntrar(page, novoEmail('celular'));
+  await cadastrarEEntrar(page, novoNomeDeUsuario('celular'));
   const barra = page.getByRole('navigation', { name: 'Navegação principal' });
   await expect(barra).toBeVisible();
 
@@ -17,7 +17,7 @@ test('no celular, a barra inferior leva a todas as seções', async ({ page }) =
 // Antes, nada mudava até o servidor responder, e depois cada controle com transição de cor levava 150 ms
 // saindo da cor do tema antigo: claro sobre a página já escura.
 test('o tema troca no toque, antes da resposta e sem transição saindo das cores antigas', async ({ page }) => {
-  await cadastrarEEntrar(page, novoEmail('celular-tema'));
+  await cadastrarEEntrar(page, novoNomeDeUsuario('celular-tema'));
   await page.goto('/configuracoes');
   const grupo = page.getByRole('group', { name: 'Tema' });
   const alvo = (await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches)) ? 'Claro' : 'Escuro';
@@ -49,7 +49,7 @@ test('o tema troca no toque, antes da resposta e sem transição saindo das core
 
 // Diálogo com formulário abre no primeiro campo (padrão da APG), e não no Fechar; ao fechar, o foco volta.
 test('o diálogo com formulário abre com o foco no primeiro campo', async ({ page }) => {
-  await cadastrarEEntrar(page, novoEmail('celular-dialogo'));
+  await cadastrarEEntrar(page, novoNomeDeUsuario('celular-dialogo'));
   await page.goto('/configuracoes');
   const abrir = page.getByRole('button', { name: 'Excluir minha conta' });
   await abrir.click();
@@ -61,10 +61,25 @@ test('o diálogo com formulário abre com o foco no primeiro campo', async ({ pa
 });
 
 test('a página não rola para os lados no celular', async ({ page }) => {
-  await cadastrarEEntrar(page, novoEmail('celular-largura'));
+  await cadastrarEEntrar(page, novoNomeDeUsuario('celular-largura'));
   for (const caminho of ['/painel', '/lancamentos', '/lancamentos/novo', '/projecao', '/configuracoes']) {
     await page.goto(caminho);
     const larguraExcedente = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(larguraExcedente, caminho).toBeLessThanOrEqual(0);
   }
+});
+
+test('as telas de acesso e a dos códigos de recuperação não rolam para os lados no celular', async ({ page }) => {
+  const excedente = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  for (const caminho of ['/entrar', '/criar-conta', '/recuperar-conta']) {
+    await page.goto(caminho);
+    expect(await excedente(), caminho).toBeLessThanOrEqual(0);
+  }
+  await page.goto('/criar-conta');
+  await page.getByLabel('Nome de usuário').fill(novoNomeDeUsuario('celular-codigos'));
+  await page.getByLabel('Senha', { exact: true }).fill(SENHA);
+  await page.getByLabel('Repita a senha').fill(SENHA);
+  await page.getByRole('button', { name: 'Criar conta' }).click();
+  await expect(page.getByRole('list', { name: 'Códigos de recuperação' }).locator('code')).toHaveCount(10);
+  expect(await excedente(), 'códigos').toBeLessThanOrEqual(0);
 });

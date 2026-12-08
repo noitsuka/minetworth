@@ -19,7 +19,7 @@ export default function PoliticaDePrivacidade() {
     <article className={estilos.documento}>
       <h1>Política de privacidade</h1>
       <p className={estilos.vigencia}>
-        Em vigor desde <time dateTime="2026-12-07">7 de dezembro de 2026</time>.
+        Em vigor desde <time dateTime="2026-12-08">8 de dezembro de 2026</time>.
       </p>
       {!pronto && <AvisoDePendencia titulo="Esta política ainda não está pronta para publicação" />}
 
@@ -34,12 +34,13 @@ export default function PoliticaDePrivacidade() {
           <strong>Em resumo</strong>
         </p>
         <ul>
+          <li>A conta pede só um nome de usuário e uma senha: nenhum e-mail, telefone ou documento.</li>
           <li>Seus dados servem para a MiNetworth funcionar e para proteger a sua conta.</li>
           <li>Não há publicidade, venda de dados, análise de uso (analytics) nem treinamento de inteligência artificial com eles.</li>
           <li>Você exporta tudo em JSON e CSV e exclui a conta pelo próprio app.</li>
           <li>
-            Os dados da conta ficam no banco de dados do Neon. A Vercel hospeda o app e a Resend envia os e-mails da conta. A{' '}
-            <a href="#secao-4">seção 4</a> diz o que cada uma recebe.
+            Os dados da conta ficam no banco de dados do Neon, e a Vercel hospeda o app. A <a href="#secao-4">seção 4</a> diz o
+            que cada um recebe.
           </li>
         </ul>
       </section>
@@ -93,12 +94,21 @@ export default function PoliticaDePrivacidade() {
       <h2 id="secao-2">2. Quais dados tratamos</h2>
       <ul>
         <li>
-          <strong>Cadastro:</strong> nome, e-mail, se o e-mail foi confirmado e a data de criação da conta. A senha não é
-          guardada: fica só um resumo criptográfico dela (hash scrypt), que não permite recuperá-la.
+          <strong>Cadastro:</strong> o nome de usuário, o nome pelo qual você quer ser chamado (no começo, o próprio nome de
+          usuário, que você pode trocar em Configurações) e a data de criação da conta. A senha não é guardada: fica só um
+          resumo criptográfico dela (hash scrypt), que não permite recuperá-la.
+        </li>
+        <li>
+          <strong>Códigos de recuperação de senha:</strong> de cada código fica só um resumo criptográfico (HMAC-SHA256) e a data
+          em que ele foi usado. O código em si não é guardado e não aparece de novo depois da tela em que foi mostrado.
         </li>
         <li>
           <strong>Verificação em duas etapas</strong>, se você ativar: o segredo do aplicativo autenticador e os códigos de
-          recuperação.
+          reserva, guardados cifrados.
+        </li>
+        <li>
+          <strong>Contas antigas</strong>, de quando o acesso era por e-mail: o e-mail fica guardado só até a pessoa escolher um
+          nome de usuário, e é apagado nesse momento.
         </li>
         <li>
           <strong>Seus registros financeiros:</strong> contas, cartões (nome, limite e dias de fechamento e de vencimento, nunca
@@ -128,8 +138,8 @@ export default function PoliticaDePrivacidade() {
       <h2 id="secao-3">3. Para que usamos e com qual base legal</h2>
       <ul>
         <li>
-          <strong>Criar e manter a sua conta</strong>: cadastro, confirmação de e-mail, entrada, redefinição de senha e e-mails
-          da conta. Base legal: execução do contrato com você (LGPD, art. 7º, V).
+          <strong>Criar e manter a sua conta</strong>: cadastro, entrada, troca de senha e recuperação da senha com os códigos.
+          Base legal: execução do contrato com você (LGPD, art. 7º, V).
         </li>
         <li>
           <strong>Registrar, calcular e mostrar as suas finanças</strong>, inclusive saldos, faturas, projeções, importação e
@@ -137,9 +147,9 @@ export default function PoliticaDePrivacidade() {
         </li>
         <li>
           <strong>Proteger a sua conta e o serviço</strong>: limitar tentativas,{' '}
-          {checaSenhaVazada && 'recusar senhas que já apareceram em vazamentos, '}mostrar as sessões abertas e avisar você
-          quando alguém tenta criar uma conta com o seu e-mail. Base legal: legítimo interesse (art. 7º, IX), voltado à
-          segurança da própria conta.
+          {checaSenhaVazada && 'recusar senhas que já apareceram em vazamentos, '}recusar nomes de usuário que imitam a
+          MiNetworth ou ofendem e mostrar as sessões abertas. Base legal: legítimo interesse (art. 7º, IX), voltado à segurança
+          da própria conta e do serviço.
         </li>
         <li>
           <strong>Lembrar o tema</strong> claro ou escuro que você escolheu. Base legal: execução do contrato (art. 7º, V).
@@ -164,17 +174,13 @@ export default function PoliticaDePrivacidade() {
           <strong>Vercel</strong>, hospedagem da aplicação: processa cada acesso, o que inclui o endereço IP e o que você
           envia nas telas.
         </li>
-        <li>
-          <strong>Resend</strong>, envio de e-mails: recebe o seu endereço de e-mail e o texto das mensagens da conta
-          (confirmação de e-mail, redefinição de senha e avisos de segurança), que trazem links de validade curta.
-        </li>
       </ul>
       {checaSenhaVazada && (
         <p>
-          Quando você cria ou troca a senha, o servidor da MiNetworth consulta o serviço Pwned Passwords, do Have I Been
+          Quando você cria, troca ou recupera a senha, o servidor da MiNetworth consulta o serviço Pwned Passwords, do Have I Been
           Pwned, para saber se ela já apareceu em vazamentos públicos. Só saem os 5 primeiros caracteres do resumo SHA-1 da
           senha, um trecho comum a muitas senhas diferentes; a comparação final acontece no nosso servidor. O serviço não
-          recebe a senha, o seu e-mail nem o seu endereço IP.
+          recebe a senha, o seu nome de usuário nem o seu endereço IP.
         </p>
       )}
       <p>
@@ -187,13 +193,9 @@ export default function PoliticaDePrivacidade() {
         configuração recomendada para a MiNetworth é São Paulo, no Brasil. A região em uso fica registrada na documentação de
         implantação do projeto e é informada a quem pedir pelo e-mail de privacidade.
       </p>
-      <p>Os dados saem do Brasil nestes casos:</p>
-      <ul>
-        <li>para a Resend, nos Estados Unidos, sempre que um e-mail da conta é enviado (endereço de e-mail e texto da mensagem);</li>
-        <li>para o Neon e a Vercel, se a região escolhida ficar fora do Brasil (todos os dados da conta).</li>
-      </ul>
       <p>
-        Essas transferências servem para prestar o serviço que você contratou (LGPD, art. 33, IX, combinado com o art. 7º, V)
+        Os dados só saem do Brasil se a região escolhida para o Neon ou a Vercel ficar fora do país. Nesse caso, vão todos os
+        dados da conta. Essa transferência serve para prestar o serviço que você contratou (LGPD, art. 33, IX, combinado com o art. 7º, V)
         e duram enquanto o dado precisar existir em cada provedor, conforme a <a href="#secao-7">seção 7</a>. Os direitos da <a href="#secao-9">seção 9</a> valem também
         para os dados transferidos.
       </p>
@@ -238,19 +240,21 @@ export default function PoliticaDePrivacidade() {
           “Segurança”, você vê as sessões abertas, com aparelho e IP, e pode encerrá-las.
         </li>
         <li>
-          <strong>Links enviados por e-mail:</strong> o de confirmação vale 24 horas; o de redefinição de senha, 1 hora.
+          <strong>Códigos de recuperação:</strong> o resumo de cada código, usado ou não, fica guardado até você gerar novos
+          códigos ou excluir a conta.
         </li>
         <li>
-          <strong>Contagens de tentativas:</strong> as que usam o endereço IP deixam de valer ao fim da janela de contagem, de
-          no máximo uma hora, e são apagadas nas limpezas automáticas seguintes. As demais guardam só um código derivado do IP,
-          do e-mail ou da conta, nunca o dado em si, e são apagadas nas limpezas automáticas depois de um dia.
+          <strong>Contagens de tentativas:</strong> guardam só um código derivado (HMAC) do IP, do nome de usuário, do e-mail de
+          conta antiga ou da conta, nunca o dado em si. Cada contagem vale de um minuto a um dia, e as limpezas automáticas apagam
+          as que passaram de um dia.
         </li>
         <li>
-          <strong>Registros técnicos dos provedores</strong> (Vercel e Resend): pelos prazos dos planos contratados.
+          <strong>Registros técnicos do provedor de hospedagem</strong> (Vercel): pelos prazos do plano contratado.
         </li>
         <li>
-          <strong>Cadastro não confirmado:</strong> nome e e-mail ficam guardados até a exclusão. Se alguém usou o seu e-mail
-          sem autorização, peça a exclusão pelo e-mail de privacidade.
+          <strong>Conta sem acesso:</strong> se você perder a senha e os códigos de recuperação, a conta e os dados continuam no
+          banco. Sem e-mail ou telefone, ninguém consegue provar que ela é sua, e por isso nem o responsável pode devolver o
+          acesso ou atender a pedidos sobre ela.
         </li>
       </ul>
 
@@ -262,9 +266,13 @@ export default function PoliticaDePrivacidade() {
           senhas guardadas com scrypt, nos parâmetros mínimos recomendados pela OWASP
           {checaSenhaVazada && ', e recusa de senhas que já apareceram em vazamentos'};
         </li>
-        <li>e-mail confirmado antes do primeiro acesso e verificação em duas etapas opcional;</li>
-        <li>limite de tentativas de entrada, de cadastro e de confirmação de senha;</li>
-        <li>login recente exigido para trocar a senha, desativar a verificação em duas etapas ou excluir a conta;</li>
+        <li>
+          recuperação de senha só com um código de uso único e, se a verificação em duas etapas estiver ativa, também com o
+          código do app; a troca encerra todas as sessões abertas;
+        </li>
+        <li>verificação em duas etapas opcional, com aplicativo autenticador;</li>
+        <li>limite de tentativas de entrada, de cadastro, de recuperação e de confirmação de senha;</li>
+        <li>senha atual exigida para trocar a senha, gerar códigos de recuperação, ativar ou desativar a verificação em duas etapas e excluir a conta;</li>
         <li>
           dados de cada pessoa isolados no banco, com conferência na aplicação e regras de segurança do próprio banco
           (Row-Level Security).
@@ -288,7 +296,7 @@ export default function PoliticaDePrivacidade() {
         </li>
         <li>
           <strong>Corrigir dados:</strong> edite lançamentos, contas e os demais registros no próprio app; o nome muda em
-          Configurações › Perfil. Para trocar o e-mail de acesso, escreva para o e-mail de privacidade.
+          Configurações › Perfil. O nome de usuário não muda depois do cadastro.
         </li>
         <li>
           <strong>Pedir anonimização, bloqueio ou eliminação</strong> de dados desnecessários, excessivos ou tratados em
@@ -320,8 +328,8 @@ export default function PoliticaDePrivacidade() {
         </li>
       </ul>
       <p>
-        Pedidos por e-mail são respondidos em até 15 dias. Para proteger a sua conta, o pedido deve sair do e-mail cadastrado,
-        ou pode ser preciso confirmar a sua identidade.
+        Pedidos por e-mail são respondidos em até 15 dias. Como a conta não tem e-mail cadastrado, o responsável pode pedir que
+        você prove que controla a conta, por exemplo trocando o nome em Configurações › Perfil para uma palavra combinada.
       </p>
 
       <h2 id="secao-10">10. Idade mínima</h2>
@@ -332,7 +340,7 @@ export default function PoliticaDePrivacidade() {
 
       <h2 id="secao-11">11. Mudanças nesta política</h2>
       <p>
-        Mudanças relevantes serão avisadas por e-mail ou no app antes de entrarem em vigor. A data no topo mostra a versão
+        Mudanças relevantes serão avisadas no app antes de entrarem em vigor. A data no topo mostra a versão
         atual.
       </p>
     </article>

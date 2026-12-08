@@ -15,7 +15,7 @@ export default function TermosDeUso() {
     <article className={estilos.documento}>
       <h1>Termos de uso</h1>
       <p className={estilos.vigencia}>
-        Em vigor desde <time dateTime="2026-12-03">3 de dezembro de 2026</time>.
+        Em vigor desde <time dateTime="2026-12-08">8 de dezembro de 2026</time>.
       </p>
       {!pronto && <AvisoDePendencia titulo="Estes termos ainda não estão prontos para publicação" />}
 
@@ -92,15 +92,20 @@ export default function TermosDeUso() {
 
       <h2 id="secao-3">3. Quem pode usar</h2>
       <p>
-        Qualquer pessoa com 18 anos ou mais pode criar uma conta, que é pessoal e intransferível. O e-mail informado deve ser
-        seu e precisa ser confirmado antes do primeiro acesso.
+        Qualquer pessoa com 18 anos ou mais pode criar uma conta, que é pessoal e intransferível. A conta pede só um nome de
+        usuário e uma senha. Nomes que imitam a MiNetworth, a equipe ou funções do sistema, ou que ofendem, não são aceitos.
       </p>
 
       <h2 id="secao-4">4. Sua conta e sua senha</h2>
       <p>
-        Guarde a sua senha e não a compartilhe. Recomendamos ativar a verificação em duas etapas em Configurações. Se
-        suspeitar de acesso indevido, troque a senha, encerre as outras sessões em Configurações e avise o responsável pelo
-        e-mail {contato}.
+        Guarde a sua senha e não a compartilhe. Ao criar a conta, você recebe 10 códigos de recuperação: cada um troca a senha
+        uma vez, se você esquecê-la. A MiNetworth não guarda e-mail nem telefone, então não há outro jeito de provar que a conta
+        é sua. <strong>Quem perde a senha e os códigos perde a conta</strong>, e nem o responsável consegue devolver o acesso.
+      </p>
+      <p>
+        Recomendamos ativar a verificação em duas etapas em Configurações. Se suspeitar de acesso indevido, troque a senha,
+        encerre as outras sessões e gere novos códigos de recuperação em Configurações, e avise o responsável pelo e-mail{' '}
+        {contato}.
       </p>
 
       <h2 id="secao-5">5. Uso permitido</h2>
@@ -139,7 +144,7 @@ export default function TermosDeUso() {
       <p>
         Você pode excluir a sua conta quando quiser. O responsável pode suspender ou encerrar contas que violem estes termos
         ou ponham em risco a segurança de outras pessoas, informando o motivo sempre que possível. Se a MiNetworth for
-        descontinuada, você será avisado por e-mail com antecedência para exportar os seus dados.
+        descontinuada, você será avisado no app com antecedência para exportar os seus dados.
       </p>
 
       <h2 id="secao-10">10. Responsabilidade</h2>
@@ -151,7 +156,7 @@ export default function TermosDeUso() {
 
       <h2 id="secao-11">11. Mudanças nestes termos</h2>
       <p>
-        Mudanças relevantes serão avisadas por e-mail ou no app antes de entrarem em vigor. Se não concordar, você pode
+        Mudanças relevantes serão avisadas no app antes de entrarem em vigor. Se não concordar, você pode
         exportar os seus dados e excluir a conta. A data no topo mostra a versão atual.
       </p>
 
