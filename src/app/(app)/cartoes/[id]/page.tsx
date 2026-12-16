@@ -29,6 +29,7 @@ import estilos from '../cartoes.module.css';
 import { contasParaPagar, EtiquetaDaFatura, nomeDaFatura, quandoDaFatura } from '../fatura';
 import { EditarCartao } from '../formulario-de-cartao';
 import { AcoesDaCompra } from './acoes-da-compra';
+import { AdicionarParceladaAntiga, CorrigirFatura } from './ajustes-do-cartao';
 import { DevolverCredito } from './devolver-credito';
 import { PagarFatura } from './pagar-fatura';
 
@@ -83,6 +84,7 @@ export default async function PaginaDoCartao({
   // A futura só é cobrada depois da atual; quem quer adiantar paga a mais na atual, e o crédito passa adiante.
   const podePagar = ativo && escolhida.saldo > 0 && escolhida.situacao !== 'futura';
   const podeLevar = podePagar && (escolhida.situacao === 'fechada' || escolhida.situacao === 'vencida');
+  const podeCorrigir = ativo && escolhida.situacao !== 'futura';
   const seguinte = formatarMes(mesDaData(adicionarMeses(escolhida.fatura, 1)), 'nomeDoMes');
   // Crédito que passou desta fatura para a seguinte (pagamento a mais ou estorno maior que a fatura).
   const abatidoNaSeguinte = escolhida.saldo === 0 ? escolhida.pago - escolhida.devolvido + escolhida.creditoAnterior - escolhida.total : 0;
@@ -132,6 +134,7 @@ export default async function PaginaDoCartao({
                 hoje={hoje}
               />
             )}
+            {ativo && <AdicionarParceladaAntiga cartaoId={id} ciclo={cartao} hoje={hoje} />}
             <EditarCartao cartao={{ id, nome: conta.nome, cor: conta.cor, ...cartao }} hoje={hoje} />
           </>
         }
@@ -207,19 +210,21 @@ export default async function PaginaDoCartao({
             </p>
           )}
 
-          {podePagar && (
+          {(podePagar || podeCorrigir) && (
             <div className={estilos.acoesDaFatura}>
               {/* Trocar de fatura ou mudar o saldo remonta o formulário: o valor sugerido é o desta fatura. */}
-              <PagarFatura
-                key={`${escolhida.fatura}:${escolhida.saldo}`}
-                cartaoId={id}
-                cartaoNome={conta.nome}
-                fatura={escolhida.fatura}
-                vencimento={escolhida.vencimento}
-                saldo={escolhida.saldo}
-                contas={contasParaPagar(contas)}
-                hoje={hoje}
-              />
+              {podePagar && (
+                <PagarFatura
+                  key={`${escolhida.fatura}:${escolhida.saldo}`}
+                  cartaoId={id}
+                  cartaoNome={conta.nome}
+                  fatura={escolhida.fatura}
+                  vencimento={escolhida.vencimento}
+                  saldo={escolhida.saldo}
+                  contas={contasParaPagar(contas)}
+                  hoje={hoje}
+                />
+              )}
               {podeLevar && (
                 <ConfirmacaoComErro
                   acao={levarSaldo}
@@ -237,21 +242,27 @@ export default async function PaginaDoCartao({
                   varianteDoConfirmar="primario"
                 />
               )}
+              {podeCorrigir && (
+                <CorrigirFatura key={`corrigir:${escolhida.fatura}:${escolhida.saldo}`} cartaoId={id} fatura={escolhida.fatura} saldo={oculto ? null : escolhida.saldo} />
+              )}
             </div>
           )}
 
           <h3 className={estilos.tituloDosItens}>Lançamentos da fatura</h3>
           {itens.length === 0 ? (
-            // Só a fatura atual aparece sem lançamentos: as outras existem por causa deles.
+            // Só a atual e a última fechada aparecem sem lançamentos: as outras existem por causa deles.
             <Vazio icone={ReceiptText} titulo="Nenhum lançamento nesta fatura">
-              As compras feitas antes de {formatarDataCurta(escolhida.fechamento, hoje)} entram nela.
+              {hoje < escolhida.fechamento
+                ? `As compras feitas antes de ${formatarDataCurta(escolhida.fechamento, hoje)} entram nela.`
+                : 'Ela fechou sem nada registrado aqui. Se o banco mostra um valor a pagar, use Corrigir valor.'}
             </Vazio>
           ) : (
             <Lista rotulo="Lançamentos da fatura">
               {itens.map((item) => {
                 const editar = `/lancamentos/${item.id}?voltar=${voltar}`;
                 // Fora do parcelamento, a compra com data futura ainda não aconteceu: não há o que estornar.
-                const aEstornar = item.parcelamentoId !== null || item.data <= hoje ? -item.valor - (estornado.get(item.id) ?? 0) : 0;
+                const aEstornar =
+                  item.tipo === 'despesa' && (item.parcelamentoId !== null || item.data <= hoje) ? -item.valor - (estornado.get(item.id) ?? 0) : 0;
                 const situacao = situacaoDoLancamento({ ...item, fatura: escolhida.fatura }, hoje);
                 return (
                   <Linha
@@ -268,8 +279,9 @@ export default async function PaginaDoCartao({
                       </>
                     }
                     acoes={
-                      // Sem menu, o lugar dele fica reservado: os valores seguem alinhados.
-                      ativo && item.tipo === 'despesa' && item.valor < 0 && item.efetivado ? (
+                      // Sem menu, o lugar dele fica reservado: os valores seguem alinhados. A compra parcelada antiga
+                      // (ajuste com parcelamento) tem menu para editar e cancelar as parcelas, sem estorno.
+                      ativo && item.valor < 0 && item.efetivado && (item.tipo === 'despesa' || (item.tipo === 'ajuste' && item.parcelamentoId)) ? (
                         // A chave remonta o menu, com a folha fechada, depois de cada estorno registrado.
                         <AcoesDaCompra
                           key={aEstornar}

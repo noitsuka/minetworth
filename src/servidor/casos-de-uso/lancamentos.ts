@@ -274,8 +274,13 @@ export async function editarLancamento(escopo: Escopo, id: string, dados: Edicao
     if (destino.cartao && atual.tipo === 'receita') throw new ErroDeNegocio('Receitas entram em contas, não em cartões.');
   }
 
+  // A compra parcelada antiga é ajuste com parcelamento: o valor é o da parcela, que sai, como numa compra.
   const valor =
-    atual.tipo === 'ajuste' ? dados.valor : atual.estornoDeId || atual.tipo === 'receita' ? Math.abs(dados.valor) : -Math.abs(dados.valor);
+    atual.tipo === 'ajuste' && !atual.parcelamentoId
+      ? dados.valor
+      : atual.estornoDeId || atual.tipo === 'receita'
+        ? Math.abs(dados.valor)
+        : -Math.abs(dados.valor);
   const proximas = Boolean(atual.parcelamentoId && atual.parcela && dados.aplicarAsProximas);
 
   if (atual.estornoDeId) {

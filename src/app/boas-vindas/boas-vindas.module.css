@@ -142,8 +142,34 @@
   font-weight: 650;
 }
 
-/* Como numa tabela: "Valor" e "Dia" aparecem só na primeira linha; nas outras, ficam para o leitor de tela. */
-.linhaDaConta + .linhaDaConta label {
+/* Com a coluna "Já paga" (só nas boas-vindas), a caixa fica no fim da linha. */
+.linhaDaConta:has(.paga) {
+  grid-template-columns: 1fr 1.4fr 5rem 4rem;
+}
+
+.paga {
+  display: grid;
+  justify-items: center;
+  gap: var(--espaco-1);
+  font-size: var(--tamanho-pequeno);
+  font-weight: 650;
+  color: var(--texto-secundario);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* 20 px de caixa no meio dos 44 px do campo ao lado. */
+.paga input {
+  width: 20px;
+  height: 20px;
+  margin: 12px;
+  accent-color: var(--marca);
+  cursor: pointer;
+}
+
+/* Como numa tabela: "Valor", "Dia" e "Já paga" aparecem só na primeira linha; nas outras, ficam para o leitor de tela. */
+.linhaDaConta + .linhaDaConta .paga span,
+.linhaDaConta + .linhaDaConta label:not(.paga) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -159,6 +185,10 @@
 @media (max-width: 480px) {
   .linhaDaConta {
     grid-template-columns: 1fr 5rem;
+  }
+
+  .linhaDaConta:has(.paga) {
+    grid-template-columns: 1fr 5rem 4rem;
   }
 
   .linhaDaConta legend {

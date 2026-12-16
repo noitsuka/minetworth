@@ -9,6 +9,7 @@ import { criarRecorrencia, editarRecorrencia, listarRecorrencias, ocorrenciasNoH
 import { limitarEscritas } from '@/servidor/limite-de-taxa';
 import { noEscopoDoUsuario, obterContexto } from '@/servidor/sessao';
 import { lerFormulario, zDia, zId, zMarcado, zTexto, zTextoOpcional, zValor, zValorComSinal } from '@/servidor/validacao';
+import { lerSituacaoDoCartao, linhasDaSituacao } from '../(app)/cartoes/esquemas';
 import { type EstadoDoFormulario, falha } from '../(app)/resultado';
 import { salvarGrade } from './grade';
 import { inicioDaRenda, mudaOInicio, nomeDaConta, serieRepetida } from './regras';
@@ -98,27 +99,10 @@ export async function salvarContasFixas(_: EstadoDoFormulario, dados: FormData):
 export async function salvarCartao(_: EstadoDoFormulario, dados: FormData): Promise<EstadoDoFormulario> {
   const campos = lerFormulario(dados);
   try {
-    await limitar();
-    const entrada = z
-      .object({
-        nome: zTexto(40),
-        limite: zValor,
-        diaFechamento: zDia,
-        diaVencimento: zDia,
-        // Campo opcional: vazio ou zero quer dizer fatura sem compras.
-        faturaAtual: zValorComSinal.refine((v) => v >= 0, 'O valor da fatura não pode ser negativo.'),
-      })
-      .parse(campos);
-    await noEscopoDoUsuario((escopo) =>
-      criarCartao(escopo, {
-        nome: entrada.nome,
-        cor: 'violeta',
-        limite: entrada.limite,
-        diaFechamento: entrada.diaFechamento,
-        diaVencimento: entrada.diaVencimento,
-        saldoDaFaturaAtual: entrada.faturaAtual,
-      }),
-    );
+    const entrada = z.object({ nome: zTexto(40), limite: zValor, diaFechamento: zDia, diaVencimento: zDia }).parse(campos);
+    const situacao = lerSituacaoDoCartao(campos);
+    await limitar(linhasDaSituacao(situacao));
+    await noEscopoDoUsuario((escopo) => criarCartao(escopo, { ...entrada, cor: 'violeta', ...situacao }));
   } catch (erro) {
     return falha(erro, campos);
   }

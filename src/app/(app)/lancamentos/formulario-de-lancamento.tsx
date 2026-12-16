@@ -96,7 +96,9 @@ export function FormularioDeLancamento({
   const conta = contasDoTipo.find((c) => c.id === contaId) ?? contasDoTipo.find((c) => !c.ciclo) ?? contasDoTipo[0];
   const cartoes = contasDoTipo.filter((c) => c.ciclo);
   const ehCartao = Boolean(conta?.ciclo);
-  const ehAjuste = edicao?.tipo === 'ajuste';
+  // A compra parcelada antiga, informada ao cadastrar o cartão, é ajuste, mas se edita como compra: valor da parcela, sem sinal.
+  const ehParceladaAntiga = edicao?.tipo === 'ajuste' && edicao.totalDeParcelas !== null;
+  const ehAjuste = edicao?.tipo === 'ajuste' && !ehParceladaAntiga;
   const ehTransferencia = tipo === 'transferencia';
   // No pagamento de fatura, a data decide se já foi feito, e o cartão fica: só a origem muda.
   const pagamentoEmEdicao = edicao?.transferencia?.fatura ? edicao.transferencia : null;
@@ -132,7 +134,7 @@ export function FormularioDeLancamento({
         </Aviso>
       )}
       {edicao && <input type="hidden" name="id" value={edicao.id} />}
-      {edicao && (ehTransferencia || ehAjuste || edicao.ehEstorno) && <input type="hidden" name="contaId" value={edicao.contaId} />}
+      {edicao && (ehTransferencia || ehAjuste || ehParceladaAntiga || edicao.ehEstorno) && <input type="hidden" name="contaId" value={edicao.contaId} />}
       {ehAjuste && <input type="hidden" name="ajuste" value="on" />}
       {voltar && <input type="hidden" name="voltar" value={voltar} />}
       <input type="hidden" name="tipo" value={tipo} />
@@ -153,10 +155,11 @@ export function FormularioDeLancamento({
       )}
 
       <CampoValor
-        rotulo={ehAjuste ? 'Valor do ajuste' : parcelas > 1 ? 'Valor total' : 'Valor'}
+        rotulo={ehAjuste ? 'Valor do ajuste' : ehParceladaAntiga ? 'Valor da parcela' : parcelas > 1 ? 'Valor total' : 'Valor'}
         name="valor"
         valorInicial={edicao ? (ehAjuste ? edicao.valor : Math.abs(edicao.valor)) : (sugestao?.valor ?? null)}
         permitirNegativo={ehAjuste}
+        ajuda={ehAjuste && edicao?.fatura ? 'Com o sinal de menos, é valor a pagar na fatura; sem ele, é crédito.' : undefined}
         erro={erro('valor')}
         autoFocus={!edicao}
       />
@@ -185,7 +188,7 @@ export function FormularioDeLancamento({
         </div>
 
         {/* O estorno fica na conta da compra. */}
-        {ehAjuste || edicao?.ehEstorno ? null : ehTransferencia ? (
+        {ehAjuste || ehParceladaAntiga || edicao?.ehEstorno ? null : ehTransferencia ? (
           <CampoSelecao
             key={chave('origemId')}
             rotulo="De"
@@ -241,7 +244,7 @@ export function FormularioDeLancamento({
           />
         </>
       ) : (
-        !ehAjuste && (
+        !ehAjuste && !ehParceladaAntiga && (
           <>
             <CampoSelecao
               key={`${chave('categoriaId')}:${tipo}`}

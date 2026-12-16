@@ -1,145 +1,173 @@
-# MiNetworth
+<p align="center">
+  <img src="src/app/icon.svg" width="56" alt="">
+</p>
 
-Controle financeiro pessoal para quem paga contas todo mês, usa cartão de crédito e parcela compras. A tela inicial mostra quanto dá para gastar até o fim do mês sem o saldo ficar negativo em nenhum dia.
+<h1 align="center">MiNetworth</h1>
 
-![Painel da MiNetworth com dados de exemplo](public/capturas/painel-desktop-claro.webp)
+<p align="center">
+  Controle financeiro pessoal que mostra quanto dá para gastar até o fim do mês sem o saldo ficar negativo em nenhum dia.
+</p>
 
-![Simulador "E se…?" com uma compra parcelada de exemplo](public/capturas/projecao-desktop-claro.webp)
+<p align="center">
+  <a href="https://minetworth.vercel.app">Abrir o site</a> ·
+  <a href="docs/ARQUITETURA.md">Arquitetura</a> ·
+  <a href="docs/DOMINIO-FINANCEIRO.md">Regras financeiras</a>
+</p>
 
-*Capturas do app com dados fictícios: o painel do mês e o simulador "E se…?".*
+<p align="center">
+  <a href="https://github.com/noitsuka/minetworth/actions/workflows/ci.yml"><img src="https://github.com/noitsuka/minetworth/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+</p>
 
-## Como o livre para gastar é calculado
+![Painel do mês com dados de exemplo](public/capturas/painel-desktop-claro.webp)
 
-O número principal da MiNetworth é o "livre para gastar": o menor saldo projetado dia a dia até o fim do mês, menos o que está guardado em metas. Como um gasto de hoje reduz o saldo de todos os dias seguintes, o limite é o dia mais apertado. A projeção junta saldo, contas a pagar, faturas e receitas previstas, e o painel mostra a conta que leva ao valor. O simulador "E se…?" testa hipóteses sem alterar os dados. As regras estão em [docs/DOMINIO-FINANCEIRO.md](docs/DOMINIO-FINANCEIRO.md).
+## Visão geral
 
-## O que faz
+Saldo em conta não diz quanto dá para gastar. A fatura do cartão vence daqui a dez dias, o aluguel no dia 5, o salário só cai no dia 20, e uma compra parcelada de meses atrás ainda tem quatro parcelas pela frente. Um gasto de hoje reduz o saldo de todos os dias seguintes, então o limite real é o dia mais apertado do mês.
 
-- Painel do mês: o livre para gastar e a conta que leva a ele, vencimentos até o fim do mês que podem ser marcados como pagos ou recebidos ali mesmo, saldo dia a dia, quanto sobrou nos meses anteriores, gastos por categoria e, de cada cartão, a situação da fatura e o limite usado.
-- Lançamentos: despesas, receitas e transferências; parcelado em conta ou no cartão; repetição; edição de "esta e as próximas" parcelas; estorno; busca e filtros.
-- Cartões de crédito: fatura certa pelo melhor dia de compra, parcelas em faturas seguidas, pagamento total ou parcial, saldo levado para a próxima fatura, cancelamento de parcelas futuras, devolução de crédito, limite usado e disponível.
-- Contas fixas e assinaturas: custo mensal e anual equivalente, próximo vencimento, último pagamento, pausar, retomar, encerrar e excluir.
-- Planejamento: orçamentos por categoria com ritmo de gasto, metas com quanto guardar por mês, dívidas com saldo devedor explicado.
-- Projeção e simulador "E se…?": saldo dia a dia por até 12 meses, contando o atual, e hipóteses (gasto ou receita extra, compra parcelada, cancelar uma conta fixa, atrasar um recebimento previsto, como o salário) calculadas sem gravar nada.
-- Relatórios e calendário: receitas × despesas pela data da compra ou pelo que saiu da conta, categorias, patrimônio, fixos × variáveis, comprometimento da renda, faturas por mês de vencimento; calendário com o que entra e sai em cada dia do mês.
-- Seus dados: importação de extratos OFX e CSV com prévia, detecção de duplicatas e opção de desfazer, exportação em JSON e CSV, exclusão da conta pelo app.
-- Conta: só nome de usuário e senha, sem e-mail; recuperação da senha por 10 códigos de uso único; verificação em duas etapas opcional, com app autenticador; sessões abertas; modo que oculta os valores da tela; tema claro e escuro.
+A MiNetworth faz essa conta. Ela projeta o saldo dia a dia com contas, faturas, parcelas e receitas previstas, e o número principal do painel é o "livre para gastar": o menor saldo até o fim do mês, menos o que está guardado em metas. O painel mostra a conta que leva ao valor, e o simulador "E se…?" testa uma compra ou um atraso de salário sem gravar nada.
 
-## Como funciona por dentro
+Dá para começar em qualquer dia do mês. O cadastro pergunta o que já aconteceu (salário recebido, contas pagas, fatura paga ou paga em parte, parcelas que ainda faltam) e não pede o histórico.
 
-- Next.js 16 (App Router): páginas renderizadas no servidor e formulários com Server Actions, que funcionam mesmo antes de o JavaScript carregar.
-- PostgreSQL 18 com Drizzle ORM. Em produção, Neon; no desenvolvimento e nos testes, PGlite (o próprio Postgres em WebAssembly), sem Docker.
-- Livro de lançamentos: não existe coluna de saldo. O saldo é a soma dos lançamentos efetivados, em centavos inteiros. Transferências são duas linhas que somam zero, garantidas por um gatilho no banco.
-- Isolamento entre usuários em três camadas: filtro por usuário em toda consulta, chaves estrangeiras compostas e Row-Level Security.
-- Better Auth para autenticação, com um plugin próprio para o cadastro por nome de usuário e a recuperação por códigos, que o Better Auth não tem.
-- Regras financeiras puras em `src/dominio`, sem banco nem React, com testes de propriedade (fast-check). O simulador usa no navegador as mesmas funções que o servidor.
-- Interface em CSS Modules com tokens; gráficos em SVG desenhados no servidor, sem biblioteca de gráficos no navegador.
+Para testar, abra o [site](https://minetworth.vercel.app) e crie uma conta com um nome de usuário e uma senha. Não há e-mail nem dados pessoais no cadastro; use valores fictícios.
 
-Detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md) e [docs/DOMINIO-FINANCEIRO.md](docs/DOMINIO-FINANCEIRO.md).
+## Telas
+
+| Simulador "E se…?" | Calendário do mês |
+| --- | --- |
+| ![Simulador com uma compra parcelada de exemplo](public/capturas/projecao-desktop-claro.webp) | ![Calendário com entradas e saídas de cada dia](public/capturas/calendario-desktop-claro.webp) |
+
+| Painel no celular | Painel no tema escuro |
+| --- | --- |
+| ![Painel no celular](public/capturas/painel-celular-claro-2x.webp) | ![Painel no tema escuro](public/capturas/painel-desktop-escuro.webp) |
+
+## Funcionalidades
+
+### Para quem usa
+
+- Painel do mês com o livre para gastar e a conta que leva a ele, os vencimentos até o fim do mês (marcados como pagos ou recebidos ali mesmo), o saldo dia a dia, quanto sobrou nos meses anteriores, gastos por categoria e a situação de cada cartão
+- Lançamentos de despesa, receita e transferência, parcelados em conta ou no cartão, com repetição, edição de "esta e as próximas", estorno, busca e filtros
+- Cartões com a fatura certa pelo melhor dia de compra, parcelas em faturas seguidas, pagamento total ou parcial, saldo levado para a fatura seguinte, cancelamento de parcelas futuras, devolução de crédito e limite usado e disponível
+- Cadastro do cartão pela situação de hoje: a última fatura já paga, paga em parte ou em aberto, os gastos desde o fechamento e as compras parceladas que ainda estão sendo pagas
+- Contas fixas e assinaturas com custo mensal e anual, próximo vencimento, pausa e encerramento
+- Orçamentos por categoria com ritmo de gasto, metas com quanto guardar por mês e dívidas com o saldo devedor explicado
+- Projeção do saldo por até 12 meses e simulador de gasto extra, compra parcelada, conta fixa cancelada ou recebimento atrasado
+- Relatórios de receitas e despesas pela data da compra ou pelo que saiu da conta, patrimônio, fixos e variáveis, comprometimento da renda e calendário do mês
+- Importação de extratos OFX e CSV com prévia e detecção de duplicatas, exportação em JSON e CSV e exclusão da conta pelo app
+- Modo que esconde os valores da tela, tema claro e escuro, interface pensada para o celular
+
+### Por baixo
+
+- Não existe coluna de saldo: o saldo é a soma dos lançamentos efetivados, em centavos inteiros, e uma transferência são duas linhas que somam zero, garantidas por um gatilho no banco
+- O que aconteceu antes de usar o app entra como ajuste, sem virar gasto do mês nem pagamento repetido
+- Cada usuário só enxerga os próprios dados, com filtro em toda consulta, chaves estrangeiras que incluem o usuário e Row-Level Security no PostgreSQL
+- Regras financeiras puras em `src/dominio`, sem banco nem React, usadas igualmente pelo servidor e pelo simulador no navegador
+- Formulários com Server Actions, que funcionam antes de o JavaScript carregar
+- Gráficos em SVG desenhados no servidor, sem biblioteca de gráficos no navegador
+
+## Stack
+
+| Camada | Tecnologias |
+| --- | --- |
+| Aplicação | Next.js 16 (App Router, Server Actions), React 19, TypeScript, CSS Modules |
+| Banco | PostgreSQL 18 no Neon, PGlite (Postgres em WebAssembly) no desenvolvimento e nos testes, Drizzle ORM |
+| Autenticação | Better Auth com um plugin próprio para conta por nome de usuário e códigos de recuperação, 2FA por app autenticador, Cloudflare Turnstile |
+| Qualidade | Vitest, fast-check, Playwright, axe-core, ESLint, GitHub Actions, CodeQL, Gitleaks |
+| Infra | Vercel, Neon, Cloudflare Turnstile, nos planos gratuitos |
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+    pessoa([Pessoa]) --> app[Next.js na Vercel]
+    app -->|Server Actions| auth[Better Auth]
+    app -->|papel sem permissão de DDL, com RLS| banco[(PostgreSQL no Neon)]
+    app -->|confere o token do formulário| turnstile[Cloudflare Turnstile]
+```
+
+Toda leitura ou gravação financeira roda numa transação que assume um papel sujeito a Row-Level Security, com o id do usuário tirado da sessão. As telas são renderizadas no servidor; o navegador recebe HTML e só o JavaScript das partes interativas.
+
+```
+src/dominio       datas, centavos, faturas, parcelas, recorrências, projeção e simulador (funções puras)
+src/servidor      banco, autenticação, limites de tentativa e casos de uso
+src/app           páginas e Server Actions
+src/componentes   componentes de interface e gráficos
+drizzle           migrações SQL
+testes/e2e        testes de ponta a ponta
+docs              arquitetura, domínio, segurança, implantação e testes
+```
+
+## Decisões técnicas
+
+1. [O saldo é a soma do livro](docs/ARQUITETURA.md). Sem coluna de saldo para desatualizar; ajustes e saldo inicial também são lançamentos.
+2. [Livre para gastar pelo dia mais apertado](docs/DOMINIO-FINANCEIRO.md). O saldo de hoje não basta quando uma conta grande vence antes do salário.
+3. [Fatura pelo melhor dia de compra](docs/DOMINIO-FINANCEIRO.md). É o dia que o app do banco mostra, e o dia 31 vira o último dia de meses mais curtos.
+4. [Conta sem e-mail](docs/SEGURANCA.md). Nome de usuário e senha, com 10 códigos de recuperação de uso único guardados como HMAC; nenhum provedor de e-mail.
+5. [Isolamento em três camadas](docs/ARQUITETURA.md). Filtro por usuário, chaves estrangeiras compostas e Row-Level Security.
+6. [Orçamento de verificações de senha](docs/SEGURANCA.md). O hash de senha é a parte cara; um teto diário protege a cota de CPU gratuita, e parte dele fica reservada a quem passa pelo Turnstile.
+7. [Postgres de verdade nos testes](docs/TESTES.md). PGlite em memória com as mesmas migrações de produção, sem Docker.
 
 ## Segurança
 
-- Cada usuário só vê os próprios dados: o id vem da sessão, toda consulta filtra por ele, as chaves estrangeiras incluem o usuário e o banco aplica Row-Level Security num papel sem permissão de alterar tabelas. Testes de integração e de ponta a ponta tentam ler e alterar dados de outra conta.
-- Senhas com scrypt (N = 2^17, 128 MiB), mínimo de 10 caracteres e consulta ao Have I Been Pwned por k-anonimato no cadastro, na troca e na recuperação.
-- Os códigos de recuperação aparecem uma vez; o banco guarda só o HMAC de cada um. Com a verificação em duas etapas ligada, recuperar a senha pede também o código do app.
-- Limites de tentativas guardados no Postgres, com as chaves em HMAC, e um orçamento diário de verificações de senha, que também protege a cota gratuita de CPU da Vercel.
-- Verificação contra robôs (Cloudflare Turnstile) ao entrar, criar conta e recuperar a conta, quase sempre invisível. Um terço do orçamento de verificações de senha e metade das contas novas do dia ficam reservados a quem passa por ela, para que robôs com muitos IPs não fechem a entrada e o cadastro de todo mundo até a meia-noite.
-- Content-Security-Policy com nonce por requisição, cookies de sessão `HttpOnly`, `Secure` e `SameSite=Lax`, cabeçalhos contra clickjacking e sniffing de tipo.
-- No CI: Gitleaks no histórico inteiro, CodeQL, `npm audit` e Dependabot, com as actions fixadas por SHA. Scripts de instalação de pacotes desligados no `.npmrc`.
-
-As revisões de segurança foram feitas durante o desenvolvimento; não houve auditoria externa. Modelo de ameaças, o que não está coberto e como relatar uma vulnerabilidade em [docs/SEGURANCA.md](docs/SEGURANCA.md).
-
-## Rodando na sua máquina
-
-Requisitos: Node.js 26 e npm 11. Não precisa de Docker nem de Postgres instalado.
-
-1. Instale as dependências:
-
-   ```bash
-   npm ci
-   ```
-
-2. Crie o `.env.local` a partir do exemplo (no PowerShell, `Copy-Item .env.exemplo .env.local`) e preencha `BETTER_AUTH_SECRET` com o valor gerado pelo comando que está no arquivo:
-
-   ```bash
-   cp .env.exemplo .env.local
-   ```
-
-3. Num terminal, suba o banco local. Ele aplica as migrações ao iniciar e guarda os dados em `.dados/pglite`; deixe-o rodando:
-
-   ```bash
-   npm run banco
-   ```
-
-4. Em outro terminal, crie as contas de exemplo e suba o app em http://localhost:3000:
-
-   ```bash
-   npm run exemplo   # conta "exemplo" com três meses de dados fictícios e conta "vazia", sem dados
-   npm run dev
-   ```
-
-As senhas das duas contas estão no começo de `scripts/dados-de-exemplo.ts`. O script se recusa a rodar contra um banco que não seja local. Se o `npm run dev` usar outra porta, ajuste `BETTER_AUTH_URL` no `.env.local`.
-
-### Variáveis de ambiente
-
-| Variável | Para que serve |
+| Cenário | Resposta |
 | --- | --- |
-| `DATABASE_URL` | Conexão da aplicação (em produção, um papel sem permissão de alterar tabelas). |
-| `BETTER_AUTH_SECRET` | Assina sessões e tokens e deriva a chave dos códigos de recuperação. 32 bytes aleatórios. Trocar o valor invalida os códigos já entregues e torna ilegível o segredo do 2FA de quem o ativou, que fica sem entrar. |
-| `BETTER_AUTH_SECRETS` | Opcional, só durante a troca do segredo ([docs/SEGURANCA.md](docs/SEGURANCA.md)). |
-| `BETTER_AUTH_URL` | Endereço público da aplicação. |
-| `RESPONSAVEL_PELOS_DADOS`, `EMAIL_DE_PRIVACIDADE` | Responsável pelos dados e contato mostrados na política de privacidade. |
-| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Chaves do widget do Cloudflare Turnstile, a verificação contra robôs. O `.env.exemplo` traz as chaves de teste da Cloudflare, que aprovam qualquer um; com endereço público, o app exige as de um widget próprio. |
-| `REPOSITORIO_PUBLICO` | Com `sim`, o rodapé da landing e das páginas públicas mostra o ícone do GitHub com o link para o código. Fica vazia enquanto o repositório for privado. |
-| `DATABASE_URL_MIGRACAO` | Só no `.env.migracao`, para migrar o banco de produção com o papel dono do esquema. Nunca na Vercel. |
+| Usuário tenta abrir, editar ou apagar um registro de outra conta pelo id | não encontrado; a consulta filtra pelo usuário e a Row-Level Security barra o resto |
+| Senhas erradas seguidas no mesmo nome de usuário | 5 livres, depois uma espera que dobra até 1 hora; o dono continua entrando no navegador que já usou |
+| Nome de usuário inexistente | a mesma mensagem e o mesmo tempo de resposta de uma senha errada |
+| Robôs com muitos IPs tentando esgotar a cota de verificações de senha | um terço do orçamento diário e metade das contas novas ficam para quem passa pelo Turnstile |
+| Código de recuperação usado de novo | recusado; o gasto do código é atômico, e com 2FA ligado a recuperação pede também o código do app |
+| Senha trocada pela recuperação | todas as sessões da conta são encerradas |
+| Formulário enviado de outro site | recusado pela conferência de origem das Server Actions |
+| Script na descrição de um lançamento ou no nome de uma categoria | exibido como texto; a Content-Security-Policy usa nonce por requisição |
+| Exportação ou importação gigante para esgotar a cota do banco | tetos diários de leitura em bytes e de gravação em linhas |
 
-Nenhum valor real fica no repositório.
-
-## Scripts
-
-| Comando | O que faz |
-| --- | --- |
-| `npm run dev` | Servidor de desenvolvimento. |
-| `npm run banco` | Postgres local (PGlite) na porta 5433, com as migrações aplicadas. |
-| `npm run exemplo` | Contas de exemplo com dados fictícios. |
-| `npm test` | Testes de unidade e de integração (Postgres real em memória). |
-| `npm run test:e2e` | Testes de ponta a ponta com Playwright no build de produção. |
-| `npm run lint` / `npm run typecheck` | ESLint e TypeScript. |
-| `npm run db:gerar` / `npm run db:migrar` | Gerar migrações a partir do esquema e aplicá-las no banco do `.env.local` (Drizzle Kit). |
-| `npm run db:migrar:producao` | Aplicar as migrações no banco do `.env.migracao` (ver [docs/IMPLANTACAO.md](docs/IMPLANTACAO.md)). |
-| `npm run capturas` | Refaz as capturas da landing a partir da conta de exemplo. |
+Senhas com scrypt e consulta ao Have I Been Pwned por k-anonimato. Cookies de sessão `HttpOnly`, `Secure` e `SameSite=Lax`. O modelo de ameaças e o que não está coberto ficam em [docs/SEGURANCA.md](docs/SEGURANCA.md).
 
 ## Testes
 
-Regras financeiras com casos de borda e testes de propriedade; casos de uso contra Postgres real (PGlite), incluindo RLS, chaves compostas e o gatilho de transferência; fluxos completos no navegador, inclusive isolamento entre duas contas; verificação automática de acessibilidade com axe-core, nos temas claro e escuro.
+```bash
+npm test                              # unidade e integração, com PostgreSQL em memória
+npx playwright install chromium       # só na primeira vez
+npm run test:e2e                      # build de produção e fluxos no navegador
+```
+
+863 testes de unidade e integração: regras financeiras com casos de borda e testes de propriedade (fast-check), casos de uso contra PostgreSQL em memória com as migrações de produção, Row-Level Security e autenticação. Mais 75 execuções de ponta a ponta no build de produção, no desktop e no celular, nos temas claro e escuro, com verificação de acessibilidade pelo axe. A CI roda tudo a cada push, além de CodeQL, Gitleaks no histórico inteiro e `npm audit`.
+
+## Executando localmente
+
+Requisitos: Node.js 26. Não precisa de Docker nem de PostgreSQL instalado.
 
 ```bash
-npm test                              # não precisa do banco local
-npx playwright install chromium       # só na primeira vez
-npm run test:e2e                      # faz o build e usa as portas 5499 e 3200
+npm ci
+cp .env.exemplo .env.local   # preencha BETTER_AUTH_SECRET com o comando que está no arquivo
+npm run banco                # PostgreSQL local na porta 5433; deixe rodando
+npm run exemplo              # em outro terminal: contas "exemplo" e "vazia" com dados fictícios
+npm run dev
 ```
 
-O E2E sobe um banco em memória e o build de produção sozinho, sem tocar no banco local, e precisa de internet para carregar o widget da verificação contra robôs. Estratégia e resultados em [docs/TESTES.md](docs/TESTES.md).
+Site em `http://localhost:3000`. As senhas das contas de exemplo estão no começo de `scripts/dados-de-exemplo.ts`.
 
-## Publicação
+## Deploy
 
-O app foi preparado para rodar nos planos gratuitos da Vercel (Hobby), do Neon (Free) e do Turnstile da Cloudflare (Free), sem domínio próprio e sem serviço de e-mail. Sem cartão cadastrado nesses serviços, o custo é R$ 0; quando uma cota gratuita acaba, parte do serviço para até o mês seguinte. Passo a passo, cotas e o que acontece quando cada uma acaba em [docs/IMPLANTACAO.md](docs/IMPLANTACAO.md).
+A aplicação roda na Vercel com as funções em São Paulo (`gru1`). O banco é um PostgreSQL no Neon na mesma região. Migrações rodam da máquina de quem publica, com o papel dono do esquema; a aplicação usa outro papel, sem permissão de alterar tabelas.
 
-## Estrutura
+| Variável | Descrição |
+| --- | --- |
+| `DATABASE_URL` | conexão pelo pooler, com o papel da aplicação |
+| `BETTER_AUTH_SECRET` | 32 bytes aleatórios; assina sessões e deriva a chave dos códigos de recuperação |
+| `BETTER_AUTH_URL` | endereço público, com `https://` |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | chaves do widget do Turnstile; com endereço público o app não sobe sem elas |
+| `RESPONSAVEL_PELOS_DADOS`, `EMAIL_DE_PRIVACIDADE` | quem responde pelos dados e o contato mostrado na política de privacidade |
+| `REPOSITORIO_PUBLICO` | `sim` mostra o ícone do GitHub no rodapé |
 
-```
-src/dominio        regras financeiras puras
-src/servidor       banco, autenticação e casos de uso (só no servidor)
-src/app            páginas e Server Actions
-src/componentes    componentes de interface
-src/estilos        tokens e estilos globais
-drizzle            migrações SQL
-testes/e2e         testes de ponta a ponta
-scripts            banco local, dados de exemplo e capturas
-docs               arquitetura, domínio, produto, segurança, implantação, testes
-```
+Migrações: `npm run db:migrar:producao`, que lê a conexão do dono no `.env.migracao`. O passo a passo, as cotas gratuitas e o que acontece quando cada uma acaba estão em [docs/IMPLANTACAO.md](docs/IMPLANTACAO.md).
+
+## Limitações e próximos passos
+
+- Sem conexão automática com bancos: os dados entram à mão ou por arquivo OFX ou CSV.
+- Sem e-mail: quem perde a senha e os códigos de recuperação perde a conta.
+- Só reais (BRL) e fusos horários do Brasil.
+- Os planos gratuitos têm cotas mensais; se uma acabar, o site pode ficar fora do ar até o mês seguinte.
 
 ## Licença
 
-[MIT](LICENSE), © 2026 Gabriel Barreto.
-
-As licenças das dependências não impedem a MIT: quase todas são permissivas (MIT, Apache-2.0, ISC, BSD). As exceções ficam fora do repositório: os binários LGPL do sharp são dependências opcionais do Next que o npm instala, e as ferramentas MPL (lightningcss, no build de CSS, e axe-core, nos testes) não são copiadas para cá.
+[MIT](LICENSE)

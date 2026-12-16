@@ -55,7 +55,7 @@ function detalhesDaLinha(l: LancamentoDetalhado): string[] {
   if (l.fatura) partes.push(`fatura de ${formatarMes(mesDaData(l.fatura), 'nomeDoMes')}`);
   if (l.recorrenciaId) partes.push('conta fixa');
   if (l.estornoDeId) partes.push('estorno');
-  if (l.tipo === 'ajuste') partes.push('ajuste de saldo');
+  if (l.tipo === 'ajuste') partes.push(l.fatura ? 'ajuste da fatura' : 'ajuste de saldo');
   return partes;
 }
 

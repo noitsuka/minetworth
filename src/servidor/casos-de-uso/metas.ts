@@ -116,9 +116,10 @@ export async function listarMetas({ tx, usuarioId, hoje }: Escopo): Promise<Meta
     .select({
       meta,
       acumulado: sql<number>`coalesce(sum(${movimentoDeMeta.valor}), 0)`.mapWith(Number),
-      ultimosTresMeses: sql<number>`coalesce(sum(${movimentoDeMeta.valor}) filter (where ${movimentoDeMeta.data} > ${inicioDaMedia}), 0)`.mapWith(
-        Number,
-      ),
+      // O já guardado ao criar a meta não é ritmo de aporte. Ele é gravado na mesma transação da meta, e o now()
+      // do Postgres é o mesmo durante a transação: o movimento nasce com o criadoEm igual ao criadaEm da meta.
+      ultimosTresMeses: sql<number>`coalesce(sum(${movimentoDeMeta.valor}) filter (where ${movimentoDeMeta.data} > ${inicioDaMedia}
+        and ${movimentoDeMeta.criadoEm} <> ${meta.criadaEm}), 0)`.mapWith(Number),
     })
     .from(meta)
     .leftJoin(movimentoDeMeta, eq(movimentoDeMeta.metaId, meta.id))

@@ -8,7 +8,7 @@ import { Aviso } from '@/componentes/basicos';
 import { Botao, classesDeBotao } from '@/componentes/botao';
 import { CaixaDeMarcacao, CampoSelecao, CampoTexto, CampoValor } from '@/componentes/campos';
 import { useFocoNoErro } from '@/componentes/foco-no-erro';
-import { textosDoValorInicial } from '../(app)/cartoes/formulario-de-cartao';
+import { SituacaoDoCartao } from '../(app)/cartoes/situacao-do-cartao';
 import type { EstadoDoFormulario } from '../(app)/resultado';
 import { salvarCartao, salvarContaPrincipal, salvarContasFixas, salvarRenda } from './acoes';
 import estilos from './boas-vindas.module.css';
@@ -191,7 +191,7 @@ export function GradeDeContasFixas({
             <Link href="/lancamentos/novo">Novo lançamento</Link>.
           </>
         ) : (
-          'Se o dia deste mês já passou, a conta entra a partir do mês que vem, porque a deste mês já está no saldo de hoje.'
+          'Se o dia deste mês já passou, a conta entra a partir do mês que vem, porque a deste mês já está no saldo de hoje. Se você pagou antes do dia, marque Já paga.'
         )}
       </p>
       {/* Antes das linhas: no fim, quem preenche tudo e não repara grava as contas na conta errada. */}
@@ -217,6 +217,13 @@ export function GradeDeContasFixas({
               defaultValue={valor(`${c.chave}-dia`)}
               erro={erro(`${c.chave}-dia`)}
             />
+            {/* Só nas boas-vindas: o saldo acabou de ser digitado e já inclui o que foi pago antes do vencimento. */}
+            {!noApp && (
+              <label className={estilos.paga}>
+                <span>Já paga</span>
+                <input type="checkbox" name={`${c.chave}-paga`} defaultChecked={valor(`${c.chave}-paga`) === 'on'} />
+              </label>
+            )}
           </fieldset>
         ))}
       </div>
@@ -235,8 +242,8 @@ export function PassoDoCartao({ hoje, temCartao }: { hoje: string; temCartao: bo
   const [diaFechamento, setDiaFechamento] = useState('');
   const [diaVencimento, setDiaVencimento] = useState('');
   const [usaCartao, setUsaCartao] = useState(temCartao);
+  const [limite, setLimite] = useState<number | null>(null);
   const nome = useRef<HTMLInputElement>(null);
-  const valorInicial = textosDoValorInicial(diaFechamento, diaVencimento, hoje);
   if (!usaCartao) {
     return (
       <div className={estilos.formulario}>
@@ -268,7 +275,7 @@ export function PassoDoCartao({ hoje, temCartao }: { hoje: string; temCartao: bo
     <form ref={ref} action={enviar} className={estilos.formulario} noValidate>
       <Erro estado={estado} />
       <CampoTexto ref={nome} rotulo="Nome do cartão" name="nome" defaultValue={valor('nome')} placeholder="Ex.: Cartão do banco" maxLength={40} erro={erro('nome')} />
-      <CampoValor rotulo="Limite total" name="limite" erro={erro('limite')} />
+      <CampoValor rotulo="Limite total" name="limite" erro={erro('limite')} aoMudar={setLimite} />
       <div className={estilos.dupla}>
         <CampoTexto
           rotulo="Melhor dia de compra"
@@ -294,7 +301,7 @@ export function PassoDoCartao({ hoje, temCartao }: { hoje: string; temCartao: bo
           erro={erro('diaVencimento')}
         />
       </div>
-      <CampoValor rotulo={valorInicial.rotulo} name="faturaAtual" opcional erro={erro('faturaAtual')} ajuda={valorInicial.ajuda} />
+      <SituacaoDoCartao diaFechamento={diaFechamento} diaVencimento={diaVencimento} limite={limite} hoje={hoje} anterior={valor} erro={erro} />
       <Rodape voltar={3} pular="/boas-vindas?passo=5" pendente={pendente} rotulo="Adicionar cartão" />
     </form>
   );

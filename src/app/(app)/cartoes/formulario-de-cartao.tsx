@@ -6,13 +6,12 @@ import { Botao } from '@/componentes/botao';
 import { CampoTexto, CampoValor } from '@/componentes/campos';
 import { Dialogo } from '@/componentes/dialogo';
 import { useFocoNoErro } from '@/componentes/foco-no-erro';
-import { cicloEhValido, datasDaFatura, faturaAtual, faturaDoSaldoInicial } from '@/dominio/cartao';
-import { formatarDataCurta, formatarMes, mesDaData } from '@/dominio/datas';
 import estilos from '../contas/contas.module.css';
 import { CampoDeCor } from '../contas/formulario-de-conta';
 import { BotoesDoFormulario, lerRetorno } from '../retorno-do-formulario';
 import type { EstadoDoFormulario } from '../resultado';
 import { salvarCartao } from './acoes';
+import { SituacaoDoCartao } from './situacao-do-cartao';
 
 interface CartaoEmEdicao {
   id: string;
@@ -24,26 +23,6 @@ interface CartaoEmEdicao {
 }
 
 const DIA = { type: 'number', min: 1, max: 31, inputMode: 'numeric' } as const;
-
-/** Rótulo e ajuda do valor inicial: entre o fechamento e o vencimento, ele vai para a fatura fechada. */
-export function textosDoValorInicial(diaFechamento: string, diaVencimento: string, hoje: string) {
-  const ciclo = { diaFechamento: Number(diaFechamento), diaVencimento: Number(diaVencimento) };
-  if (!cicloEhValido(ciclo)) {
-    return {
-      rotulo: 'Valor que falta pagar na fatura',
-      ajuda: 'Compras de antes do cadastro que ainda vão ser cobradas. Preencha os dias acima para ver de qual fatura é.',
-    };
-  }
-  const fatura = faturaDoSaldoInicial(ciclo, hoje);
-  const mes = formatarMes(mesDaData(fatura), 'nomeDoMes');
-  return {
-    rotulo: `Valor que falta pagar na fatura de ${mes}`,
-    ajuda:
-      fatura === faturaAtual(ciclo, hoje)
-        ? `Compras de antes do cadastro que estão na fatura de ${mes}, ainda aberta. Entram no saldo da fatura sem contar como gasto deste mês.`
-        : `A fatura de ${mes} já fechou e vence em ${formatarDataCurta(datasDaFatura(ciclo, fatura).vencimento, hoje)}. Lance como compras as que você fez depois do fechamento.`,
-  };
-}
 
 export function FormularioDeCartao({
   cartao,
@@ -62,7 +41,7 @@ export function FormularioDeCartao({
   const formulario = useFocoNoErro(estado, recusado);
   const [diaFechamento, setDiaFechamento] = useState(String(cartao?.diaFechamento ?? ''));
   const [diaVencimento, setDiaVencimento] = useState(String(cartao?.diaVencimento ?? ''));
-  const valorInicial = textosDoValorInicial(diaFechamento, diaVencimento, hoje);
+  const [limite, setLimite] = useState<number | null>(cartao?.limite ?? null);
   return (
     <form ref={formulario} action={acao} className={estilos.formulario}>
       {erroGeral}
@@ -75,7 +54,7 @@ export function FormularioDeCartao({
         defaultValue={anterior('nome') ?? cartao?.nome}
         erro={erro('nome')}
       />
-      <CampoValor rotulo="Limite total" name="limite" valorInicial={cartao?.limite} erro={erro('limite')} />
+      <CampoValor rotulo="Limite total" name="limite" valorInicial={cartao?.limite} erro={erro('limite')} aoMudar={setLimite} />
       <div className={estilos.dias}>
         <CampoTexto
           rotulo="Melhor dia de compra"
@@ -98,7 +77,7 @@ export function FormularioDeCartao({
         />
       </div>
       {!cartao && (
-        <CampoValor rotulo={valorInicial.rotulo} name="faturaAtual" opcional erro={erro('faturaAtual')} ajuda={valorInicial.ajuda} />
+        <SituacaoDoCartao diaFechamento={diaFechamento} diaVencimento={diaVencimento} limite={limite} hoje={hoje} anterior={anterior} erro={erro} />
       )}
       <CampoDeCor valor={anterior('cor') ?? cartao?.cor ?? corSugerida} recolhido />
       <BotoesDoFormulario aoCancelar={aoCancelar}>

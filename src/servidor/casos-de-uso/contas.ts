@@ -1,6 +1,6 @@
 import 'server-only';
 import { and, asc, eq, gte, inArray, isNull, ne, or, sql } from 'drizzle-orm';
-import { type CicloDoCartao, cicloEhValido, faturaDoSaldoInicial } from '@/dominio/cartao';
+import { type CicloDoCartao, cicloEhValido, faturaAtual, parcelasQueFaltam, ultimaFaturaFechada } from '@/dominio/cartao';
 import type { Cor } from '@/dominio/categorias';
 import type { TipoDeConta } from '@/dominio/contas';
 import { conta, lancamento, meta, recorrencia } from '../banco/esquema';
@@ -101,15 +101,62 @@ export async function criarConta(escopo: Escopo, dados: NovaConta): Promise<stri
   return criada.id;
 }
 
-export interface NovoCartao extends CicloDoCartao {
+export interface CompraParceladaAntiga {
+  descricao: string;
+  valorDaParcela: number;
+  /** A parcela que está na fatura atual, como o banco mostra ("5 de 10"). */
+  parcela: number;
+  totalDeParcelas: number;
+}
+
+/**
+ * Como o cartão está no dia do cadastro. Tudo entra como ajuste: são compras de antes do app, que
+ * ocupam o limite e chegam às faturas, mas não contam como gasto de nenhum mês nos relatórios.
+ */
+export interface SituacaoDoCartao {
+  /**
+   * O que falta pagar da última fatura fechada. Zero quando ela já foi paga antes do cadastro: esse
+   * pagamento já saiu do saldo informado da conta, e registrá-lo de novo tiraria o dinheiro duas vezes.
+   */
+  faltaPagarDaFechada?: number;
+  /** Compras feitas desde o fechamento, que já estão na fatura atual. */
+  gastosDaAtual?: number;
+  /** Compras parceladas antigas: entram só as parcelas que faltam, da fatura atual em diante. */
+  parceladas?: CompraParceladaAntiga[];
+}
+
+export interface NovoCartao extends CicloDoCartao, SituacaoDoCartao {
   nome: string;
   cor: Cor;
   limite: number;
-  /**
-   * O que a pessoa ainda deve na fatura ao cadastrar: a aberta ou, entre o fechamento e o
-   * vencimento, a fechada (ver faturaDoSaldoInicial). Entra como ajuste: são compras antigas, não gastos deste mês.
-   */
-  saldoDaFaturaAtual?: number;
+}
+
+/**
+ * As parcelas que faltam de uma compra parcelada antiga, como ajustes ligados por um parcelamento:
+ * "Cancelar parcelas futuras" e "Excluir todas as parcelas" valem para elas como para uma compra nova.
+ */
+export function linhasDaCompraParceladaAntiga(
+  { usuarioId, hoje }: Pick<Escopo, 'usuarioId' | 'hoje'>,
+  cartao: { id: string } & CicloDoCartao,
+  compra: CompraParceladaAntiga,
+): (typeof lancamento.$inferInsert)[] {
+  if (!(compra.parcela >= 1 && compra.parcela <= compra.totalDeParcelas)) {
+    throw new ErroDeNegocio('A parcela atual não pode passar do total de parcelas.');
+  }
+  const parcelamentoId = crypto.randomUUID();
+  return parcelasQueFaltam(cartao, hoje, compra).map((p) => ({
+    usuarioId,
+    contaId: cartao.id,
+    tipo: 'ajuste' as const,
+    descricao: compra.descricao,
+    valor: -compra.valorDaParcela,
+    data: p.data,
+    efetivado: true,
+    fatura: p.fatura,
+    parcelamentoId,
+    parcela: p.parcela,
+    totalDeParcelas: compra.totalDeParcelas,
+  }));
 }
 
 export function validarCiclo(ciclo: CicloDoCartao): void {
@@ -135,18 +182,18 @@ export async function criarCartao({ tx, usuarioId, hoje }: Escopo, dados: NovoCa
     })
     .returning({ id: conta.id });
   if (!criado) throw new Error('Cartão não criado.');
-  if (dados.saldoDaFaturaAtual && dados.saldoDaFaturaAtual > 0) {
-    await tx.insert(lancamento).values({
-      usuarioId,
-      contaId: criado.id,
-      tipo: 'ajuste',
-      descricao: 'Saldo da fatura ao cadastrar o cartão',
-      valor: -dados.saldoDaFaturaAtual,
-      data: hoje,
-      efetivado: true,
-      fatura: faturaDoSaldoInicial(dados, hoje),
-    });
+  const ajuste = { usuarioId, contaId: criado.id, tipo: 'ajuste' as const, data: hoje, efetivado: true };
+  const linhas: (typeof lancamento.$inferInsert)[] = [];
+  if (dados.faltaPagarDaFechada && dados.faltaPagarDaFechada > 0) {
+    linhas.push({ ...ajuste, descricao: 'Saldo da fatura ao cadastrar o cartão', valor: -dados.faltaPagarDaFechada, fatura: ultimaFaturaFechada(dados, hoje) });
   }
+  if (dados.gastosDaAtual && dados.gastosDaAtual > 0) {
+    linhas.push({ ...ajuste, descricao: 'Compras de antes do cadastro do cartão', valor: -dados.gastosDaAtual, fatura: faturaAtual(dados, hoje) });
+  }
+  for (const compra of dados.parceladas ?? []) {
+    linhas.push(...linhasDaCompraParceladaAntiga({ usuarioId, hoje }, { id: criado.id, ...dados }, compra));
+  }
+  if (linhas.length > 0) await tx.insert(lancamento).values(linhas);
   return criado.id;
 }
 

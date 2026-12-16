@@ -25,10 +25,13 @@ export function inicioDaRenda(hoje: string, dia: number, jaRecebi: boolean): str
   return dataNoMes(hoje, dia, jaRecebi);
 }
 
-/** Se o vencimento deste mês já passou, a conta já saiu do saldo informado: começa no mês seguinte. */
-export function inicioDaContaFixa(hoje: string, dia: number): string {
+/**
+ * Se o vencimento deste mês já passou, a conta já saiu do saldo informado: começa no mês seguinte.
+ * Paga antes do vencimento ("Já paga"), também: o pagamento já está no saldo.
+ */
+export function inicioDaContaFixa(hoje: string, dia: number, jaPaga = false): string {
   const desteMes = dataNoMes(hoje, dia);
-  return desteMes < hoje ? dataNoMes(hoje, dia, true) : desteMes;
+  return jaPaga || desteMes < hoje ? dataNoMes(hoje, dia, true) : desteMes;
 }
 
 interface SerieExistente extends RegraDeRecorrencia {

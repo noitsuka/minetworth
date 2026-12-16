@@ -12,6 +12,7 @@ import type { ContaSugerida } from './sugestoes';
  * Grade de contas fixas das boas-vindas e de "Adicionar várias": cada linha com valor vira uma
  * conta fixa mensal na conta escolhida, com a categoria da sugestão. Linha sem valor é conta que a
  * pessoa não tem, e o dia dela não importa. Linha igual a uma conta fixa que já existe não é criada de novo.
+ * "Já paga" (só nas boas-vindas) diz que a deste mês já saiu do saldo, mesmo antes do vencimento.
  */
 export async function salvarGrade(campos: Record<string, string>, itens: readonly ContaSugerida[]): Promise<{ preenchidas: number; criadas: number }> {
   const escolhidas = itens.filter((c) => campos[`${c.chave}-valor`]?.trim());
@@ -33,7 +34,7 @@ export async function salvarGrade(campos: Record<string, string>, itens: readonl
         descricao: item.descricao,
         valor: entrada[`${item.chave}-valor`] as number,
         contaId: entrada.contaId as string,
-        inicio: inicioDaContaFixa(escopo.hoje, dia),
+        inicio: inicioDaContaFixa(escopo.hoje, dia, campos[`${item.chave}-paga`] === 'on'),
         diaPreferido: dia,
       };
       if (serieRepetida(existentes, serie)) continue;

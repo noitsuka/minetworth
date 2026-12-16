@@ -46,6 +46,18 @@ describe('salvarGrade', () => {
     ]);
   });
 
+  it('"Já paga" leva a conta que ainda vai vencer para o mês seguinte; sem a caixa, ela fica neste mês', async () => {
+    const { contaId, series } = await novaPessoa();
+    await salvarGrade(
+      { contaId, 'energia-valor': '200,00', 'energia-dia': '22', 'energia-paga': 'on', 'agua-valor': '90,00', 'agua-dia': '22' },
+      CONTAS_SUGERIDAS,
+    );
+    expect((await series()).map((s) => [s.descricao, s.inicio]).sort()).toEqual([
+      ['Energia', '2027-01-22'],
+      ['Água', '2026-12-22'],
+    ]);
+  });
+
   it('valor sem dia é recusado no campo do dia daquela linha', async () => {
     const { contaId, series } = await novaPessoa();
     const envio = salvarGrade({ contaId, 'agua-valor': '90,00', 'agua-dia': '' }, CONTAS_SUGERIDAS);

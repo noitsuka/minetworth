@@ -36,6 +36,8 @@ export const esquemaDaMeta = (hoje: string) =>
     dataAlvo: opcional(zData.refine((d) => d >= hoje, 'Escolha uma data de hoje em diante ou deixe em branco.')),
     cor: zCor,
     contaId: opcional(zId),
+    /** Só ao criar: o que já estava separado para a meta. */
+    jaGuardado: opcional(zValor),
   });
 
 export const esquemaDoMovimento = (hoje: string) =>

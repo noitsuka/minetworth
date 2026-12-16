@@ -254,10 +254,10 @@ describe('cartão de crédito', () => {
     expect(conta?.saldo).toBe(500000 - 200000);
   });
 
-  it('cartão cadastrado entre o fechamento e o vencimento põe o valor informado na fatura fechada', async () => {
+  it('cartão cadastrado entre o fechamento e o vencimento põe o que falta pagar na fatura fechada', async () => {
     const { como } = await novoUsuario('cartao-fechado');
     const cartaoId = await como('2026-12-05', (e) =>
-      criarCartao(e, { nome: 'Cartão', cor: 'violeta', limite: 500000, diaFechamento: 3, diaVencimento: 10, saldoDaFaturaAtual: 200000 }),
+      criarCartao(e, { nome: 'Cartão', cor: 'violeta', limite: 500000, diaFechamento: 3, diaVencimento: 10, faltaPagarDaFechada: 200000 }),
     );
     const faturas = await como('2026-12-05', (e) => listarFaturas(e, cartaoId));
     expect(faturas.find((f) => f.fatura === '2026-12-01')).toMatchObject({ saldo: 200000, situacao: 'fechada', vencimento: '2026-12-10' });

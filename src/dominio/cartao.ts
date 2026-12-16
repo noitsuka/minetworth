@@ -75,13 +75,29 @@ export function faturaAtual(ciclo: CicloDoCartao, hoje: string): string {
 }
 
 /**
- * Fatura do valor informado ao cadastrar o cartão. Entre o fechamento e o vencimento, a
- * fatura que a pessoa ainda vai pagar é a fechada, não a que acabou de abrir.
+ * A fatura anterior à atual, que já fechou. Ao cadastrar o cartão, é a que a pessoa diz se já
+ * pagou; as compras feitas desde o fechamento dela já estão na atual.
  */
-export function faturaDoSaldoInicial(ciclo: CicloDoCartao, hoje: string): string {
+export function ultimaFaturaFechada(ciclo: CicloDoCartao, hoje: string): string {
+  return adicionarMeses(faturaAtual(ciclo, hoje), -1);
+}
+
+/**
+ * Parcelas que faltam de uma compra feita antes do app, como o banco mostra na fatura atual
+ * ("parcela 5 de 10"): da 5 à 10, uma por fatura a partir da atual. As já cobradas não entram.
+ * A data de cada uma avança um mês a partir de hoje, como nas parcelas de uma compra nova.
+ */
+export function parcelasQueFaltam(
+  ciclo: CicloDoCartao,
+  hoje: string,
+  compra: { parcela: number; totalDeParcelas: number },
+): { parcela: number; fatura: string; data: string }[] {
   const atual = faturaAtual(ciclo, hoje);
-  const anterior = adicionarMeses(atual, -1);
-  return hoje <= datasDaFatura(ciclo, anterior).vencimento ? anterior : atual;
+  return Array.from({ length: Math.max(compra.totalDeParcelas - compra.parcela + 1, 0) }, (_, i) => ({
+    parcela: compra.parcela + i,
+    fatura: adicionarMeses(atual, i),
+    data: adicionarMeses(hoje, i),
+  }));
 }
 
 /**

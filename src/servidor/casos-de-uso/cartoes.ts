@@ -1,11 +1,11 @@
 import 'server-only';
 import { and, asc, eq, gte, inArray, sql } from 'drizzle-orm';
-import { datasDaFatura, faturaAtual, type SituacaoDaFatura, situacaoDaFatura } from '@/dominio/cartao';
+import { datasDaFatura, faturaAtual, type SituacaoDaFatura, situacaoDaFatura, ultimaFaturaFechada } from '@/dominio/cartao';
 import { adicionarMeses, formatarMes, mesDaData } from '@/dominio/datas';
 import { categoria, lancamento } from '../banco/esquema';
 import type { Escopo } from '../banco/transacao';
 import { ErroDeNegocio } from '../erros';
-import { type Conta, obterConta } from './contas';
+import { type CompraParceladaAntiga, type Conta, linhasDaCompraParceladaAntiga, obterConta } from './contas';
 import { exigirContaAtiva, registrarTransferencia } from './lancamentos';
 
 export interface ResumoDeFatura {
@@ -60,8 +60,12 @@ export async function listarFaturas(
     .groupBy(lancamento.fatura);
 
   const porFatura = new Map(linhas.map((l) => [l.fatura!, l]));
+  // A atual e a última fechada sempre aparecem, mesmo vazias: quem disse no cadastro que já tinha pago
+  // a fechada, e não tinha, encontra nela onde corrigir.
   const atual = faturaAtual(c.cartao, hoje);
-  if (!porFatura.has(atual)) porFatura.set(atual, { fatura: atual, total: 0, previsto: 0, pago: 0, devolvido: 0, compras: 0 });
+  for (const fatura of [ultimaFaturaFechada(c.cartao, hoje), atual]) {
+    if (!porFatura.has(fatura)) porFatura.set(fatura, { fatura, total: 0, previsto: 0, pago: 0, devolvido: 0, compras: 0 });
+  }
 
   // O crédito de uma fatura abate a seguinte, como no banco. Por isso o período é filtrado
   // só no fim: o saldo de uma fatura depende de todas as anteriores.
@@ -243,4 +247,45 @@ export async function levarSaldoParaProximaFatura(escopo: Escopo, cartaoId: stri
     { ...base, descricao: `Saldo levado para a fatura de ${nome(proxima)}`, valor: resumo.saldo, fatura },
     { ...base, descricao: `Saldo restante da fatura de ${nome(fatura)}`, valor: -resumo.saldo, fatura: proxima },
   ]);
+}
+
+/** Compra parcelada de antes do app num cartão já cadastrado: entram as parcelas que faltam, da fatura atual em diante. */
+export async function registrarCompraParceladaAntiga(escopo: Escopo, cartaoId: string, compra: CompraParceladaAntiga): Promise<number> {
+  const c = await exigirCartao(escopo, cartaoId);
+  exigirContaAtiva(c);
+  const linhas = linhasDaCompraParceladaAntiga(escopo, { id: c.id, ...c.cartao }, compra);
+  await escopo.tx.insert(lancamento).values(linhas);
+  return linhas.length;
+}
+
+/**
+ * Acerta o que falta pagar numa fatura com o valor do banco, como o ajuste de saldo de uma conta:
+ * a diferença entra como ajuste nela, sem pagamento e sem mexer no saldo das contas. Serve para quem
+ * informou errado a situação da fatura ao cadastrar o cartão. Pagamento feito depois do cadastro é
+ * transferência e se registra em "Pagar fatura", para sair da conta.
+ */
+export async function corrigirFatura(escopo: Escopo, dados: { cartaoId: string; fatura: string; faltaPagar: number }): Promise<number> {
+  const { tx, usuarioId, hoje } = escopo;
+  const c = await exigirCartao(escopo, dados.cartaoId);
+  exigirContaAtiva(c);
+  if (dados.faltaPagar < 0) throw new ErroDeNegocio('O valor que falta pagar não pode ser negativo.');
+  const [resumo] = await listarFaturas(escopo, c.id, { desde: dados.fatura, ate: dados.fatura });
+  // A futura ainda não tem o que corrigir; as compras dela entram pela data.
+  if (!resumo || resumo.situacao === 'futura') throw new ErroDeNegocio('Só a fatura atual e as anteriores podem ser corrigidas.');
+  // Pelo devido, e não pelo saldo: numa fatura cujo crédito passou para a seguinte, o saldo é zero e o devido, negativo.
+  const devido = resumo.total - resumo.pago + resumo.devolvido - resumo.creditoAnterior;
+  const diferenca = dados.faltaPagar - devido;
+  if (diferenca !== 0) {
+    await tx.insert(lancamento).values({
+      usuarioId,
+      contaId: c.id,
+      tipo: 'ajuste',
+      descricao: 'Correção do valor da fatura',
+      valor: -diferenca,
+      data: hoje,
+      efetivado: true,
+      fatura: dados.fatura,
+    });
+  }
+  return diferenca;
 }

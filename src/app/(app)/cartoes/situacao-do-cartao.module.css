@@ -1,0 +1,49 @@
+.nota {
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto-terciario);
+}
+
+/* Parcela atual e total dividem a linha: cada campo recebe poucos algarismos. */
+.dupla {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--espaco-4);
+  align-items: start;
+}
+
+.parceladas {
+  display: grid;
+  gap: var(--espaco-3);
+  justify-items: start;
+}
+
+/* Cada compra fica separada da seguinte por um fio, como as linhas das contas fixas. */
+.parcelada {
+  display: grid;
+  gap: var(--espaco-4);
+  justify-self: stretch;
+  margin: 0;
+  padding: var(--espaco-4) 0;
+  border: 0;
+  border-block: 1px solid var(--borda);
+}
+
+.parcelada + .parcelada {
+  border-top: 0;
+}
+
+.parcelada > button {
+  justify-self: start;
+}
+
+.resumo {
+  display: grid;
+  gap: var(--espaco-1);
+  padding: var(--espaco-3) var(--espaco-4);
+  border-radius: var(--raio-pequeno);
+  background: var(--superficie-sutil);
+}
+
+.resumo strong {
+  font-weight: 750;
+}

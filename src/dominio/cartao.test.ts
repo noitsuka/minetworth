@@ -4,12 +4,13 @@ import {
   cicloEhValido,
   datasDaFatura,
   faturaDaCompra,
-  faturaDoSaldoInicial,
   faturasDasParcelas,
+  parcelasQueFaltam,
   prazoDePagamento,
   situacaoDaFatura,
+  ultimaFaturaFechada,
 } from './cartao';
-import { adicionarMeses, diasNoMes, montarData } from './datas';
+import { adicionarDias, adicionarMeses, diasNoMes, montarData } from './datas';
 
 const fechaDia3VenceDia10 = { diaFechamento: 3, diaVencimento: 10 };
 const fechaDia25VenceDia5 = { diaFechamento: 25, diaVencimento: 5 };
@@ -134,17 +135,48 @@ describe('situacaoDaFatura', () => {
   });
 });
 
-describe('faturaDoSaldoInicial', () => {
-  it('entre o fechamento e o vencimento, o valor informado vai para a fatura fechada', () => {
-    expect(faturaDoSaldoInicial(fechaDia3VenceDia10, '2026-12-05')).toBe('2026-12-01');
-    expect(faturaDoSaldoInicial(fechaDia3VenceDia10, '2026-12-10')).toBe('2026-12-01');
-    expect(faturaDoSaldoInicial(fechaDia25VenceDia5, '2026-11-28')).toBe('2026-12-01');
-    expect(faturaDoSaldoInicial(fechaDia25VenceDia5, '2026-12-03')).toBe('2026-12-01');
+describe('ultimaFaturaFechada', () => {
+  it('é a anterior à atual, já fechada, venha o vencimento antes ou depois de hoje', () => {
+    // Entre o fechamento e o vencimento: a fechada ainda vai vencer.
+    expect(ultimaFaturaFechada(fechaDia3VenceDia10, '2026-12-05')).toBe('2026-12-01');
+    expect(ultimaFaturaFechada(fechaDia25VenceDia5, '2026-12-03')).toBe('2026-12-01');
+    // Depois do vencimento: a fechada já venceu.
+    expect(ultimaFaturaFechada(fechaDia3VenceDia10, '2026-12-16')).toBe('2026-12-01');
+    expect(ultimaFaturaFechada(fechaDia25VenceDia5, '2026-12-16')).toBe('2026-12-01');
+    // Antes do fechamento: a fechada é a do mês anterior.
+    expect(ultimaFaturaFechada(fechaDia3VenceDia10, '2026-12-02')).toBe('2026-11-01');
   });
 
-  it('fora desse intervalo, vai para a fatura atual', () => {
-    expect(faturaDoSaldoInicial(fechaDia3VenceDia10, '2026-12-02')).toBe('2026-12-01');
-    expect(faturaDoSaldoInicial(fechaDia3VenceDia10, '2026-12-11')).toBe('2027-01-01');
-    expect(faturaDoSaldoInicial(fechaDia25VenceDia5, '2026-12-06')).toBe('2027-01-01');
+  it('sempre fechou até hoje, e as compras de hoje vão para a seguinte', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 31 }), fc.integer({ min: 1, max: 31 }), fc.integer({ min: 0, max: 800 }), (f, v, d) => {
+        const c = { diaFechamento: f, diaVencimento: v };
+        if (!cicloEhValido(c)) return;
+        const dia = adicionarDias('2026-01-01', d);
+        const fechada = ultimaFaturaFechada(c, dia);
+        expect(datasDaFatura(c, fechada).fechamento <= dia).toBe(true);
+        expect(adicionarMeses(fechada, 1)).toBe(faturaDaCompra(c, dia));
+      }),
+    );
+  });
+});
+
+describe('parcelasQueFaltam', () => {
+  it('a parcela 5 de 10 cria da 5 à 10, a primeira na fatura atual', () => {
+    const parcelas = parcelasQueFaltam(fechaDia3VenceDia10, '2026-12-16', { parcela: 5, totalDeParcelas: 10 });
+    expect(parcelas.map((p) => p.parcela)).toEqual([5, 6, 7, 8, 9, 10]);
+    expect(parcelas.map((p) => p.fatura)).toEqual(['2027-01-01', '2027-02-01', '2027-03-01', '2027-04-01', '2027-05-01', '2027-06-01']);
+    expect(parcelas.map((p) => p.data)).toEqual(['2026-12-16', '2027-01-16', '2027-02-16', '2027-03-16', '2027-04-16', '2027-05-16']);
+  });
+
+  it('a última parcela fica só na fatura atual', () => {
+    expect(parcelasQueFaltam(fechaDia25VenceDia5, '2026-12-16', { parcela: 3, totalDeParcelas: 3 })).toEqual([
+      { parcela: 3, fatura: '2027-01-01', data: '2026-12-16' },
+    ]);
+  });
+
+  it('dia 31 não escorrega para o fim dos meses seguintes', () => {
+    const datas = parcelasQueFaltam(fechaDia3VenceDia10, '2027-01-31', { parcela: 1, totalDeParcelas: 3 }).map((p) => p.data);
+    expect(datas).toEqual(['2027-01-31', '2027-02-28', '2027-03-31']);
   });
 });

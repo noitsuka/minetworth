@@ -59,6 +59,13 @@ describe('inicioDaContaFixa', () => {
     expect(inicioDaContaFixa('2026-12-15', 5)).toBe('2027-01-05');
     expect(inicioDaContaFixa('2027-01-31', 30)).toBe('2027-02-28');
   });
+
+  it('já paga antes do vencimento: o pagamento já está no saldo, então começa no mês seguinte', () => {
+    expect(inicioDaContaFixa('2026-12-16', 22, true)).toBe('2027-01-22');
+    expect(inicioDaContaFixa('2026-12-10', 10, true)).toBe('2027-01-10');
+    // Com o dia já passado, a caixa não muda nada.
+    expect(inicioDaContaFixa('2026-12-15', 5, true)).toBe('2027-01-05');
+  });
 });
 
 describe('serieRepetida', () => {

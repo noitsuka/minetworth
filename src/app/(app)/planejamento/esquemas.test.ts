@@ -52,5 +52,9 @@ describe('formulário de meta', () => {
     const meta = { nome: 'Viagem', valorAlvo: '4.000,00', cor: 'ciano' };
     expect(esquemaDaMeta('2026-12-03').parse({ ...meta, dataAlvo: '' })).toMatchObject({ dataAlvo: undefined, valorAlvo: 400000 });
     expect(erros(esquemaDaMeta('2026-12-03').safeParse({ ...meta, dataAlvo: '2026-12-02' }))).toHaveProperty('dataAlvo');
+    // O já guardado é opcional; preenchido, precisa ser um valor.
+    expect(esquemaDaMeta('2026-12-03').parse({ ...meta, jaGuardado: '' })).toMatchObject({ jaGuardado: undefined });
+    expect(esquemaDaMeta('2026-12-03').parse({ ...meta, jaGuardado: '1.500,00' })).toMatchObject({ jaGuardado: 150000 });
+    expect(erros(esquemaDaMeta('2026-12-03').safeParse({ ...meta, jaGuardado: 'abc' }))).toHaveProperty('jaGuardado');
   });
 });

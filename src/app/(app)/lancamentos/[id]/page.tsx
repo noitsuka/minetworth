@@ -66,7 +66,11 @@ export default async function PaginaDoLancamento({ params, searchParams }: Props
           ? 'Editar pagamento de fatura'
           : 'Editar transferência'
       : l.tipo === 'ajuste'
-        ? 'Editar ajuste de saldo'
+        ? l.parcelamentoId
+          ? 'Editar compra parcelada antiga'
+          : l.fatura
+            ? 'Editar ajuste da fatura'
+            : 'Editar ajuste de saldo'
         : l.tipo === 'receita'
           ? 'Editar receita'
           : 'Editar despesa';
@@ -167,7 +171,11 @@ export default async function PaginaDoLancamento({ params, searchParams }: Props
               campos={{ id: l.id, alcance: 'parcelamento', ...(voltar && { voltar }) }}
               rotulo="Excluir todas as parcelas"
               titulo="Excluir a compra inteira?"
-              descricao={`As ${l.totalDeParcelas} parcelas saem do histórico e das faturas. Para uma compra cancelada na loja, prefira "Estornar" ou cancele só as parcelas futuras no cartão.`}
+              descricao={
+                l.tipo === 'ajuste'
+                  ? 'As parcelas que faltavam desta compra saem das faturas.'
+                  : `As ${l.totalDeParcelas} parcelas saem do histórico e das faturas. Para uma compra cancelada na loja, prefira "Estornar" ou cancele só as parcelas futuras no cartão.`
+              }
               confirmar="Excluir todas"
             />
           )}

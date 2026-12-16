@@ -442,6 +442,15 @@ function CamposDaMeta({ estado, meta, contas, hoje }: { estado: EstadoDoFormular
         erro={erroDe(estado, 'nome')}
       />
       <CampoValor rotulo="Quanto quer juntar" name="valorAlvo" valorInicial={meta?.valorAlvo} erro={erroDe(estado, 'valorAlvo')} />
+      {!meta && (
+        <CampoValor
+          rotulo="Já guardado"
+          name="jaGuardado"
+          opcional
+          erro={erroDe(estado, 'jaGuardado')}
+          ajuda="O que você já separou para ela. Nada sai da conta: o valor só deixa de contar no livre para gastar."
+        />
+      )}
       <CampoTexto
         rotulo="Data-alvo"
         name="dataAlvo"

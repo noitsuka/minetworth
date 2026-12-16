@@ -72,13 +72,16 @@ export async function salvarMeta(_: EstadoDoFormulario, dados: FormData): Promis
   const campos = lerFormulario(dados);
   let editada = false;
   try {
-    const { hoje } = await limitar();
-    const { id, dataAlvo, contaId, ...resto } = esquemaDaMeta(hoje).parse(campos);
+    // A meta e o valor já guardado: até duas linhas.
+    const { hoje } = await limitar(2);
+    const { id, dataAlvo, contaId, jaGuardado, ...resto } = esquemaDaMeta(hoje).parse(campos);
     const meta = { ...resto, dataAlvo: dataAlvo ?? null, contaId: contaId ?? null };
     editada = Boolean(id);
     await noEscopoDoUsuario(async (escopo) => {
-      if (id) await metas.editarMeta(escopo, id, meta);
-      else await metas.criarMeta(escopo, meta);
+      if (id) return metas.editarMeta(escopo, id, meta);
+      const metaId = await metas.criarMeta(escopo, meta);
+      // Dinheiro que já estava separado: um aporte de hoje na meta, sem lançamento em conta nenhuma.
+      if (jaGuardado) await metas.registrarMovimentoDeMeta(escopo, metaId, { valor: jaGuardado, data: escopo.hoje, observacao: 'Já guardado ao criar a meta' });
     });
   } catch (erro) {
     return falha(erro, campos);

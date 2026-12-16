@@ -42,6 +42,8 @@ export const AVISOS = {
   'saldo-ajustado': 'Saldo ajustado.',
   'estorno-registrado': 'Estorno registrado.',
   'parcelas-canceladas': 'Parcelas futuras canceladas.',
+  'parcelas-registradas': 'Compra parcelada registrada nas faturas.',
+  'fatura-corrigida': 'Valor da fatura corrigido.',
   'saldo-levado': 'Saldo levado para a próxima fatura.',
   'credito-devolvido': 'Crédito devolvido para a conta.',
   'serie-pausada': 'Conta fixa pausada.',
